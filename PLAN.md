@@ -329,6 +329,9 @@ Next:
    The landed CTE-membership, lease-pin, controller-export, U20 and sequence
    fixes were reconciled into the local PoC on 2026-11-18; see the
    [source mapping](UPSTREAM-FIXES.md#poc-reconciliation-onto-d380e5e4fb-2026-11-18).
+   The subsequently landed operation estimator #23693 and CIDR ordering
+   #23805 must be compared with the PoC before reconciliation is claimed;
+   see the [landing mapping](UPSTREAM-FIXES.md#upstream-fix-register).
    Record the new sequence/export fixture adaptations with the existing
    H4 shared-suite enablement scope; neither is a new stock-backend bug.
    No owner-held upstream branch was changed or republished.
