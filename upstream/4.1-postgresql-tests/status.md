@@ -16,8 +16,9 @@ Observed 2026-11-20. Branch `4.1-postgresql-tests`, worktree
   `9c8f98cd16289cb0e17b9be9ac587d59a683b285`; ordered-source prerequisite:
   `b622931495f0fb3a2242418c82e2fcb152183354`; stock upstream base:
   `59dcd6d951814fa098a11ca3be103314bb6894e8`.
-- The worktree has uncommitted H3b index and changelog allocator changes;
-  see [the continuation](#h3b-index-and-changelog-continuation-2026-11-20).
+- The worktree has uncommitted H3b index, changelog allocator, CHECK and
+  simple-view changes; see [the latest continuation](#h3b-checks-and-simple-views-2026-11-20)
+  and [the earlier continuation](#h3b-index-and-changelog-continuation-2026-11-20).
   Four harness commits were replayed onto the user's rebuilt layout, followed
   by a fixture-only adaptation. The sole rebase conflict retained the
   source-order documentation in `patch.go` alongside the named-source API.
@@ -88,6 +89,43 @@ Next actions:
   unvalidated: under 30 minutes, preferably under 15, including setup,
   compilation and cleanup. Focused timings do not establish that gate.
 
+## H3b checks and simple views (2026-11-20)
+
+Continuation in session `e6e4abae-2994-4f26-b10f-e2d7899a00e1`, on
+unchanged code HEAD `11282b0728`; all generator changes remain uncommitted.
+
+- Translate table-level named and unnamed CHECK constraints using typed
+  columns, comparisons, NULL tests, Boolean columns and nested AND/OR with
+  SQLite precedence and three-valued logic. Validate names against keys and
+  foreign keys; reserve explicit names before choosing unnamed names. Reject
+  unsupported expressions, including ordered text comparisons whose
+  collation semantics are not established. A source-inventory test reaches
+  all 32 current controller/model SQL CHECK constraints, including those
+  beyond the first generation failure.
+- Translate bounded SELECT views of qualified columns over existing tables
+  and views, with INNER (`JOIN`) or LEFT joins and AND-connected
+  equalities. Validate aliases, types, output names and source-order
+  dependencies; reject a join that does not connect the new relation and
+  reject unsupported syntax instead of passing it through. This is not a
+  general SELECT parser and does not implement CTEs.
+- Full generation advances to `v_cloud` in controller `0080-model.sql`
+  and `v_machine_status` in model `0200-machine.sql`; both begin with CTEs.
+  Their other expressions and subsequent constructs remain unaudited by
+  successful full generation. Non-changelog integer identity, general
+  triggers/views, generated function/trigger collisions, assets,
+  constructors and the separately owned shared-source fixes remain.
+
+Verification on this dirty tree: the generator package passed with `-race`
+on SQLite and real dqlite; PostgreSQL CHECK, view, index and changelog
+fixtures passed three times with `-race` against newly created test-owned
+schemas. CHECK fixtures cover NULL, boolean and nested expression behavior,
+inserts and updates. View fixtures cover left and inner composite joins,
+missing matches, chained views and updates; the actual assembled object-store
+view was executed against all three backends. Scoped golangci-lint,
+txncheck, gci and `git diff --check` passed. The IDE build reported success
+but has limited diagnostics. Full schema/H3c, H4, CI and full pre-check
+remain unvalidated; earlier changelog stress evidence is recorded below.
+
 ## H3b index and changelog continuation (2026-11-20)
 
 User-authorized continuation in session
@@ -111,9 +149,9 @@ publication or shared planning record was changed.
   the watermark, so a lower explicit ID can be missed. Generated changelog
   triggers omit IDs and model import excludes operational changelog rows;
   this is not yet a complete explicit-writer audit.
-- Both complete generated schemas remain unavailable. The actual controller
-  first rejects a `CHECK` in `0060-cloud.sql`; the model first rejects a view
-  in `0060-objectstore-metadata.sql`. Non-changelog integer identity,
+- At this earlier checkpoint, the actual controller first rejected a `CHECK`
+  in `0060-cloud.sql` and the model first rejected a view in
+  `0060-objectstore-metadata.sql`. Non-changelog integer identity,
   general triggers/views, dependency and name-collision validation for
   generated functions/triggers, and the shared-source blockers below remain.
 
@@ -347,13 +385,12 @@ transaction-time clock substitution.
   identical files, replaces files atomically and removes only owned stale
   files; unowned files, symlinks and unsafe paths reject.
 
-**Current generation limit:** after the uncommitted changelog/index work
-above, controller `0060-cloud.sql` rejects a `CHECK` constraint and model
-`0060-objectstore-metadata.sql` rejects a view. General integer primary key
-allocation is still unsupported for controller `0150-autocert-cache.sql`
-and `0230-user-ssh-keys.sql`. Views, Go-built triggers, check constraints,
-other index forms and used expressions still need implementation. Supporting
-hypothetical SQL forms is not a goal.
+**Current generation limit:** after the uncommitted work above, controller
+`0080-model.sql` and model `0200-machine.sql` reject CTE-based views.
+General integer primary key allocation is still unsupported for controller
+`0150-autocert-cache.sql` and `0230-user-ssh-keys.sql`. Complex views,
+Go-built triggers, other index forms and used expressions still need
+implementation. Supporting hypothetical SQL forms is not a goal.
 
 The incomplete generator is deliberately not wired into normal generation
 or static checks. Once complete, existing `go generate ./domain/schema`
