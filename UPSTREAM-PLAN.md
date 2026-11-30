@@ -92,6 +92,76 @@ For dispatch and validation details, read the
 [breakout validation guide](.github/skills/upstream-breakout/references/validation.md)
 when starting or reviewing implementation work.
 
+## dqlite 1.18.8 verification and cleanup plan (2026-11-30)
+
+Proposed coordination work, not a reservation or completed validation.
+At local `4.1=96b6d6f80d`, #23945 changes the dqlite source tag from
+`v1.18.6` to `v1.18.8` in the build and snap; `57ae81ed04` updates the
+cached dependency archive hashes. The `v1.18.8` tag `09b5feb62e4d` has
+the merges of canonical/dqlite#883, canonical/dqlite#918 and
+canonical/dqlite#920 as ancestors. This establishes source inclusion,
+not the version actually linked by a particular test or build. #23974
+removed the keymanager negative sentinel, but left the insert/lookup
+workaround and its reference to that test in the source.
+
+Before assigning or changing an owner-held branch, coordinate with its
+owner and check the current PR and 4.1 base. Do not close a task, remove
+coverage or publish changes solely because a dependency was bumped.
+
+1. **Prove the binary under test.** Pin the refreshed 4.1 commit and
+   architecture; record dqlite and go-dqlite/SQLair versions, archive
+   checksum/provenance and build flags. `dqlite-install-if-missing` only
+   checks for an existing directory, so a shared `_deps` can silently
+   retain an older library. Verify the actual linked artifact; if provenance
+   is uncertain, use an isolated verified build/dependency directory without
+   replacing shared dependencies. An untagged SQLite run or a reference
+   snap is not real-dqlite evidence.
+2. **Verify `RETURNING` and errors.** Restore or adapt the deleted
+   stale-snapshot reproducer as a *positive* regression, not a test that
+   expects the old bug. Exercise real dqlite through Juju's actual
+   database/sql and SQLair paths, direct and prepared statements where
+   relevant: successful returned IDs, zero rows, constraint failure and
+   stale-snapshot/busy conflict. Assert error identity and retryability,
+   not merely absence of `_sqlair_0`; verify transaction retry and no
+   partial effects. Cover SQLite and, for PoC changes, PostgreSQL too.
+   Test #920's busy/nonempty-tail path separately. Audit other callers.
+   The sequence allocator also depends on SQLair row-iteration error
+   propagation on SQLite; investigate and test that independently before
+   considering its checked upsert/lookup replacement. Keep zero-count,
+   namespace, contiguous allocation, rollback and suppressed-write checks.
+   For keymanager preserve existing-key behavior, unknown-algorithm errors
+   and the no-stale-ID guard; never restore `LastInsertId`.
+3. **Verify nullable values.** Test uncast NULL/false/true Boolean and
+   NULL/set timestamp results through real dqlite and SQLite, including
+   production Loki, storage status, machine and export consumers. Review
+   #23759's casts and sentinel with its owner; replace defect-expecting
+   coverage with positive regression tests before removing any workaround.
+   Review controller and model export NULL markers individually, retaining
+   backup format, null fidelity and generator consistency. Exercise
+   import/restore where supported; lease rows are exported but not restored.
+   Test the PostgreSQL path separately when reconciling the PoC.
+4. **Review X25 separately.** `constraint.allocate_public_ip` is `INT`
+   in an existing `STRICT` SQLite table; SQLite rejects `BOOLEAN` in such
+   tables. The user prefers retaining existing STRICT tables, without
+   extending STRICT to other SQLite tables as part of this work. The old
+   instruction to change this column directly to `BOOLEAN` is therefore
+   not executable as written. The PostgreSQL override supplies its Boolean
+   type; the export generator independently sees SQLite `INT` and emits
+   `*int64`. The user deferred logical-type mapping and export redesign
+   for this refresh. Keep the existing override and export representation;
+   this does not block the restack. Boolean/null is a candidate for a future
+   4.1 export format, while 4.0 integers need conversion; do not treat that
+   candidate as an approved format change. Before later implementation,
+   check release/upgrade and schema-hash policy and agree representation
+   and compatibility for existing exports. Retain existing coverage.
+5. **Decide per workaround.** Record revision-specific results, remaining
+   dependencies and a keep/remove decision in the owning records. Separate
+   independent upstream fixes from PoC-only residuals. Failures or unknown
+   library provenance keep the corresponding workaround in place; preserve
+   positive coverage and do not weaken tests. Follow the
+   [PoC integration plan](PLAN.md#proposed-41-refresh-and-workaround-review-2026-11-30)
+   only after coordination. Publication and PR changes need separate approval.
+
 ## PostgreSQL fixture follow-up (2026-11-18)
 
 The PoC rebase onto upstream `d380e5e4fb` retains the landed sequence
@@ -592,7 +662,7 @@ The five landed-batch rows also record local PoC reconciliation on
 | [`4.1-dbaccessor-pool-cleanup`](upstream/4.1-dbaccessor-pool-cleanup/status.md) | Landed upstream; retain recorded QA and PoC reconciliation limitations. |
 | [`4.1-dbrepl-latest-row`](upstream/4.1-dbrepl-latest-row/status.md) | Landed upstream; see the record and finding register for QA and PoC reconciliation. |
 | [`4.1-dbrepl-output`](upstream/4.1-dbrepl-output/status.md) | Landed upstream; retain recorded QA and PoC reconciliation limitations. |
-| [`4.1-dqlite-nullable-boolean`](upstream/4.1-dqlite-nullable-boolean/status.md) | [#23759](https://github.com/juju/juju/pull/23759) is at `017254fb36`; no current reported CI failure, Simon approved the current head and the review gate remains. Temporary casts have a dependency-fix removal condition. |
+| [`4.1-dqlite-nullable-boolean`](upstream/4.1-dqlite-nullable-boolean/status.md) | [#23759](https://github.com/juju/juju/pull/23759): the recorded `017254fb36` review snapshot predates dqlite 1.18.8. Coordinate with the owner and follow the verification plan before deciding on casts, sentinel or PR. |
 | [`4.1-drop-iif`](upstream/4.1-drop-iif/status.md) | [#23751](https://github.com/juju/juju/pull/23751): human review and migration/controller QA remain; required CI passes. |
 | [`4.1-install-dependencies`](upstream/4.1-install-dependencies/status.md) | [#23838](https://github.com/juju/juju/pull/23838), head `57e2ea08c3`: feedback answered and manual QA reported passed; human review and failed Read the Docs status remain. Current Actions checks no longer fail. |
 | [`4.1-into-4.2`](upstream/4.1-into-4.2/status.md) | Landed upstream; retain recorded QA and PoC reconciliation limitations. |
@@ -603,7 +673,7 @@ The five landed-batch rows also record local PoC reconciliation on
 | [`4.1-lookup-key-not-null`](upstream/4.1-lookup-key-not-null/status.md) | [#23724](https://github.com/juju/juju/pull/23724): Simon approved current head; GitHub still requires review. Reconcile the independent INT-key guard with exposure when they meet. |
 | [`4.1-lxd-default-bases`](upstream/4.1-lxd-default-bases/status.md) | Landed upstream; see the record and finding register for QA and PoC reconciliation. |
 | [`4.1-model-config-precedence`](upstream/4.1-model-config-precedence/status.md) | [#23683](https://github.com/juju/juju/pull/23683) landed; compare its view and import changes with the PoC equivalent before reconciliation. The owner-uncertain record still shows an open snapshot. |
-| [`4.1-nullable-primary-keys`](upstream/4.1-nullable-primary-keys/status.md) | [#23710](https://github.com/juju/juju/pull/23710): Simon and pedramktb approved; address pedramktb's QA-step corrections and failed Jenkins merge status. Land charm before exposure. |
+| [`4.1-nullable-primary-keys`](upstream/4.1-nullable-primary-keys/status.md) | [#23710](https://github.com/juju/juju/pull/23710) is included in local `4.1` at `f5da06da5d`; verify final semantics and PoC integration separately. Exposure remains a separate dependency. Owner's dirty record was not changed. |
 | [`4.1-objectstore-conflicts`](upstream/4.1-objectstore-conflicts/status.md) | Landed upstream; see the record and finding register for QA and PoC reconciliation. |
 | [`4.1-operation-query-portability`](upstream/4.1-operation-query-portability/status.md) | [#23693](https://github.com/juju/juju/pull/23693) landed on 2026-11-24 at `9b2e784d3c`; compare the final estimator and NULL behavior with the PoC before reconciliation. Owner-held record remains stale. |
 | [`4.1-postgresql-tests`](upstream/4.1-postgresql-tests/status.md) | H2 previously passed focused PostgreSQL acceptance. The authorized local rebuild is at `11282b0728` on the ordered layout; H3b generation, full-schema acceptance, suite enablement and CI remain incomplete. See the [integration plan](upstream/4.1-postgresql-tests/integration-plan.md). |
@@ -620,9 +690,9 @@ The five landed-batch rows also record local PoC reconciliation on
 | [`4.1-sqlite-integers`](upstream/4.1-sqlite-integers/status.md) | Landed upstream; see the record and finding register for QA and PoC reconciliation. |
 | [`4.1-ssh-host-key-conflict`](upstream/4.1-ssh-host-key-conflict/status.md) | [#23807](https://github.com/juju/juju/pull/23807): follow-up and responses published; Simon approved, but GitHub review gate and live QA, including Kubernetes, remain. No current reported CI failure. |
 | [`4.1-storage-filesystem-attachment-row`](upstream/4.1-storage-filesystem-attachment-row/status.md) | Merge hold: attachment invariant, duplicate rejection and migration QA need a decision. |
-| [`4.1-unitstate-relation-key`](upstream/4.1-unitstate-relation-key/status.md) | [#23769](https://github.com/juju/juju/pull/23769): current-head human approval and passing required CI; GitHub review gate remains. Forward-port and reconcile the PoC workaround after landing. |
+| [`4.1-unitstate-relation-key`](upstream/4.1-unitstate-relation-key/status.md) | [#23769](https://github.com/juju/juju/pull/23769) is included in local `4.1` at `e101c64436`; reconcile its integer schema and import behavior with the PoC text workaround. |
 | [`4.1-x16-grouped-columns`](upstream/4.1-x16-grouped-columns/status.md) | [#23784](https://github.com/juju/juju/pull/23784): no human review, Jenkins check fails and GitHub reports conflicts. Multi-certificate integration coverage remains; no-CA manual QA is not required. |
-| [`dqlite-returning-errors`](upstream/dqlite-returning-errors/status.md) | Unclaimed dependency follow-up; select release/backport before implementation. |
+| [`dqlite-returning-errors`](upstream/dqlite-returning-errors/status.md) | Unclaimed verification follow-up: 4.1 selects dqlite 1.18.8 containing #918 and #920; actual linked-library and error-path acceptance remain unverified. |
 | [`4.1-controller-presence-test`](upstream/4.1-controller-presence-test/status.md) | [#23885](https://github.com/juju/juju/pull/23885): bot suggestions answered; human review remains. Read the Docs recovered. |
 | [`4.1-lease-migration-timestamps`](upstream/4.1-lease-migration-timestamps/status.md) | [#23884](https://github.com/juju/juju/pull/23884): bot suggestion answered and deferred; human review remains. Read the Docs recovered. Production lease-expiry behavior is separate. |
 | [`relation-hook-context-snapshot`](upstream/relation-hook-context-snapshot/status.md) | High-priority unclaimed correctness concern; trigger-only proposal has an unresolved cross-unit ABA gap. Agree design and deterministic reproduction before dispatch; incident cause remains unproven. |
@@ -643,13 +713,15 @@ explains why completed work should not be reopened merely for conversions.
 
 ## Nullable primary-key review split
 
-The nullable primary-key stack is charm #23710 -> exposure #23723. Exposure owns
-the combined primary-key guard; lookup #23724 owns an independent INT-key
-guard. When exposure and lookup meet, regenerate the combined schema,
-remove the global guard's INT exemption (retain only single-column INTEGER
-rowid keys), and run both guards. Do not tighten it before lookup keys land
-or add the other concern to an independent PR. Both U15 fixes are required
-for PoC bootstrap reintegration; charm alone is insufficient.
+The nullable primary-key stack was charm #23710 -> exposure #23723. Charm
+is present in local `4.1` at `f5da06da5d`; verify the live exposure and
+lookup states before action. Exposure owns the combined primary-key guard;
+lookup #23724 owns an independent INT-key guard. When exposure and lookup
+meet, regenerate the combined schema, remove the global guard's INT exemption
+(retain only single-column INTEGER rowid keys), and run both guards. Do not
+tighten it before lookup keys land or add the other concern to an independent
+PR. Both U15 fixes are required for PoC bootstrap reintegration; charm alone
+is insufficient.
 
 ## Mainline integration requests
 
@@ -736,7 +808,7 @@ to edit PostgreSQL paths in a stock-upstream breakout.
 | `BOOLEAN DEFAULT 0` | `flag.value` (`controller/sql/0016-flag.sql`); use `FALSE`. Audit seed rows that write `0` / `1` to `BOOLEAN` columns. |
 | `STRFTIME` defaults (tentative, D56) | Seven `STRFTIME('%Y-%m-%d %H:%M:%f', 'NOW', 'utc')` defaults in `0003-changelog.sql`, `0001-changelog.sql`, `0015-charm.sql`, `0018-machine.sql` and `0028-cleanup.sql`. Possible change to `CURRENT_TIMESTAMP`, which is portable, always UTC, and matches the whole-second text that `DATETIME('now', 'utc')` already writes. Not committed: it drops millisecond precision on SQLite. No reader needs that precision today, but keeping it costs little (DIALECT.md section 4). Decide before proposing. |
 | Charm `create_time` order | `GetLatestPendingCharmhubCharm` (`application/state/charm.go`) takes the first row of `ORDER BY c.create_time DESC`, which depends on the default because `setCharmState` omits `create_time`. Charms created at the same instant order arbitrarily, and import binds Go-formatted times into the same text column. Bind the time from the domain clock in UTC and add a deterministic tiebreak, or order by an explicit key. Independent of the `STRFTIME` decision. |
-| X25 `allocate_public_ip` | Add to the #883 removal checklist in the nullable-Boolean branch record: when Juju bundles the dqlite fix, make the column `BOOLEAN` and its export type `*bool`, removing the Stage 4 override. |
+| X25 `allocate_public_ip` | Review with the #883 removal checklist, but do not mechanically change `INT` to `BOOLEAN`: SQLite `STRICT` rejects `BOOLEAN`. Resolve the schema, export/import and PostgreSQL override together under the [verification plan](#dqlite-1188-verification-and-cleanup-plan-2026-11-30). |
 
 ## PoC reconciliation handoff
 

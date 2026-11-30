@@ -96,11 +96,12 @@ unsigned node IDs, must not be changed to signed integers just because Go
 uses a numeric type.
 
 Preserve historical PoC results and identify any remaining schema correction
-separately. U21's decimal-text implementation unblocks the PoC but leaves the
-integer relation-key schema correction pending in the upstream task. Do not
-silently rewrite the PoC stack to mirror a revised upstream design; use the
-existing ownership and reconciliation procedure. Ask when a task's prescribed
-approach conflicts with the root-cause goal rather than widening its scope.
+separately. U21's decimal-text implementation unblocks the PoC; the upstream
+integer relation-key correction has landed but still needs PoC reconciliation.
+Do not silently rewrite the PoC stack to mirror a revised upstream design;
+use the existing ownership and reconciliation procedure. Ask when a task's
+prescribed approach conflicts with the root-cause goal rather than widening
+its scope.
 
 ### PoC schema alignment (2026-11-20)
 
@@ -264,6 +265,62 @@ stage and finding/register evidence, then reports what the coordinator must
 reflect here. No upstream or PoC owner edits another owner's active record
 without coordination.
 
+## Proposed 4.1 refresh and workaround review (2026-11-30)
+
+This is a plan, not evidence that the PoC has been rebased or that any
+workaround can be removed. The local `4.1` ref is `96b6d6f80d`; refresh
+and pin the actual upstream ref before execution. It includes the bump to
+dqlite `v1.18.8`, the removal of the keymanager defect sentinel, and
+#23710 and #23769. The PoC still uses base `d380e5e4fb` and top
+`09=893eb9105d`. The published and local PoC stacks have diverged; preserve
+both and obtain separate approval before any push.
+
+The [upstream review checklist](UPSTREAM-PLAN.md#dqlite-1188-verification-and-cleanup-plan-2026-11-30)
+owns the proposed dependency and workaround checks. Coordinate their
+results with the existing branch owners; do not assume the release alone
+resolves SQLair's separate error path or authorizes changing open PRs.
+
+1. Establish an exclusive PoC integration window and inspect clean status,
+   actual stage tips, upstream changes since the old base, existing
+   cherry-picks and the four Stage 9 checkpoints. Preserve every stage tip
+   and uncommitted work, following
+   [UPSTREAM-INTEGRATION.md](UPSTREAM-INTEGRATION.md). Record the pinned
+   base, dependency provenance, affected commits and recovery refs.
+2. Verify the bundled library and each defect on stock 4.1 before deciding
+   which PoC workarounds are obsolete. In particular, retain positive
+   regression coverage for `RETURNING` errors and NULL fidelity; a deleted
+   sentinel is not a passing regression test. Identify remaining PostgreSQL
+   portability and schema requirements independently.
+3. Inventory all intervening landed fixes, comparing actual semantics and
+   tests, including #23693, #23805, #23710 and #23769. Reconcile U21's
+   integer schema and import compatibility instead of retaining the PoC's
+   decimal-text workaround. Preserve unmerged D43 changes and mixed-commit
+   residuals; do not disturb other owners' branches. Resolve the schema
+   ordering/layout conflicts explicitly, retaining dependency order,
+   PostgreSQL generation and supported upgrade/hash behavior.
+4. Restack the single PoC stream onto the pinned base using the exceptional
+   stack procedure. Remove only demonstrated duplicates or independently
+   approved obsolete workarounds; keep surviving fixes in their owning
+   stages. Regenerate schemas and overrides, compare generated exports and
+   import/recovery representations, and verify adjacent branch ancestry.
+   Keep the existing SQLite `STRICT` constraint table: its
+   `allocate_public_ip` cannot simply become `BOOLEAN`. Retain the
+   PostgreSQL Boolean override unless a compatible replacement is agreed.
+   This question does not by itself block the upstream refresh.
+5. At the final top, build and run affected tests on SQLite, real dqlite
+   and PostgreSQL, proving backend selection and the actual linked dqlite
+   version. Run the existing agreed final-tip full build and suite on each
+   applicable backend, recording skips and failures. Re-run the applicable
+   functional milestone checks; previous bootstrap and sweep results are
+   revision-specific. Update the finding register and affected stage records
+   with source and final revisions, residuals and evidence; only then mark
+   the base and fixes integrated. Stop and ask on semantic, ownership,
+   schema-evolution or destructive-resource decisions.
+
+Do not treat this plan as authorization to change another owner's worktree,
+publish, merge, or run destructive cleanup. Dispatch bounded verification
+and integration tasks after coordination and any required design decisions.
+
 ## Status
 
 | # | Stage | Branch | Status |
@@ -284,11 +341,14 @@ without coordination.
 
 Next:
 
-1. Review the local [`02-04-schema-alignment` result](stages/02-schema-move.md#02-04-schema-alignment)
+1. Coordinate the proposed [4.1 refresh and workaround review](#proposed-41-refresh-and-workaround-review-2026-11-30)
+   before the next PoC restack or publication. The remaining items below
+   retain their own priorities and ownership.
+2. Review the local [`02-04-schema-alignment` result](stages/02-schema-move.md#02-04-schema-alignment)
    and its dated final-tip acceptance, then obtain separate exact-content
    approval before publication. Do not import the separately owned PostgreSQL
    harness or redistribute Stage 9 checkpoints as part of this task.
-2. Agree the workload, scale, repetitions and acceptance thresholds for the
+3. Agree the workload, scale, repetitions and acceptance thresholds for the
    [comparison contract](BENCHMARKS.md) before running performance work.
    [D54 run 6](stages/09-bootstrap.md#run-6-approved-remainder-of-d54-2026-11-18)
    passed scoped correctness on PostgreSQL and dqlite at `09=a1a9610167`
@@ -300,7 +360,7 @@ Next:
    resolve the independent
    [hook-context snapshot design](upstream/relation-hook-context-snapshot/status.md)
    investigation. No token fix or performance comparison was performed.
-3. Redistribute the four Stage 9 review checkpoints into their owning
+4. Redistribute the four Stage 9 review checkpoints into their owning
    layers. The Stage 6 repair batches,
    resource-list assertion repair, nullable-BOOLEAN fix and catalog-query
    fix are integrated. The charm-removal timestamp fixture passes on all
@@ -317,12 +377,13 @@ Next:
    [repair handoff](handoffs/2026-11-10-stage-6-parallel-repairs.md)
    and revision-specific evidence. Follow changed-layer validation after
    redistribution, then obtain approval before republishing the local stack.
-4. Continue the Stage 5 upstream breakouts scoped in
+5. Continue the Stage 5 upstream breakouts scoped in
    [UPSTREAM-PLAN.md](UPSTREAM-PLAN.md#branch-summaries),
    respecting current claims and the D55 review. Storage #23766 has a
    user-requested merge hold pending attachment-invariant investigation and
    rework, not an instruction to merge the deterministic-row version.
-   U21's integer-schema rework is published as #23769; grouped-column work
+   U21's integer-schema rework landed as #23769 but is not yet reconciled
+   into the PoC; grouped-column work
    includes CA-certificate preservation. Alongside
    these, audit the `0` / `1` seed
    rows written to `BOOLEAN` columns (UPSTREAM-PLAN.md D55 audit table).
@@ -335,7 +396,7 @@ Next:
    Record the new sequence/export fixture adaptations with the existing
    H4 shared-suite enablement scope; neither is a new stock-backend bug.
    No owner-held upstream branch was changed or republished.
-5. Continue the approved
+6. Continue the approved
    [PostgreSQL test-infrastructure checkpoints](upstream/4.1-postgresql-tests/integration-plan.md).
    Schema layout, central backend configuration and H2 driver/schema
    plumbing are published on the fork; focused H2 PostgreSQL acceptance
