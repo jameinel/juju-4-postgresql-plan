@@ -5,6 +5,43 @@ Read only the selected task, its X*/D* references and relevant evidence.
 owns commands and evidence requirements. File locations below are entry
 points from the 2026-10-25 run; re-grep symbols rather than trusting lines.
 
+## 4-1 refresh (2026-11-30)
+
+The restacked Stage 6 is `368c87890b` and Stage 9 is `d7d2c436e9`.
+The final tree matches the tested pre-restack `5492292c41`. Relative to
+the earlier tested `9ffa9355d9`, only the operation estimator test changed.
+The upstream integer relation-key regression uses backend-specific type
+inspection and passed on SQLite, real dqlite and PostgreSQL with `-race`.
+Nullable Loki, storage status and machine reprovisioning checks passed on
+all three backends, including NULL, false and true and both storage status
+query paths. The positive nullable Boolean driver regression passed on
+real dqlite and PostgreSQL, without a PostgreSQL skip; Stage 5 also passed
+the focused real-dqlite consumer checks. Logs are retained in the session
+workspace. The shared dqlite library identifies as 1.18.8, but its archive
+checksum has not been independently verified.
+
+At `2774da5ace`, the operation-size suite passed on SQLite and real dqlite
+but failed two PostgreSQL tests: SQLite-only schema introspection and an
+integer Boolean fixture. Stage 6 commit `368c87890b` preserves the full
+schema/type and representative-data assertions with backend-appropriate
+introspection and a Boolean literal. The complete size-pruning suite then
+passed with `-race` on all three backends, at the final tree. Ingress and
+egress lexical-order and multiple-CIDR tests passed on all three backends
+at `2774da5ace`; the subsequent change only affects the estimator test.
+At `2774da5ace`, untagged `generate/pgschemagen`, `core/database/schema`
+and `domain/schema` tests passed with `-race`, without PostgreSQL selected;
+the generated schema freshness checks passed.
+
+At `d7d2c436e9`, `TestPostgreSQLSuite` passed with `-race` against
+PostgreSQL, including controller and model schema creation and object
+comparisons. The complete legacy import delta suite also passed with
+`-race`, including charm, exposure and integer relation-key conversions.
+Neither establishes PostgreSQL model import/export or dqlite recovery.
+
+These are focused checks only. The integration audit, build, static
+analysis, stress, full backend suites, upgrade/hash checks and functional
+bootstrap remain outstanding at this revision.
+
 ## Acceptance gates (D42)
 
 ### Runtime-entry gate: before Stage 8 implementation

@@ -4,6 +4,28 @@ Branch `pg-poc/05-queries`, on `pg-poc/04-schemagen`.
 
 ## Status and scope
 
+### 4-1 refresh (2026-11-30)
+
+Stage 5 is `fc52b9bc40` on the stack based on `96b6d6f80d`.
+The upstream integer relation-key schema and legacy import conversion
+replace U21's decimal-text path. The nullable Boolean casts and the
+defect-expecting sentinel were replaced by positive NULL, false and true
+coverage in `fc52b9bc40`. Focused Stage 5 tests passed with `-race` on real
+dqlite; focused consumer checks also passed on SQLite and PostgreSQL at
+the earlier top `9ffa9355d9`. Only an operation test changed since then.
+The keymanager workaround remains because
+of the independent SQLair SQLite error-propagation failure. Its source
+comment still refers to the removed defect-expecting test; update that
+comment with the separately owned keymanager follow-up.
+
+The replayed operation commit `402933d92a` is now whitespace-only after
+the upstream static estimator superseded its former cast changes. Its
+original message no longer describes the resulting patch; reconcile that
+history during the remaining range-diff audit.
+
+This is focused evidence, not completion of the 4.1 integration audit or
+the full backend and functional gates.
+
 PoC runtime fixes implemented. X33–X38 and U11 are finished (U11 is
 cherry-picked from the open upstream PR). Bootstrap runs 2 and 3 and
 PostgreSQL sweep 2 (2026-11-05) found more production defects; the runtime
@@ -11,8 +33,8 @@ failures are addressed (05-BOOT-FIXES,
 05-SECRET-X16, 05-X16-rest, 05-unitstate-relation-key). The lease-clock
 regression is fixed at `05=76aac853dd`. U24 and U25 are fixed in the
 following two commits; see below.
-U21 is a boundary workaround, not a completed shared schema correction;
-the integer-schema upstream task and later PoC reconciliation remain open.
+The old U21 boundary workaround has been replaced by the upstream
+integer-schema correction; full reconciliation validation remains open.
 The D55 review also holds upstream storage #23766 for attachment-invariant
 investigation and rework; lowest-UUID selection is not an established
 correct-mount contract. The revised upstream grouped-column implementation
@@ -64,7 +86,7 @@ failed-attempt results. Their focused checks pass on all three backends.
 
 ## Remaining tasks
 
-### Nullable BOOLEAN dqlite workaround (integrated locally)
+### Nullable BOOLEAN dqlite workaround (historical)
 
 The refreshed juju/juju#23759 breakout was integrated on Stage 5:
 `c9a168b5cd` as `0997c97b74`, `c51a0e05a1` as `0b54417c0b` and

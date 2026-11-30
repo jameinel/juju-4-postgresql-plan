@@ -96,8 +96,8 @@ unsigned node IDs, must not be changed to signed integers just because Go
 uses a numeric type.
 
 Preserve historical PoC results and identify any remaining schema correction
-separately. U21's decimal-text implementation unblocks the PoC; the upstream
-integer relation-key correction has landed but still needs PoC reconciliation.
+separately. The upstream integer relation-key correction has replaced the
+PoC's U21 decimal-text implementation; full integration validation remains.
 Do not silently rewrite the PoC stack to mirror a revised upstream design;
 use the existing ownership and reconciliation procedure. Ask when a task's
 prescribed approach conflicts with the root-cause goal rather than widening
@@ -265,20 +265,58 @@ stage and finding/register evidence, then reports what the coordinator must
 reflect here. No upstream or PoC owner edits another owner's active record
 without coordination.
 
-## Proposed 4.1 refresh and workaround review (2026-11-30)
+## 4.1 refresh and workaround review (2026-11-30)
 
-This is a plan, not evidence that the PoC has been rebased or that any
-workaround can be removed. The local `4.1` ref is `96b6d6f80d`; refresh
-and pin the actual upstream ref before execution. It includes the bump to
-dqlite `v1.18.8`, the removal of the keymanager defect sentinel, and
-#23710 and #23769. The PoC still uses base `d380e5e4fb` and top
-`09=893eb9105d`. The published and local PoC stacks have diverged; preserve
-both and obtain separate approval before any push.
+The local PoC stack has been rebased onto `96b6d6f80d`, including dqlite
+`v1.18.8`, #23710 and #23769. Its current top is `09=d7d2c436e9`.
+This is not yet a completed integration: the semantic audit and final-tip
+acceptance gates remain open. The published and local stacks have diverged;
+preserve both and obtain separate approval before any push.
 
 The [upstream review checklist](UPSTREAM-PLAN.md#dqlite-1188-verification-and-cleanup-plan-2026-11-30)
 owns the proposed dependency and workaround checks. Coordinate their
 results with the existing branch owners; do not assume the release alone
 resolves SQLair's separate error path or authorizes changing open PRs.
+Initial probes found both PoC defect-expecting sentinels fail with the
+local 1.18.8 library in the expected direction. The nullable Boolean
+cleanup has since passed focused checks; other rows in the verification
+matrix remain open.
+
+Pre-rebase snapshot (2026-11-30): local and remote upstream `4.1` both
+resolve to `96b6d6f80d5e55632b051ce47012a9c17bb9ff8f`. The PoC checkout
+is clean at `09=893eb9105d`, still based on `d380e5e4fb`. Recovery tags
+`pg-poc-before-upstream-96b6d6f80d/00-base-fixes` through
+`/09-bootstrap` preserve the ten recorded stage tips. The dependency
+artifact and its provenance limitation are recorded in the initial probes.
+
+The incoming batch includes #23683, #23693, #23805, #23710 and #23769.
+The Stage 2 merge preview reports a modify/delete conflict on the old
+`0027-agent-version.sql`: upstream changed `v_model_config`, while the
+PoC ordering commit split and moved that file. The later PoC commit
+`d962d6315e` also changes this view. The complete Stage 9 preview has
+additional conflicts. `git cherry` identifies PoC `11ed998c78` as
+patch-equivalent to an upstream charm import fix; its treatment still
+needs verification. These previews are not a completed semantic mapping.
+
+The user subsequently directed resolution of the remaining conflicts and
+continued progress. The rebase completed, retaining the upstream model
+config view, integer relation keys and legacy import conversion, together
+with the PoC's unmerged exposure work. Adjacent stage ancestry checks pass.
+Stages 05 through 09 are `fc52b9bc40`, `368c87890b`, `7618a1b0e4`,
+`84a791356d` and `d7d2c436e9`, respectively. Recovery tags preserve both
+the original and pre-cleanup tips. No branch was pushed.
+
+The nullable Boolean casts were removed in Stage 5 after positive tests on
+the bundled library; Stage 6 makes the upstream integer-key test portable.
+Stage 6 also repairs PostgreSQL fixture and schema inspection failures in
+the upstream operation-size estimator tests.
+Focused evidence is in [Stage 5](stages/05-queries.md#4-1-refresh-2026-11-30)
+and [Stage 6](stages/06-compatibility.md#4-1-refresh-2026-11-30).
+The keymanager insert/lookup workaround remains because SQLair loses a
+SQLite iteration error. Full build, static analysis, stress, full backend
+suites, schema upgrade/hash checks and functional bootstrap have not been
+completed at this tip. The generated trigger template also produces trailing
+spaces, so whole-stack `git diff --check` reports two generated lines.
 
 1. Establish an exclusive PoC integration window and inspect clean status,
    actual stage tips, upstream changes since the old base, existing

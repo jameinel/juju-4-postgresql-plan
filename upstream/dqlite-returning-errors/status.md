@@ -4,13 +4,30 @@
 
 ## Current state and next actions
 
-Migrated from existing planning records on 2026-11-11; no new GitHub
-or validation check was performed for this migration. Evidence below
-retains its original dates and revisions; it does not validate later heads.
+Reserved 2026-11-30 by session `5c146e30-8df6-4d36-b037-f217ca4b7036`.
+The bounded task is the stock 4.1 keymanager insert/lookup workaround:
+test `RETURNING` error propagation and restore it only if SQLite and the
+bundled real dqlite preserve retries, errors, IDs and zero-row behavior.
+Keep existing-key handling and unknown-algorithm/no-stale-ID safeguards.
+Branch/worktree: `4.1-keymanager-returning`,
+`.worktrees/4.1-keymanager-returning`; base/head `96b6d6f80d` matches
+the GitHub 4.1 ref as of this observation. Shared `_deps` is linked.
+The sequence allocator, SQLair iteration issue, #920, unrelated nullable
+Boolean work and the PoC restack are outside this bounded implementation.
+They remain open follow-ups; this reservation does not claim their owners'
+branches or establish completion of the broader dependency audit.
 
-Unclaimed follow-up; this directory is a task identifier, not evidence
-that a branch or worktree has been created. Confirm scope and reserve
-the task in the dashboard before implementation.
+Blocked: a positive SQLair `INSERT ... RETURNING` regression using a
+`BEFORE INSERT` trigger with `RAISE(ABORT, ...)` passes on real dqlite
+1.18.8 but fails on SQLite: SQLair reports `sql: no rows in result set`
+instead of the trigger constraint error. Pinned SQLair `bd54c4999dea`
+calls `Rows.Close()` without checking `Rows.Err()` after failed iteration.
+This would turn a real write error into keymanager's unknown-algorithm
+error. Retain the insert/lookup workaround until the SQLair path is fixed
+and tested. The diagnostic remains uncommitted in this worktree.
+
+Prior evidence below retains its original dates and revisions; it does not
+validate later heads.
 
 <!-- Migrated from UPSTREAM-PLAN.md; historical evidence retains its revision. -->
 
