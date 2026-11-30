@@ -4,14 +4,30 @@
 
 ## Current state and next actions
 
+2026-11-25 review: PR juju/juju#23710 remains open at `838abf41ea`
+on `jameinel:4.1-nullable-primary-keys`; the code worktree is clean.
+Simon and Pedram approved. Pedram reported that QA passed and identified
+three corrections to the published Kubernetes migration instructions:
+build and import the operator image rather than using `--build-agent`,
+account for the generated charm filename, and add an SSH key to the model.
+The user agreed to prepare an updated description and a reply, without
+code changes or another bot response. Exact publication needs approval.
+
+The earlier Van Cleef suggestions were addressed and answered in the
+published 2026-10-30 reply. One Jenkins merge check reports failure; its
+cause has not been established. The local `juju_4` is 4.0.16, but this
+host has no MicroK8s snap or registered Kubernetes cloud. Live migration
+revalidation therefore needs a suitable Kubernetes environment. The
+user authorized work on these planning artifacts; no existing controller
+or unrelated planning changes may be disturbed.
+
 Migrated from existing planning records on 2026-11-11; no new GitHub
 or validation check was performed for this migration. Evidence below
 retains its original dates and revisions; it does not validate later heads.
 
-Ownership is not established by this historical review entry. Confirm
-the current owner before modifying an existing branch or worktree.
-
-Simon approved; await the remaining GitHub review gate and land charm before exposure. Required container key, manifest-position key and duplicate-position diagnostics/tests are implemented.
+The historical review entry below does not establish ownership. Required
+container key, manifest-position key and duplicate-position
+diagnostics/tests are implemented. Land charm before exposure.
 
 ## Review artifacts
 
