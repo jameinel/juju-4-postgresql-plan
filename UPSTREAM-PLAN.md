@@ -108,6 +108,42 @@ Before assigning or changing an owner-held branch, coordinate with its
 owner and check the current PR and 4.1 base. Do not close a task, remove
 coverage or publish changes solely because a dependency was bumped.
 
+### Initial local probes (2026-11-30)
+
+This snapshot predates the subsequent PoC rebase and cleanup.
+
+At stock `4.1=96b6d6f80d` and PoC `09=893eb9105d`, the shared amd64
+`_deps/dqlite-deps-4.0-amd64/libdqlite.a` contains the version string
+`1.18.8@09b5`; its header says 1.18.8 and the library's SHA-256 is
+`0b6bf36bf47870ffc532b465081699e5d9846043065e8fd23d6a8324ec788927`.
+This identifies the local artifact but does not independently verify the
+published archive checksum. The PoC shares that `_deps` directory.
+The `make run-go-tests` output confirms the dqlite build tags; its Makefile
+selects the shared paths. No dependencies were downloaded or replaced.
+
+The two PoC defect-expecting sentinels deliberately fail with this library:
+the uncast NULL BOOLEAN returned `nil`, not false, and the `RETURNING`
+stale-snapshot query returned `database is locked`, not `_sqlair_0`.
+The separate existing insert/lookup keymanager retry test passed. These
+observations justify follow-up, not removal: the old `RETURNING` sentinel
+does not assert error identity or exercise the complete positive contract.
+Both negative sentinels remain in the PoC stack and will fail until properly
+replaced or reconciled.
+
+On stock 4.1, the keymanager concurrent-write, sequence stale-snapshot,
+logging nil-Loki, two machine reprovisioning and controller Boolean/timestamp
+export tests passed on both SQLite and real dqlite with `-race -count=1`.
+The export tests still use their NULL markers, and the sequence test uses
+the current checked upsert/lookup; neither validates removing those
+workarounds. The PoC and stock probes used Go 1.27.4. Logs and exact
+selectors are in this session's `files/dqlite-existing-sentinels.log`,
+`files/stock-dqlite-focused.log` and `files/stock-sqlite-focused.log`.
+PostgreSQL, the other `RETURNING` cases, #920's separate failure path,
+SQLair row-iteration errors, full suites and functional QA remain untested.
+No branch, PR, schema or workaround was changed.
+
+### Remaining verification
+
 1. **Prove the binary under test.** Pin the refreshed 4.1 commit and
    architecture; record dqlite and go-dqlite/SQLair versions, archive
    checksum/provenance and build flags. `dqlite-install-if-missing` only
@@ -212,6 +248,7 @@ next actions belong in the branch record, not this table.
 | [`4.1-unitstate-relation-key`](upstream/4.1-unitstate-relation-key/status.md) | `750b409e-35d5-4196-9b64-56ee36a49f56` |
 | [`4.1-x16-grouped-columns`](upstream/4.1-x16-grouped-columns/status.md) | `48eb9888-f082-47eb-a43f-75ac280c4a3e` |
 | [`4.1-lease-migration-timestamps`](upstream/4.1-lease-migration-timestamps/status.md) | `3affe058-7602-478e-8c64-1de89f410003` (reservation); authorized review owner `97f3867c-9eb3-49b2-b87e-97947334c78b` |
+| [`dqlite-returning-errors`](upstream/dqlite-returning-errors/status.md) | `5c146e30-8df6-4d36-b037-f217ca4b7036` (keymanager follow-up, 2026-11-30) |
 | [`sqlair-agent-guidance`](upstream/sqlair-agent-guidance/status.md) | `7bbea3b5-54ae-4766-8d29-6c2f341eda69` |
 | [`sqlair-dollar-placeholders`](upstream/sqlair-dollar-placeholders/status.md) | `7bbea3b5-54ae-4766-8d29-6c2f341eda69` (authorized takeover from `020f1b3f`, 2026-11-14) |
 | [`sqlair-placeholder-style`](upstream/sqlair-placeholder-style/status.md) | `7bbea3b5-54ae-4766-8d29-6c2f341eda69` (authorized takeover from `6e9894b2`, 2026-11-14) |
