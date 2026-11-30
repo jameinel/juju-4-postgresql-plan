@@ -14,7 +14,42 @@ retains its original dates and revisions; it does not validate later heads.
 - Base: `148e09f015fe59237f382b9df1a468c15ee7fa42`.
 - Recorded phase: blocked.
 
-[#23766](https://github.com/juju/juju/pull/23766), head `2bfbdc7d6077364266c0756ad9898dd8a830d8ee`; merge hold remains pending acceptance of duplicate rejection and its source-repair tradeoff. Retain ownership; storage and migration QA remain pending.
+[#23766](https://github.com/juju/juju/pull/23766), head
+`2bfbdc7d6077364266c0756ad9898dd8a830d8ee`: retain the merge hold and
+ownership. The user's 2026-11-30 decisions and remaining compatibility,
+recovery and QA gates are recorded below.
+
+## Decisions and next actions (2026-11-30)
+
+- Preserve existing shared-filesystem behaviour rather than prohibit new
+  sharing across nodes. Supporting additional mount locations or completing
+  shared-storage support is desirable but not required in this PR. Compare
+  representative same-node and different-node attach/detach behaviour on
+  the base and PR before deciding whether the proposed filesystem/node
+  uniqueness constraint is compatible. Do not silently select or discard an
+  attachment to resolve ambiguity.
+- Temporary rejection of reattachment during cleanup is acceptable if the
+  error clearly explains when to retry. Reproduce the relevant ordering and
+  verify normal cleanup, the surfaced error and successful retry; this
+  behaviour has not been validated end to end.
+- Affected migrations must have a verified, supported, non-destructive
+  source recovery path before merge, with migration tested after recovery.
+  Diagnostic rejection and case-by-case assistance alone are insufficient.
+  Do not assume one repair is safe for every duplicate or silently drop rows.
+- Complete the outstanding storage and 3.6/4.0 migration functional QA.
+  Correct the SQL/schema root cause on SQLite and real dqlite; a PostgreSQL
+  boundary workaround is not acceptance, and PostgreSQL execution is not a
+  stock-4.1 requirement.
+
+Source inspection indicates that colocated machine units share a network
+node and that the attach path creates another filesystem-attachment row,
+which the proposed index would reject. Removal finds attachments by
+filesystem/node without checking other unit users; the dead-cascade query
+also selects alive filesystem attachments without a node filter. These are
+compatibility risks to investigate, not confirmed end-to-end regressions.
+The 4.0 model-DB duplicate precheck is tested before target model-DB import
+writes; equivalent pre-write coverage of the entire legacy description
+migration path and a general source repair are not established.
 
 ## Recorded scope and evidence
 
