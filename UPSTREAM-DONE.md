@@ -2,8 +2,8 @@
 
 This records implemented upstream work, decisions and validation, including
 changes still in review. **Implemented is not landed or reintegrated.**
-The landed/in-review inventories reflect a 2026-11-05 GitHub snapshot,
-with #23728's merge recorded on 2026-11-06. Validation and publication
+The landed/in-review inventories began with a 2026-11-05 GitHub snapshot;
+dated landing entries record subsequent verified merges. Validation and publication
 narratives retain their recorded dates and revisions; they are not new
 checks of the latest heads.
 
@@ -23,7 +23,7 @@ For new work, use the plan's
 (D55), not a historical implementation as a prescribed design. Legitimate
 representation conversions remain valid: U3 stores the full unsigned
 64-bit node-ID range as decimal text, which a signed SQLite integer cannot
-represent. That is distinct from U21's pending correction of integer
+represent. That is distinct from U21's landed correction of integer
 relation-key storage; not every Go numeric type implies an integer column.
 
 ## D55 merged implementation assessment (2026-11-06)
@@ -59,6 +59,8 @@ separately demonstrated defect.
 | [`4.1-sqlite-integers`](upstream/4.1-sqlite-integers/status.md), #23680 | U1/U2/U12 | Correct application unit counts and integer lookup/relation-status declarations. SQLite coercion hid mismatched TEXT IDs; legacy string IDs are converted and exports use integer types. |
 | [`4.1-binary-key-columns`](upstream/4.1-binary-key-columns/status.md), #23682 | U8 | Store activation, bakery and macaroon root keys as BLOBs, with matching export/recovery and legacy compatibility. Raw random bytes are not text. |
 | [`4.1-model-config-precedence`](upstream/4.1-model-config-precedence/status.md), [#23683](https://github.com/juju/juju/pull/23683) | U7 | Filter imported competing agent keys and exclude them from config rows so authoritative agent values win. Merged 2026-11-19 as `59dcd6d951814fa098a11ca3be103314bb6894e8`, final head `f50dfe4257d1627711ab6f65ce013b4504f3af5c`; compare with the PoC equivalent before reconciliation. |
+| [`4.1-nullable-primary-keys`](upstream/4.1-nullable-primary-keys/status.md), [#23710](https://github.com/juju/juju/pull/23710) | U15, charm | Require mount keys and key manifest bases by position. Merged 2026-11-27 as `f5da06da5d35da70c589b4211daca62148763807`, final head `838abf41ea3645d211f566de6d85cf8c640a3908`; compare the PoC cherry-pick and retain the separate exposure fix. |
+| [`4.1-unitstate-relation-key`](upstream/4.1-unitstate-relation-key/status.md), [#23769](https://github.com/juju/juju/pull/23769) | U21 | Store relation keys as integers and convert legacy text on import. Merged 2026-11-30 as `e101c644364a9eabdff3699eb8db344c8d79f9b3`, final head `d41e793fe4612c5e6eb94151ffe943ca3835d019`; reconcile the PoC text workaround and assess mainline propagation. |
 | [`4.1-keymanager-insert-id`](upstream/4.1-keymanager-insert-id/status.md), #23684 | U13 | Obtain the key ID from the inserted row. A zero-row insert for an unknown algorithm must not reuse a prior `LastInsertId` and associate an unrelated key. |
 | [`4.1-controller-node-id-text`](upstream/4.1-controller-node-id-text/status.md), #23685 | U3/U5 | Bind decimal text to the TEXT node-ID column, including high-bit and max-uint64 values; correct changestream and upgrade fixtures. Do not narrow IDs to signed INT. |
 | [`4.1-lease-migration-tests`](upstream/4.1-lease-migration-tests/status.md), #23686 | U4 | Assert seed success and seed held/expired leases with SQLite datetime expressions so tests exercise actual rows rather than silently passing on empty setup. Computed timestamp binding remains a possible separate portability follow-up, not part of the merged implementation. |
@@ -141,7 +143,6 @@ See the [branch record](upstream/dqlite-returning-errors/status.md#landed-depend
 | Branch / PR | Finding | Implemented scope and rationale |
 |---|---|---|
 | [`4.1-crossmodel-secret-revisions`](upstream/4.1-crossmodel-secret-revisions/status.md), #23688 | U11 | Any remote unit behind makes a secret reportable; return its latest revision once through indexed offer connections. Tracking uniqueness and upserts are scoped by `(offer_connection_uuid, secret_id, unit_name)`; synthetic-unit cleanup uses one CTE-backed DELETE. |
-| [`4.1-nullable-primary-keys`](upstream/4.1-nullable-primary-keys/status.md), #23710 | U15, charm | Require mount container keys and key manifest bases by manifest position, retaining nullable attributes. |
 | [`4.1-application-exposure-scope`](upstream/4.1-application-exposure-scope/status.md), #23723 | U15, exposure | Separate application-wide wildcard exposure from endpoint-specific rows and require endpoint IDs in endpoint tables. |
 | [`4.1-lookup-key-not-null`](upstream/4.1-lookup-key-not-null/status.md), #23724 | U17 | Explicitly require INT lookup keys and reject absent payload IDs rather than silently treating them as valid zero IDs. |
 | [`4.1-drop-iif`](upstream/4.1-drop-iif/status.md), [#23751](https://github.com/juju/juju/pull/23751) | X7 | Replace redundant IIF wrappers with equivalent null-check predicates in the connection query and three controller views at `adf9f317a6`. |

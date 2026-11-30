@@ -283,7 +283,39 @@ sweep. Workers update their branch record, not this dashboard on each
 commit or review. GitHub is authoritative for live PR state. A merged PR
 does not establish functional QA or PoC integration.
 
-### GitHub and coordination snapshot (2026-11-25 19:29 UTC)
+### GitHub and coordination snapshot (2026-11-30 16:54 UTC)
+
+Eighteen user-queued PRs remain open: sixteen Juju, including the assigned
+Copilot draft, and two SQLair. None is merge-ready. Eleven have work to
+advance and seven await review or a prerequisite; review, CI, QA and PoC
+reconciliation are separate gates. The external #23908 is context, not
+another queued PR.
+
+- Charm #23710 merged on 2026-11-27 as
+  `f5da06da5d35da70c589b4211daca62148763807`, final head
+  `838abf41ea3645d211f566de6d85cf8c640a3908`. Coordinate ownership before
+  reconciling and regenerating exposure #23723; retain its combined-guard
+  coordination with #23724. Compare the charm cherry-pick with the landing.
+- U21 #23769 merged on 2026-11-30 as
+  `e101c644364a9eabdff3699eb8db344c8d79f9b3`, final head
+  `d41e793fe4612c5e6eb94151ffe943ca3835d019`. Its integer schema and
+  legacy import correction must replace the PoC text workaround through
+  the owned integration process; assess mainline propagation separately.
+- #23723, #23724, #23784 and #23890 conflict with 4.1. Coordinate their
+  owners before resolving conflicts. Layout draft #23907 follows #23890
+  and must not be reconciled before the ordering prerequisite lands.
+- #23766 retains its attachment-invariant and source-repair merge hold.
+  #23784's Jenkins check and #23838's Read the Docs status fail; their
+  causes are unconfirmed. Jenkins logs were not accessed.
+- #23759's nullable-Boolean casts and sentinel need coordinated 1.18.8
+  verification before a keep/remove decision. The claimed keymanager
+  `RETURNING` follow-up is blocked by a SQLite SQLair row-iteration error;
+  retain its insert/lookup workaround.
+
+The #23710 owner-held record is dirty and the #23769 record remains owned;
+neither was changed. The in-progress PoC rebase is not integration evidence.
+
+### Historical GitHub and coordination snapshot (2026-11-25 19:29 UTC)
 
 Twenty queued PRs remain open: eighteen Juju, including the assigned
 Copilot draft, and two SQLair. None is merge-ready. Human QA feedback on
@@ -685,7 +717,7 @@ The five landed-batch rows also record local PoC reconciliation on
 | Branch/task record | Recorded summary |
 |---|---|
 | [`4.1-agentbinary-conflict`](upstream/4.1-agentbinary-conflict/status.md) | Landed upstream; retain recorded QA and PoC reconciliation limitations. |
-| [`4.1-application-exposure-scope`](upstream/4.1-application-exposure-scope/status.md) | Depends on charm; rebase/regenerate after charm lands. |
+| [`4.1-application-exposure-scope`](upstream/4.1-application-exposure-scope/status.md) | Charm landed; coordinate ownership and reconcile/regenerate the conflicting [#23723](https://github.com/juju/juju/pull/23723), including the combined guard with #23724 when they meet. |
 | [`4.1-binary-key-columns`](upstream/4.1-binary-key-columns/status.md) | Landed upstream; see the record and finding register for QA and PoC reconciliation. |
 | [`4.1-blockcommand-order`](upstream/4.1-blockcommand-order/status.md) | Landed upstream; see the record and finding register for QA and PoC reconciliation. |
 | [`4.1-boolean-and-aggregate-literals`](upstream/4.1-boolean-and-aggregate-literals/status.md) | [#23809](https://github.com/juju/juju/pull/23809) landed; final SQL reconciled locally onto `d380e5e4fb` on 2026-11-18. The owner-held record still shows an open snapshot. |
@@ -693,7 +725,7 @@ The five landed-batch rows also record local PoC reconciliation on
 | [`4.1-cmr-ingress-order`](upstream/4.1-cmr-ingress-order/status.md) | [#23805](https://github.com/juju/juju/pull/23805) landed on 2026-11-23 at `78739d283b`; compare ingress/egress ordering with the PoC before reconciliation. Owner-held record remains stale. |
 | [`4.1-controller-export-null`](upstream/4.1-controller-export-null/status.md) | [#23765](https://github.com/juju/juju/pull/23765) landed; reconciled locally onto `d380e5e4fb`, including the quoted-user fixture follow-up. Revisit NULL markers when the dqlite dependency is fixed. The owner-uncertain branch record still shows an older open snapshot. |
 | [`4.1-controller-node-id-text`](upstream/4.1-controller-node-id-text/status.md) | Landed upstream; see the record and finding register for QA and PoC reconciliation. |
-| [`4.1-controllerupgrader-stream-result`](upstream/4.1-controllerupgrader-stream-result/status.md) | [#23806](https://github.com/juju/juju/pull/23806): stream-free controller lookup and review responses published; review, failed CI and live QA remain. Per-binary stream membership is separate design work. |
+| [`4.1-controllerupgrader-stream-result`](upstream/4.1-controllerupgrader-stream-result/status.md) | [#23806](https://github.com/juju/juju/pull/23806): stream-free controller lookup and review responses published; human review and live QA remain. Current checks have no reported failures; skipped checks are not passes. Per-binary stream membership is separate design work. |
 | [`4.1-crossmodel-secret-revisions`](upstream/4.1-crossmodel-secret-revisions/status.md) | [#23688](https://github.com/juju/juju/pull/23688): await requested human review; required CI passes and bot feedback was answered. |
 | [`4.1-cte-membership-subqueries`](upstream/4.1-cte-membership-subqueries/status.md) | [#23750](https://github.com/juju/juju/pull/23750) landed; final SQL and scoped regression reconciled locally onto `d380e5e4fb` on 2026-11-18. Coordinate any branch work because ownership is not established. |
 | [`4.1-dbaccessor-pool-cleanup`](upstream/4.1-dbaccessor-pool-cleanup/status.md) | Landed upstream; retain recorded QA and PoC reconciliation limitations. |
@@ -707,10 +739,10 @@ The five landed-batch rows also record local PoC reconciliation on
 | [`4.1-lease-migration-tests`](upstream/4.1-lease-migration-tests/status.md) | Landed upstream; see the record and finding register for QA and PoC reconciliation. |
 | [`4.1-lease-pin-conflict`](upstream/4.1-lease-pin-conflict/status.md) | [#23729](https://github.com/juju/juju/pull/23729) landed; targeted conflict handling reconciled locally onto `d380e5e4fb` on 2026-11-18. The owner-uncertain branch record still shows an open snapshot. |
 | [`4.1-local-secret-revisions`](upstream/4.1-local-secret-revisions/status.md) | Landed upstream; see the record and finding register for QA and PoC reconciliation. |
-| [`4.1-lookup-key-not-null`](upstream/4.1-lookup-key-not-null/status.md) | [#23724](https://github.com/juju/juju/pull/23724): Simon approved current head; GitHub still requires review. Reconcile the independent INT-key guard with exposure when they meet. |
+| [`4.1-lookup-key-not-null`](upstream/4.1-lookup-key-not-null/status.md) | [#23724](https://github.com/juju/juju/pull/23724): Simon approved current head; GitHub still requires review and reports conflicts. Coordinate resolution and reconcile the independent INT-key guard with exposure when they meet. |
 | [`4.1-lxd-default-bases`](upstream/4.1-lxd-default-bases/status.md) | Landed upstream; see the record and finding register for QA and PoC reconciliation. |
 | [`4.1-model-config-precedence`](upstream/4.1-model-config-precedence/status.md) | [#23683](https://github.com/juju/juju/pull/23683) landed; compare its view and import changes with the PoC equivalent before reconciliation. The owner-uncertain record still shows an open snapshot. |
-| [`4.1-nullable-primary-keys`](upstream/4.1-nullable-primary-keys/status.md) | [#23710](https://github.com/juju/juju/pull/23710) is included in local `4.1` at `f5da06da5d`; verify final semantics and PoC integration separately. Exposure remains a separate dependency. Owner's dirty record was not changed. |
+| [`4.1-nullable-primary-keys`](upstream/4.1-nullable-primary-keys/status.md) | [#23710](https://github.com/juju/juju/pull/23710) merged 2026-11-27 at `f5da06da5d`; compare final semantics with the PoC cherry-pick. Exposure remains separate. Owner's dirty record was not changed. |
 | [`4.1-objectstore-conflicts`](upstream/4.1-objectstore-conflicts/status.md) | Landed upstream; see the record and finding register for QA and PoC reconciliation. |
 | [`4.1-operation-query-portability`](upstream/4.1-operation-query-portability/status.md) | [#23693](https://github.com/juju/juju/pull/23693) landed on 2026-11-24 at `9b2e784d3c`; compare the final estimator and NULL behavior with the PoC before reconciliation. Owner-held record remains stale. |
 | [`4.1-postgresql-tests`](upstream/4.1-postgresql-tests/status.md) | H2 previously passed focused PostgreSQL acceptance. The authorized local rebuild is at `11282b0728` on the ordered layout; H3b generation, full-schema acceptance, suite enablement and CI remain incomplete. See the [integration plan](upstream/4.1-postgresql-tests/integration-plan.md). |
@@ -726,13 +758,13 @@ The five landed-batch rows also record local PoC reconciliation on
 | [`4.1-sql-test-literals`](upstream/4.1-sql-test-literals/status.md) | Landed upstream; see the record and finding register for QA and PoC reconciliation. |
 | [`4.1-sqlite-integers`](upstream/4.1-sqlite-integers/status.md) | Landed upstream; see the record and finding register for QA and PoC reconciliation. |
 | [`4.1-ssh-host-key-conflict`](upstream/4.1-ssh-host-key-conflict/status.md) | [#23807](https://github.com/juju/juju/pull/23807): follow-up and responses published; Simon approved, but GitHub review gate and live QA, including Kubernetes, remain. No current reported CI failure. |
-| [`4.1-storage-filesystem-attachment-row`](upstream/4.1-storage-filesystem-attachment-row/status.md) | Merge hold: attachment invariant, duplicate rejection and migration QA need a decision. |
-| [`4.1-unitstate-relation-key`](upstream/4.1-unitstate-relation-key/status.md) | [#23769](https://github.com/juju/juju/pull/23769) is included in local `4.1` at `e101c64436`; reconcile its integer schema and import behavior with the PoC text workaround. |
+| [`4.1-storage-filesystem-attachment-row`](upstream/4.1-storage-filesystem-attachment-row/status.md) | Merge hold: preserve existing sharing behaviour; verify reattachment, migration recovery and functional QA. See the branch record for decisions and compatibility risks. |
+| [`4.1-unitstate-relation-key`](upstream/4.1-unitstate-relation-key/status.md) | [#23769](https://github.com/juju/juju/pull/23769) merged 2026-11-30 at `e101c64436`; reconcile its integer schema and import behavior with the PoC text workaround and assess mainline propagation. |
 | [`4.1-x16-grouped-columns`](upstream/4.1-x16-grouped-columns/status.md) | [#23784](https://github.com/juju/juju/pull/23784): no human review, Jenkins check fails and GitHub reports conflicts. Multi-certificate integration coverage remains; no-CA manual QA is not required. |
-| [`dqlite-returning-errors`](upstream/dqlite-returning-errors/status.md) | Unclaimed verification follow-up: 4.1 selects dqlite 1.18.8 containing #918 and #920; actual linked-library and error-path acceptance remain unverified. |
+| [`dqlite-returning-errors`](upstream/dqlite-returning-errors/status.md) | Claimed keymanager follow-up is blocked by a SQLair SQLite row-iteration error. Retain the insert/lookup workaround; broader dependency and error-path acceptance remain incomplete. |
 | [`4.1-controller-presence-test`](upstream/4.1-controller-presence-test/status.md) | [#23885](https://github.com/juju/juju/pull/23885): bot suggestions answered; human review remains. Read the Docs recovered. |
 | [`4.1-lease-migration-timestamps`](upstream/4.1-lease-migration-timestamps/status.md) | [#23884](https://github.com/juju/juju/pull/23884): bot suggestion answered and deferred; human review remains. Read the Docs recovered. Production lease-expiry behavior is separate. |
-| [`relation-hook-context-snapshot`](upstream/relation-hook-context-snapshot/status.md) | High-priority unclaimed correctness concern; trigger-only proposal has an unresolved cross-unit ABA gap. Agree design and deterministic reproduction before dispatch; incident cause remains unproven. |
+| [`relation-hook-context-snapshot`](upstream/relation-hook-context-snapshot/status.md) | [#23908](https://github.com/juju/juju/pull/23908) addresses ABA convergence with revisions, not hook read isolation. The 4.0 migration alias is a known, non-blocking edge case. The original incident cause remains unproven. |
 | [`sqlair-agent-guidance`](upstream/sqlair-agent-guidance/status.md) | Independent `AGENTS.md` proposal [canonical/sqlair#194](https://github.com/canonical/sqlair/pull/194); checks pass, human review pending. |
 | [`sqlair-decision-records`](upstream/sqlair-decision-records/status.md) | Planned canonical/sqlair `docs/decisions/` log with backfill; independent future proposal, no longer carried by the placeholder branches. Unclaimed. |
 | [`sqlair-dollar-placeholders`](upstream/sqlair-dollar-placeholders/status.md) | Primary proposal [canonical/sqlair#195](https://github.com/canonical/sqlair/pull/195): always emit `$N`. Two current-head human approvals; spelling CI depends on the existing `security.md` fix in [canonical/sqlair#194](https://github.com/canonical/sqlair/pull/194). Rerun against the updated base after it lands. Real-dqlite validation and issue reply recorded. |
@@ -751,8 +783,9 @@ explains why completed work should not be reopened merely for conversions.
 ## Nullable primary-key review split
 
 The nullable primary-key stack was charm #23710 -> exposure #23723. Charm
-is present in local `4.1` at `f5da06da5d`; verify the live exposure and
-lookup states before action. Exposure owns the combined primary-key guard;
+merged at `f5da06da5d`; exposure conflicts with 4.1 and needs coordinated
+reconciliation. Verify current exposure and lookup states before action.
+Exposure owns the combined primary-key guard;
 lookup #23724 owns an independent INT-key guard. When exposure and lookup
 meet, regenerate the combined schema, remove the global guard's INT exemption
 (retain only single-column INTEGER rowid keys), and run both guards. Do not
@@ -794,8 +827,37 @@ split conflicts by operation and preserve retries, idempotency and errors.
 | X3/X4, other upserts | Sequence allocation landed in #23731. Inventory any other remaining operations before dispatch; do not recreate that fix or combine unrelated conflict paths. |
 | U11 watcher follow-up | Per-offer-connection remote watcher scoping is separate from #23688's offered-application scope. Agree the event/isolation contract and tests before dispatch. |
 | X33 stored-bytes follow-up | A stored-bytes metric such as `pg_column_size` needs backend-aware state code; #23693's text-size work does not implement it. Scope separately, not as a mechanical rewrite. |
+| [Relation-settings hash serialization](#relation-settings-hash-serialization-2026-11-30) | Distinct databags can hash identically because the input does not preserve key/value boundaries. Unclaimed; separate from #23908. |
+| [Empty cross-model application databags](#empty-cross-model-application-databags-2026-11-30) | Clearing the last application setting can leave stale keys on the receiving side. Unclaimed; separate from #23908. |
 | Controller presence test flake | Claimed and published as [#23885](https://github.com/juju/juju/pull/23885); see the branch record and evidence below. |
 | Crossmodel-relation egress watcher test timeout | Jenkins build 40941 timed out in `TestWatchRelationEgressNetworks` while waiting for changestream idle after setup step 5. A local race run at `-count=20` passed; the cause and any relationship to #23805 remain unconfirmed. Investigate the watcher harness/transaction sequencing and establish reproducible stress evidence before dispatch. |
+
+### Relation-settings hash serialization (2026-11-30)
+
+The relation-state and unitstate hash writers concatenate each sorted key
+and value with spaces. `{"x":"one y two"}` and `{"x":"one","y":"two"}`
+therefore produce the same hash input. This predates
+[#23908](https://github.com/juju/juju/pull/23908); the new revision is also
+suppressed when the hash does not change.
+
+Use an unambiguous canonical encoding in both write paths. Define how stored
+hashes transition without losing notifications or treating every subsequent
+identical write as a change. Test the formerly ambiguous pair and a true
+no-op for both unit and application bags.
+
+### Empty cross-model application databags (2026-11-30)
+
+The CMR event's `application-settings,omitempty` drops an empty map, and
+the receiving `setRelationApplicationSettings` treats an empty map as no
+update even if it is delivered. Clearing the last key on the source can
+therefore leave stale application settings on the receiver. This predates
+[#23908](https://github.com/juju/juju/pull/23908).
+
+Distinguish "no application update" from "replace with an empty bag" across
+the wire and at the receiver. Verify both CMR directions and compatibility
+with older peers; assert that clearing the last key removes it remotely
+and that an unrelated update does not clear an existing bag. Source review
+only; live reproduction not yet run.
 
 ### Controller presence test flake (2026-11-18)
 
