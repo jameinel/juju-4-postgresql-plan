@@ -6,6 +6,53 @@
 
 ## Current state and next actions
 
+### 2026-11-30 review handoff
+
+Reviewed [juju/juju#23908](https://github.com/juju/juju/pull/23908), targeting
+`4.1`, originally at `eeec59c1be` and refreshed at the rebased head
+`84cad11426693cd7878ce3517afd127ae018b770` in the detached
+`.worktrees/4.1-pr-23908-relation-settings` worktree. This review does not claim
+the PR branch or assign a snapshot implementation. Per-relation revisions
+make a reverted value eligible for a convergence hook even if a hook read
+the intermediate value under an older trigger. They do not make hook reads a
+snapshot or make acknowledgments describe the actual read.
+
+- **Known migration edge case, non-blocking:** In a 4.0-to-4.1 migration,
+  sequence seeding considers current bag versions, not the higher legacy
+  acknowledgments a unit can carry. A post-activation write can reuse a
+  legacy acknowledgment if it lands before the unit catches up. Verified
+  that real hash-derived versions can be consecutive; no end-to-end
+  reproduction. The coordinator agreed not to require a fix for this PR.
+  The draft suggests documenting the limitation at the seed for diagnosis.
+- **Independent follow-ups:** [Unambiguous hash serialization](../../UPSTREAM-PLAN.md#relation-settings-hash-serialization-2026-11-30)
+  and [empty application bags across CMR](../../UPSTREAM-PLAN.md#empty-cross-model-application-databags-2026-11-30)
+  predate the PR and are unclaimed.
+- **Validation:** Targeted relation, commit-hook, migration, import/export,
+  recovery, removal, schema, and sequence suites passed with `-race` against
+  dqlite on the earlier head. No live QA was run in this review. The added
+  test exercises replay after a restart without reading the intermediate
+  value. The rebased head fixes PTY-generated carriage returns with
+  `--pty=false`; the replay scenario is unchanged. GitHub reported the
+  rebased PR as blocked, with pending smoke checks and a failed macOS client
+  check at the time of review.
+- **Suggested regression test:** The review worktree contains the uncommitted
+  `internal/worker/uniter/relation/settings_convergence_test.go`. It uses
+  the existing mock resolver suite and real relation cache: select at A,
+  read B, restore A, acknowledge the first hook, then require a second
+  hook that reads A. It supplies snapshot revisions explicitly; the
+  state-layer ABA test covers their allocation. The relation package passed
+  with `-race` on `84cad11426`. An earlier model-backed version using real
+  settings writes failed with `ErrNoOperation` at the second selection on
+  `286d49b4cf` and passed on `eeec59c1be` with dqlite and `-race`.
+- **Publication:** Posted and verified the
+  [non-blocking inline test comment](https://github.com/juju/juju/pull/23908#discussion_r4742227877)
+  and [approval review](https://github.com/juju/juju/pull/23908#pullrequestreview-6116236554)
+  on `84cad11426` after explicit approval. The comment targets the offline
+  A → B → A sequence and includes the suggested test diff. No PR description
+  edit or push to the PR branch.
+
+### November investigation (historical)
+
 Recorded 2026-11-12 UTC, continuing the local 2026-11-11 D54 investigation.
 Updated 2026-11-17 UTC with the 3.6 comparison and a proposed fix, and
 2026-11-18 with an unresolved cross-unit gap in that proposal.
