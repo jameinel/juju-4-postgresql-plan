@@ -283,7 +283,36 @@ sweep. Workers update their branch record, not this dashboard on each
 commit or review. GitHub is authoritative for live PR state. A merged PR
 does not establish functional QA or PoC integration.
 
-### GitHub and coordination snapshot (2026-11-30 16:54 UTC)
+### GitHub and coordination snapshot (2026-12-01 14:03 UTC)
+
+All 18 queued PRs remain open; none is merge-ready. No new landing or PoC
+integration was established. GitHub heads were rechecked. The #23764
+Copilot PR is no longer a draft and has two human approvals, but its
+Jenkins merge job failed. Van Cleef's November 30 review has two unanswered
+optional suggestions. The user's review is still requested.
+
+- #23890 has a new head `ce5356c81fa143a2d1c2396d59fe1708cf561dde`
+  containing a November 30 merge of upstream 4.1. GitHub nevertheless
+  reports a conflict. Coordinate with its owner before resolving it; the
+  owner-held record still describes `b622931495`. Layout #23907 remains
+  a draft behind ordering and must not be reconciled before it lands.
+- #23723 remains conflicting after charm landed. #23724 and #23784 are
+  reported mergeable, and #23784's Jenkins check now succeeds. This does
+  not satisfy their outstanding review, coverage or combined-guard gates.
+  #23784's head `45b1ae15b667ffd531936d153b97b0647b3a5504` also includes
+  a November 30 merge of upstream 4.1; its owner record predates that head.
+- #23766 retains its attachment-invariant and source-repair merge hold.
+  #23759's casts and sentinel still require coordinated dqlite 1.18.8
+  verification and a keep/remove decision.
+- #23838's Read the Docs status remains failed. SQLair #195's spelling
+  check remains failed and depends on #194; rerun after #194 lands.
+  The cause of #23764's Jenkins merge failure is unverified; Jenkins logs
+  were not accessed.
+
+The active owners' records and reservations were preserved. The PoC's
+local 4.1 refresh is not final integration or acceptance evidence.
+
+### Historical GitHub and coordination snapshot (2026-11-30 16:54 UTC)
 
 Eighteen user-queued PRs remain open: sixteen Juju, including the assigned
 Copilot draft, and two SQLair. None is merge-ready. Eleven have work to
@@ -739,7 +768,7 @@ The five landed-batch rows also record local PoC reconciliation on
 | [`4.1-lease-migration-tests`](upstream/4.1-lease-migration-tests/status.md) | Landed upstream; see the record and finding register for QA and PoC reconciliation. |
 | [`4.1-lease-pin-conflict`](upstream/4.1-lease-pin-conflict/status.md) | [#23729](https://github.com/juju/juju/pull/23729) landed; targeted conflict handling reconciled locally onto `d380e5e4fb` on 2026-11-18. The owner-uncertain branch record still shows an open snapshot. |
 | [`4.1-local-secret-revisions`](upstream/4.1-local-secret-revisions/status.md) | Landed upstream; see the record and finding register for QA and PoC reconciliation. |
-| [`4.1-lookup-key-not-null`](upstream/4.1-lookup-key-not-null/status.md) | [#23724](https://github.com/juju/juju/pull/23724): Simon approved current head; GitHub still requires review and reports conflicts. Coordinate resolution and reconcile the independent INT-key guard with exposure when they meet. |
+| [`4.1-lookup-key-not-null`](upstream/4.1-lookup-key-not-null/status.md) | [#23724](https://github.com/juju/juju/pull/23724): Simon approved current head; GitHub still requires review but reports mergeable on 2026-12-01. Reconcile the independent INT-key guard with exposure when they meet. |
 | [`4.1-lxd-default-bases`](upstream/4.1-lxd-default-bases/status.md) | Landed upstream; see the record and finding register for QA and PoC reconciliation. |
 | [`4.1-model-config-precedence`](upstream/4.1-model-config-precedence/status.md) | [#23683](https://github.com/juju/juju/pull/23683) landed; compare its view and import changes with the PoC equivalent before reconciliation. The owner-uncertain record still shows an open snapshot. |
 | [`4.1-nullable-primary-keys`](upstream/4.1-nullable-primary-keys/status.md) | [#23710](https://github.com/juju/juju/pull/23710) merged 2026-11-27 at `f5da06da5d`; compare final semantics with the PoC cherry-pick. Exposure remains separate. Owner's dirty record was not changed. |
@@ -748,7 +777,7 @@ The five landed-batch rows also record local PoC reconciliation on
 | [`4.1-postgresql-tests`](upstream/4.1-postgresql-tests/status.md) | H2 previously passed focused PostgreSQL acceptance. The authorized local rebuild is at `11282b0728` on the ordered layout; H3b generation, full-schema acceptance, suite enablement and CI remain incomplete. See the [integration plan](upstream/4.1-postgresql-tests/integration-plan.md). |
 | [`4.1-pr-description-guidance`](upstream/4.1-pr-description-guidance/status.md) | [#23755](https://github.com/juju/juju/pull/23755), head `226d85ae23`: guidance moved and reviewer replies published; await human re-review. |
 | [`4.1-removal-force-boolean`](upstream/4.1-removal-force-boolean/status.md) | Landed upstream; see the record and finding register for QA and PoC reconciliation. |
-| [`4.1-schema-dependency-order`](upstream/4.1-schema-dependency-order/status.md) | [#23890](https://github.com/juju/juju/pull/23890), head `b622931495`: bot feedback answered, SQL CI, Jenkins and reported live comparison passed; human review and conflict resolution remain. Land before schema layout. |
+| [`4.1-schema-dependency-order`](upstream/4.1-schema-dependency-order/status.md) | [#23890](https://github.com/juju/juju/pull/23890), head `ce5356c81f`: prior bot feedback answered; human review and conflict resolution remain. Earlier live comparison was at `b622931495`. Land before schema layout. |
 | [`4.1-schema-layout`](upstream/4.1-schema-layout/status.md) | Draft [#23907](https://github.com/juju/juju/pull/23907), head `9c8f98cd16`, is stacked on #23890 for comparison. Reconcile with the landed parent before final review; skipped checks are not passes. |
 | [`4.1-postgresql-tests-ci`](upstream/4.1-postgresql-tests-ci/status.md) | Reservation head pushed to the fork with approval; no CI implementation. |
 | [`4.1-postgresql-tests-integration`](upstream/4.1-postgresql-tests-integration/status.md) | Reservation head pushed to the fork with approval; exact initial pending-PR inventory recorded, no combined-fix implementation. |
@@ -760,7 +789,7 @@ The five landed-batch rows also record local PoC reconciliation on
 | [`4.1-ssh-host-key-conflict`](upstream/4.1-ssh-host-key-conflict/status.md) | [#23807](https://github.com/juju/juju/pull/23807): follow-up and responses published; Simon approved, but GitHub review gate and live QA, including Kubernetes, remain. No current reported CI failure. |
 | [`4.1-storage-filesystem-attachment-row`](upstream/4.1-storage-filesystem-attachment-row/status.md) | Merge hold: preserve existing sharing behaviour; verify reattachment, migration recovery and functional QA. See the branch record for decisions and compatibility risks. |
 | [`4.1-unitstate-relation-key`](upstream/4.1-unitstate-relation-key/status.md) | [#23769](https://github.com/juju/juju/pull/23769) merged 2026-11-30 at `e101c64436`; reconcile its integer schema and import behavior with the PoC text workaround and assess mainline propagation. |
-| [`4.1-x16-grouped-columns`](upstream/4.1-x16-grouped-columns/status.md) | [#23784](https://github.com/juju/juju/pull/23784): no human review, Jenkins check fails and GitHub reports conflicts. Multi-certificate integration coverage remains; no-CA manual QA is not required. |
+| [`4.1-x16-grouped-columns`](upstream/4.1-x16-grouped-columns/status.md) | [#23784](https://github.com/juju/juju/pull/23784): no human review; Jenkins succeeds and GitHub reports mergeable on 2026-12-01. Multi-certificate integration coverage remains; no-CA manual QA is not required. |
 | [`dqlite-returning-errors`](upstream/dqlite-returning-errors/status.md) | Claimed keymanager follow-up is blocked by a SQLair SQLite row-iteration error. Retain the insert/lookup workaround; broader dependency and error-path acceptance remain incomplete. |
 | [`4.1-controller-presence-test`](upstream/4.1-controller-presence-test/status.md) | [#23885](https://github.com/juju/juju/pull/23885): bot suggestions answered; human review remains. Read the Docs recovered. |
 | [`4.1-lease-migration-timestamps`](upstream/4.1-lease-migration-timestamps/status.md) | [#23884](https://github.com/juju/juju/pull/23884): bot suggestion answered and deferred; human review remains. Read the Docs recovered. Production lease-expiry behavior is separate. |
