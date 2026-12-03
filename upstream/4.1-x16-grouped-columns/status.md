@@ -10,15 +10,18 @@
 - Base: `148e09f015fe59237f382b9df1a468c15ee7fa42`.
 - Recorded phase: published.
 
-As of 2026-11-20, [#23784](https://github.com/juju/juju/pull/23784) is
-open at `c3161fb4ff81a08626ce2a6a1ef99f4645ee5c2a`, base `juju/juju:4.1`.
-GitHub reports review required; completed checks succeeded or were skipped.
-Human review and multi-certificate integration coverage running in CI remain.
-Do not rebase implicitly.
+As of 2026-12-03, [#23784](https://github.com/juju/juju/pull/23784) is
+open at `45b1ae15b667ffd531936d153b97b0647b3a5504`, base `juju/juju:4.1`.
+GitHub reports it mergeable and review required; checks succeeded or were
+skipped. Human review remains. Do not rebase implicitly.
 
-The user previously reported successful live Kubernetes backend certificate
-and secret-count checks and reached cleanup; removal details were not
-independently verified. The user decided not to require manual no-CA QA:
+The user reported successful live Kubernetes QA with multiple CA certificates:
+the backend certificate and secret-count checks passed. Removal details and
+cleanup were not independently verified. This is manual integration evidence,
+not an automated CI test; the separately recorded multi-certificate CI
+coverage follow-up remains unimplemented. The QA predates the 2026-11-30
+merge of 4.1, which also changed secret backend lookup code; it has not been
+rerun on the merged head. The user decided not to require manual no-CA QA:
 absent and empty certificate rows are covered by state regression tests.
 The [PR description](pr.md) removes that manual QA section; the approved edit
 was published and verified on 2026-11-20. PostgreSQL execution was not run and
