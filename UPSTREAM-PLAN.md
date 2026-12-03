@@ -285,6 +285,11 @@ does not establish functional QA or PoC integration.
 
 ### Coordination decisions (2026-12-03)
 
+For each confirmed move to 4.2, coordinate with the branch owner, rebase
+the branch onto current upstream `main`, and set the PR's base to `main`.
+Review the resulting diff and rerun the applicable CI and functional QA
+on the rebased head. Changing the PR base alone does not rebase the branch.
+
 - Review and land schema ordering and the move to `domain/schema/dqlite/`
   together on 4.2 (`main`), using the
   [layout branch](upstream/4.1-schema-layout/status.md). The user will
