@@ -283,7 +283,34 @@ sweep. Workers update their branch record, not this dashboard on each
 commit or review. GitHub is authoritative for live PR state. A merged PR
 does not establish functional QA or PoC integration.
 
-### GitHub and coordination snapshot (2026-12-03 16:12 UTC)
+### Coordination decisions (2026-12-03)
+
+- Review and land schema ordering and the move to `domain/schema/dqlite/`
+  together on 4.2 (`main`), using the
+  [layout branch](upstream/4.1-schema-layout/status.md). The user will
+  retarget and update [#23907](https://github.com/juju/juju/pull/23907)
+  and close standalone [#23890](https://github.com/juju/juju/pull/23890)
+  without merging it. At this check both still target `4.1`, #23907 is
+  still a draft, and #23890 is still open. The old PR descriptions and
+  branch records retain the superseded two-PR landing sequence.
+- Ordering still owns the deliberate patch-order and hash changes. The
+  directory move must preserve the ordered patch bytes and hash inputs.
+  Keep SQL semantic changes and PostgreSQL infrastructure out of the
+  combined PR. Recheck the target base, schema compatibility and final
+  combined head before acceptance.
+- The Mattermost review note also proposes 4.2 for application exposure
+  [#23723](https://github.com/juju/juju/pull/23723) and filesystem
+  attachments [#23766](https://github.com/juju/juju/pull/23766). Both still
+  target `4.1`. Preserve exposure's combined-guard follow-up and the
+  filesystem attachment merge hold; a retarget would not resolve either.
+- [#23755](https://github.com/juju/juju/pull/23755) closed without merging:
+  the team decided not to make the PR-guidance changes at this time.
+  [#23759](https://github.com/juju/juju/pull/23759) is now CI-only at
+  `94a4cd4261`: dqlite 1.18.8 preserves NULL Booleans, so the logging and
+  machine state packages can rejoin the real-dqlite domain sweep.
+  Simon's approval predates the rewrite.
+
+### Historical GitHub and coordination snapshot (2026-12-03 16:12 UTC)
 
 All 18 queued PRs remain open; none is merge-ready. No new landing or PoC
 integration was established. GitHub heads were rechecked after review and
@@ -794,7 +821,7 @@ The five landed-batch rows also record local PoC reconciliation on
 | [`4.1-dbaccessor-pool-cleanup`](upstream/4.1-dbaccessor-pool-cleanup/status.md) | Landed upstream; retain recorded QA and PoC reconciliation limitations. |
 | [`4.1-dbrepl-latest-row`](upstream/4.1-dbrepl-latest-row/status.md) | Landed upstream; see the record and finding register for QA and PoC reconciliation. |
 | [`4.1-dbrepl-output`](upstream/4.1-dbrepl-output/status.md) | Landed upstream; retain recorded QA and PoC reconciliation limitations. |
-| [`4.1-dqlite-nullable-boolean`](upstream/4.1-dqlite-nullable-boolean/status.md) | [#23759](https://github.com/juju/juju/pull/23759): the recorded `017254fb36` review snapshot predates dqlite 1.18.8. Coordinate with the owner and follow the verification plan before deciding on casts, sentinel or PR. |
+| [`4.1-dqlite-nullable-boolean`](upstream/4.1-dqlite-nullable-boolean/status.md) | [#23759](https://github.com/juju/juju/pull/23759), head `94a4cd4261`: CI-only restoration of logging and machine state coverage on dqlite 1.18.8. The earlier casts and sentinel are no longer in the PR; review the new head. |
 | [`4.1-drop-iif`](upstream/4.1-drop-iif/status.md) | [#23751](https://github.com/juju/juju/pull/23751): human review and migration/controller QA remain; required CI passes. |
 | [`4.1-install-dependencies`](upstream/4.1-install-dependencies/status.md) | [#23838](https://github.com/juju/juju/pull/23838), head `57e2ea08c3`: feedback answered and manual QA reported passed; human review and failed Read the Docs status remain. Current Actions checks no longer fail. |
 | [`4.1-into-4.2`](upstream/4.1-into-4.2/status.md) | Landed upstream; retain recorded QA and PoC reconciliation limitations. |
@@ -802,17 +829,17 @@ The five landed-batch rows also record local PoC reconciliation on
 | [`4.1-lease-migration-tests`](upstream/4.1-lease-migration-tests/status.md) | Landed upstream; see the record and finding register for QA and PoC reconciliation. |
 | [`4.1-lease-pin-conflict`](upstream/4.1-lease-pin-conflict/status.md) | [#23729](https://github.com/juju/juju/pull/23729) landed; targeted conflict handling reconciled locally onto `d380e5e4fb` on 2026-11-18. The owner-uncertain branch record still shows an open snapshot. |
 | [`4.1-local-secret-revisions`](upstream/4.1-local-secret-revisions/status.md) | Landed upstream; see the record and finding register for QA and PoC reconciliation. |
-| [`4.1-lookup-key-not-null`](upstream/4.1-lookup-key-not-null/status.md) | [#23724](https://github.com/juju/juju/pull/23724): Simon approved; GitHub still requires review and reports conflicts on 2026-12-03. Coordinate resolution and reconcile the independent INT-key guard with exposure when they meet. |
+| [`4.1-lookup-key-not-null`](upstream/4.1-lookup-key-not-null/status.md) | [#23724](https://github.com/juju/juju/pull/23724), head `abc73baa8a`: Simon approved an earlier head; the refreshed head is mergeable and needs re-review. Reconcile the independent INT-key guard with exposure when they meet. |
 | [`4.1-lxd-default-bases`](upstream/4.1-lxd-default-bases/status.md) | Landed upstream; see the record and finding register for QA and PoC reconciliation. |
 | [`4.1-model-config-precedence`](upstream/4.1-model-config-precedence/status.md) | [#23683](https://github.com/juju/juju/pull/23683) landed; compare its view and import changes with the PoC equivalent before reconciliation. The owner-uncertain record still shows an open snapshot. |
 | [`4.1-nullable-primary-keys`](upstream/4.1-nullable-primary-keys/status.md) | [#23710](https://github.com/juju/juju/pull/23710) merged 2026-11-27 at `f5da06da5d`; compare final semantics with the PoC cherry-pick. Exposure remains separate. Owner's dirty record was not changed. |
 | [`4.1-objectstore-conflicts`](upstream/4.1-objectstore-conflicts/status.md) | Landed upstream; see the record and finding register for QA and PoC reconciliation. |
 | [`4.1-operation-query-portability`](upstream/4.1-operation-query-portability/status.md) | [#23693](https://github.com/juju/juju/pull/23693) landed on 2026-11-24 at `9b2e784d3c`; compare the final estimator and NULL behavior with the PoC before reconciliation. Owner-held record remains stale. |
 | [`4.1-postgresql-tests`](upstream/4.1-postgresql-tests/status.md) | H2 previously passed focused PostgreSQL acceptance. The authorized local rebuild is at `11282b0728` on the ordered layout; H3b generation, full-schema acceptance, suite enablement and CI remain incomplete. See the [integration plan](upstream/4.1-postgresql-tests/integration-plan.md). |
-| [`4.1-pr-description-guidance`](upstream/4.1-pr-description-guidance/status.md) | [#23755](https://github.com/juju/juju/pull/23755), head `226d85ae23`: guidance moved and reviewer replies published; await human re-review. |
+| [`4.1-pr-description-guidance`](upstream/4.1-pr-description-guidance/status.md) | [#23755](https://github.com/juju/juju/pull/23755) closed without merging on 2026-12-03; the team decided not to proceed at this time. |
 | [`4.1-removal-force-boolean`](upstream/4.1-removal-force-boolean/status.md) | Landed upstream; see the record and finding register for QA and PoC reconciliation. |
-| [`4.1-schema-dependency-order`](upstream/4.1-schema-dependency-order/status.md) | [#23890](https://github.com/juju/juju/pull/23890), head `dd589e82bf`: prior bot feedback answered; human review, conflict resolution and failed CI remain. Earlier live comparison was at `b622931495`. Land before schema layout. |
-| [`4.1-schema-layout`](upstream/4.1-schema-layout/status.md) | Draft [#23907](https://github.com/juju/juju/pull/23907), head `9c8f98cd16`, is stacked on #23890 for comparison. Reconcile with the landed parent before final review; skipped checks are not passes. |
+| [`4.1-schema-dependency-order`](upstream/4.1-schema-dependency-order/status.md) | Standalone [#23890](https://github.com/juju/juju/pull/23890) is superseded by combined ordering and layout. Still open at the 2026-12-03 check; the user plans to close it without merging. |
+| [`4.1-schema-layout`](upstream/4.1-schema-layout/status.md) | Draft [#23907](https://github.com/juju/juju/pull/23907) contains ordering and layout. The user plans to retarget it from `4.1` to `main` for combined review; no separate ordering merge is required. |
 | [`4.1-postgresql-tests-ci`](upstream/4.1-postgresql-tests-ci/status.md) | Reservation head pushed to the fork with approval; no CI implementation. |
 | [`4.1-postgresql-tests-integration`](upstream/4.1-postgresql-tests-integration/status.md) | Reservation head pushed to the fork with approval; exact initial pending-PR inventory recorded, no combined-fix implementation. |
 | [`4.1-secret-latest-revision`](upstream/4.1-secret-latest-revision/status.md) | Pending; coordinate with the remote-secret review before dispatch. |
@@ -884,7 +911,7 @@ split conflicts by operation and preserve retries, idempotency and errors.
 
 | Finding | Candidate scope / next action |
 |---|---|
-| Schema definition order | User approved a separate [`4.1-schema-dependency-order`](upstream/4.1-schema-dependency-order/status.md) task on 2026-11-18. The assembled table/view graph is acyclic apart from the valid `user` self-reference; model file grouping creates patch-level cycles. Split/move definitions and add ordering guards without SQL semantic fixes or PostgreSQL infrastructure. This is a prerequisite for strict source-ordered PostgreSQL generation, not a generic generator ordering solver. |
+| Schema definition order | Implemented as a standalone task, now carried by the [combined layout proposal](upstream/4.1-schema-layout/status.md) for 4.2. The assembled table/view graph is acyclic apart from the valid `user` self-reference; model file grouping creates patch-level cycles. Keep explicit source ordering and its guards; this is a prerequisite for strict PostgreSQL generation, not a generic generator ordering solver. |
 | X7 | Published as #23751; follow the linked branch record. |
 | X24 | #23750 landed and was reconciled locally on 2026-11-18. Do not duplicate. |
 | X3/X4, other upserts | Sequence allocation landed in #23731. Inventory any other remaining operations before dispatch; do not recreate that fix or combine unrelated conflict paths. |

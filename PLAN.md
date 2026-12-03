@@ -115,6 +115,15 @@ The locally verified reference heads are `b622931495` and `9c8f98cd16`;
 layout is now stacked on ordering. Their records describe publication and
 review, not completed PoC integration.
 
+**Upstream landing decision (2026-12-03):** Review ordering and layout
+together in [juju/juju#23907](https://github.com/juju/juju/pull/23907),
+with a planned retarget to 4.2 (`main`). The separate ordering PR is
+superseded, not a landing prerequisite. This changes the upstream
+availability of the prerequisite, not the PoC's local implementation or
+validation evidence. The PostgreSQL regression branch must reconcile its
+older 4.1-based prerequisite plan with the combined 4.2 landing; a new
+harness target or 4.1 backport has not been agreed.
+
 The PoC source ordering/layout and strict PostgreSQL generation are
 implemented locally through `09=893eb9105d`. D10 is amended: definitions
 are split and ordered at source, then `pgschemagen` preserves that order

@@ -146,11 +146,16 @@ See the [branch record](upstream/dqlite-returning-errors/status.md#landed-depend
 | [`4.1-application-exposure-scope`](upstream/4.1-application-exposure-scope/status.md), #23723 | U15, exposure | Separate application-wide wildcard exposure from endpoint-specific rows and require endpoint IDs in endpoint tables. |
 | [`4.1-lookup-key-not-null`](upstream/4.1-lookup-key-not-null/status.md), #23724 | U17 | Explicitly require INT lookup keys and reject absent payload IDs rather than silently treating them as valid zero IDs. |
 | [`4.1-drop-iif`](upstream/4.1-drop-iif/status.md), [#23751](https://github.com/juju/juju/pull/23751) | X7 | Replace redundant IIF wrappers with equivalent null-check predicates in the connection query and three controller views at `adf9f317a6`. |
-| [`4.1-pr-description-guidance`](upstream/4.1-pr-description-guidance/status.md), [#23755](https://github.com/juju/juju/pull/23755) | Agent guidance | Distinguish reviewer context, prospective merge-message content and reproducible reviewer QA from validation history at `15119bb898`. |
 
 Remaining review actions belong in branch records, with coordinator summaries
 in the dashboard. GitHub is the source of truth for live review, CI and merge
 status.
+
+## Closed without merging
+
+- [`4.1-pr-description-guidance`](upstream/4.1-pr-description-guidance/status.md),
+  [#23755](https://github.com/juju/juju/pull/23755), closed on 2026-12-03.
+  The team decided not to make the proposed guidance changes at this time.
 
 ## Sequence allocation and review follow-ups
 
