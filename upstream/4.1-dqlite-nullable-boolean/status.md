@@ -4,14 +4,43 @@
 
 ## Current state and next actions
 
-Migrated from existing planning records on 2026-11-11; no new GitHub
-or validation check was performed for this migration. Evidence below
-retains its original dates and revisions; it does not validate later heads.
+Observed 2026-12-03 20:35 UTC. Owner: this session
+(`9489b18c-3ff1-43e5-9624-2369e9d04835`); worktree:
+`.worktrees/4.1-dqlite-nullable-boolean`. Branch
+`4.1-dqlite-nullable-boolean` is rebased onto upstream 4.1
+`b4effcb4e0c41b0d778fc1fe5f4110b8423a0957` and published at
+`94a4cd4261c7acb0beefeedb3a02f664f0e4cfcc`. The worktree is clean.
 
-Ownership is not established by this historical review entry. Confirm
-the current owner before modifying an existing branch or worktree.
+[#23759](https://github.com/juju/juju/pull/23759) is open with the
+title `ci(database): run all domain tests against dqlite`; its reviewed
+description was published. GitHub reports review required. At the
+observation time Unit Tests and other checks were queued or running; the
+completed CLA and changed-files checks passed, and several jobs were
+skipped. Do not treat pending or skipped checks as passes.
 
-Head `a848d4426e` is based on #23756 at `63a93201b5`, now merged. Rebase onto refreshed `4.1`, revalidate and obtain human review. Preserve NULL/false/true and the upstream-fix sentinel.
+Dqlite 1.18.8 includes canonical/dqlite#883. The final diff only removes
+the logging and machine package exclusions from real-dqlite CI; production
+queries and tests match upstream 4.1. The original workaround commits remain
+in the rebased history, followed by commits removing their casts and tests.
+No SQLair update is needed for these Boolean reads. The existing logging
+and machine tests cover the original failures. A provisioner NULL test
+covered a separate consumer but was removed to keep this PR focused on CI.
+
+Validation:
+
+- The installed amd64 dependency BOM reports dqlite 1.18.8; the old
+  defect-expecting sentinel returned NULL and failed as expected.
+- Before removing the extra tests, the complete `./domain/...` real-dqlite
+  sweep passed with `-race -count=1 -p=4 -parallel=4`. Affected SQLite
+  packages also passed with `-race`; full static analysis passed, except
+  `govulncheck` was unavailable and skipped.
+- On the final CI-only tree, the complete logging and machine state suites
+  passed against real dqlite with `-race -count=1 -p=2`. The other files
+  match upstream; no new production or test changes remain.
+
+Next: monitor this head's CI and obtain the required review. This PR is not
+merged; unrelated export markers, schema representation and PoC
+reconciliation remain separate work.
 
 ## Recorded scope and evidence
 
@@ -93,6 +122,9 @@ Validation:
   failed. A local `snap info juju` succeeded, but the runner failure's
   underlying cause is not confirmed. #23765 CI was still running without
   reported failures; its upgrade smoke was skipped.
+
+Historical follow-ups below reflect the 2026-11-11 snapshot and are
+superseded by the current-state section.
 
 - [ ] Rebase #23759 onto refreshed `4.1` now that #23756 has landed,
   revalidate and finish review. The 2026-11-09 snapshot reports successful
