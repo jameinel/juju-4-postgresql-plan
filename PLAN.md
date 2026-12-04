@@ -117,11 +117,13 @@ review, not completed PoC integration.
 
 **Upstream landing decision (2026-12-03):** Review ordering and layout
 together in [juju/juju#23907](https://github.com/juju/juju/pull/23907),
-with a planned retarget to 4.2 (`main`). The separate ordering PR is
-superseded, not a landing prerequisite. This changes the upstream
-availability of the prerequisite, not the PoC's local implementation or
-validation evidence. The PostgreSQL regression branch must reconcile its
-older 4.1-based prerequisite plan with the combined 4.2 landing; a new
+for 4.2 (`main`). On 2026-12-04 the combined PR was retargeted to `main`;
+the separate ordering PR closed without merging. The combined head still
+conflicts and needs a coordinated rebase and fresh validation. This changes
+the upstream availability of the prerequisite, not the PoC's local
+implementation or validation evidence. The PostgreSQL regression branch
+must reconcile its older 4.1-based prerequisite plan with the combined
+4.2 landing; a new
 harness target or 4.1 backport has not been agreed.
 
 The PoC source ordering/layout and strict PostgreSQL generation are
@@ -274,10 +276,99 @@ stage and finding/register evidence, then reports what the coordinator must
 reflect here. No upstream or PoC owner edits another owner's active record
 without coordination.
 
+## Local 4.1 rebuild (2026-12-04)
+
+The ten local PoC stages are rebuilt on upstream `4.1` at `fe1be69516`.
+The code worktree is clean at `09=0069ff69af`. The published stack was not
+changed (`09=f3340c6710`), and the pool experiment was left untouched.
+The PoC remains on 4.1 until upstream creates an official `4.2` branch;
+the separate retarget of juju/juju#23907 to `main` does not change this.
+
+Local tips: `00=2e59ba00fe`, `01=d7d55d1c5c`, `02=60970a7696`,
+`03=3271e56d7c`, `04=0edd6407ea`, `05=4515b068f6`, `06=0a98bfbce9`,
+`07=a976a28d96`, `08=a56c5b4250`, `09=0069ff69af`. Recovery tags
+`pg-poc-before-upstream-41ce95aba3/*` preserve all ten starting refs.
+`pg-poc-before-upstream-fe1be69516/*` preserves the intermediate
+`41ce95aba3` stack before replaying the late CLI and documentation batch.
+
+The replay preserves the four Stage 9 checkpoints, upstream relation
+settings revisions and recovery changes, and the PoC exposure and charm
+ordering changes through the current 4.0.17 import boundary. Stage 2's
+layout move still preserves its parent's ordered patch bytes. Stages 4
+and 5 regenerate PostgreSQL DDL, including UTC expiry values for the
+new issued-token trigger. Stage 5 also fixes an existing test compile
+failure against the current removal state API. Stage 6 keeps the new
+sequence rollback, secret reservation, and unit removal checks portable.
+
+Focused SQLite, real-dqlite, and PostgreSQL evidence is in the
+[Stage 6 record](stages/06-compatibility.md#41-rebuild-2026-12-04).
+Full backend sweeps, functional bootstrap, and final acceptance remain
+open. Obtain separate approval before publishing any rebuilt ref.
+
+### PoC and PostgreSQL test harness alignment (2026-12-04)
+
+- **Schema source order is already aligned locally.** PoC Stage 2 orders
+  the SQL before moving it; Stage 4 preserves that order and rejects
+  unresolved dependencies. The independent harness has the same contract
+  on its own ordering/layout commits (`b622931495`, `9c8f98cd16`). Adopt
+  the combined upstream layout once it is in the chosen base rather than
+  adding a translator ordering pass. [juju/juju#23907][schema-layout-pr]
+  is still in review on `main`; neither a 4.1 harness backport nor a
+  harness retarget has been agreed. Keep the PoC on 4.1 until the official
+  4.2 branch exists.
+- **Use SQLair's native positional binding.**
+  [canonical/sqlair#195][sqlair-placeholders-pr] is approved at
+  `ae3d19efe2c69a284cd017da4cbdea19c2a0e1ea`, not merged. It emits `$N`
+  and binds positionally without a dialect selector. Both Juju branches
+  still pin the older SQLair revision and rewrite `@sqlair_N`. Use the
+  approved head for isolated checks and pin the canonical landed revision
+  for shared adoption. Then remove the named-placeholder rewrite and
+  rebinding, not pgx or the PostgreSQL schema dialect. Inventory raw
+  `database/sql` `?` callers separately (runtime bootstrap and test
+  fixtures already use them). Agree on that boundary before removing the
+  bridge: native SQLair SQL must reach pgx without blanket `?` rewriting
+  that would corrupt PostgreSQL's JSON operator. Validate prepared and
+  transactional binding, repeated and bulk parameters, native JSON `?`,
+  raw `$N`, and SQLite/real-dqlite compatibility under
+  [H2.1][harness-h21].
+- **Empty membership is separate.** The PoC still rewrites `IN ()` and
+  `NOT IN ()`; the harness does not. Keep the PoC shim until the
+  [H3.1 caller fixes][harness-h31] are reconciled and validated, including
+  empty inputs on write paths. SQLair #195 does not change this contract.
+- **Use landed fixes before copying PoC variants.** The harness base is
+  `59dcd6d951`, which includes model-config precedence but predates the
+  landed operation estimator, integer relation keys, charm keys and
+  ingress ordering. The PoC already uses the upstream estimator
+  (including its NULL handling), integer relation keys and charm keys.
+  Keep the portable estimator and integer-key tests. Ingress already
+  orders CIDRs upstream; the PoC still carries an explicit projection and
+  broader test coverage. Application exposure scope and cross-model
+  secret revision selection still have PoC changes while their upstream
+  proposals are open. Pending charm insertion order is a separate PoC
+  behavior, not part of the landed charm-key fix.
+- **Reconcile generator inputs, not generated snapshots.** The PoC still
+  has seven PostgreSQL overrides: predicate-free joins, latest-login
+  aggregation, nullable Boolean representation, implicit constraint
+  list order, and a duplicate foreign-key name. Use shared fixes where
+  they preserve behavior, including timestamp scanning and constraint
+  list order through import/export. Keep actual dialect translation and
+  verify changelog visibility in commit order, not just DDL application.
+  The harness has named patch sources and strict generation, but its
+  current H3b work does not yet generate and apply the complete schema.
+  Its test-only fresh-schema/idempotence contract, shared suite opt-in
+  and pending CI are not PoC runtime bootstrap or upgrade support. Keep
+  those acceptance gates separate.
+
+[schema-layout-pr]: https://github.com/juju/juju/pull/23907
+[sqlair-placeholders-pr]: https://github.com/canonical/sqlair/pull/195
+[harness-h21]: upstream/4.1-postgresql-tests/integration-plan.md#h21-adopt-upstream-sqlair-placeholders
+[harness-h31]: upstream/4.1-postgresql-tests/integration-plan.md#h31-juju-empty-collection-membership
+
 ## 4.1 refresh and workaround review (2026-11-30)
 
 The local PoC stack has been rebased onto `96b6d6f80d`, including dqlite
-`v1.18.8`, #23710 and #23769. Its current top is `09=d7d2c436e9`.
+`v1.18.8`, #23710 and #23769. Its top at that checkpoint was
+`09=d7d2c436e9`.
 This is not yet a completed integration: the semantic audit and final-tip
 acceptance gates remain open. The published and local stacks have diverged;
 preserve both and obtain separate approval before any push.
@@ -388,9 +479,11 @@ and integration tasks after coordination and any required design decisions.
 
 Next:
 
-1. Coordinate the proposed [4.1 refresh and workaround review](#proposed-41-refresh-and-workaround-review-2026-11-30)
-   before the next PoC restack or publication. The remaining items below
-   retain their own priorities and ownership.
+1. Complete the outstanding verification for the
+   [local 4.1 rebuild](#local-41-rebuild-2026-12-04) and the remaining
+   [workaround review](#41-refresh-and-workaround-review-2026-11-30)
+   before publication. The remaining items below retain their own
+   priorities and ownership.
 2. Review the local [`02-04-schema-alignment` result](stages/02-schema-move.md#02-04-schema-alignment)
    and its dated final-tip acceptance, then obtain separate exact-content
    approval before publication. Do not import the separately owned PostgreSQL
@@ -429,9 +522,8 @@ Next:
    respecting current claims and the D55 review. Storage #23766 has a
    user-requested merge hold pending attachment-invariant investigation and
    rework, not an instruction to merge the deterministic-row version.
-   U21's integer-schema rework landed as #23769 but is not yet reconciled
-   into the PoC; grouped-column work
-   includes CA-certificate preservation. Alongside
+   U21's integer-schema rework landed as #23769 and is reconciled locally;
+   grouped-column work includes CA-certificate preservation. Alongside
    these, audit the `0` / `1` seed
    rows written to `BOOLEAN` columns (UPSTREAM-PLAN.md D55 audit table).
    The landed CTE-membership, lease-pin, controller-export, U20 and sequence
@@ -453,7 +545,7 @@ Next:
 Stage 5 fixes are validated on PostgreSQL at the 09 tip, not at 05:
 `JUJU_POSTGRESQL_TEST_URL` has no effect before the Stage 6 harness.
 
-Current local tips (2026-11-20, base `d380e5e4fb`, local only):
+Previous local tips (2026-11-20, base `d380e5e4fb`, local only):
 `00=eb241e7bc7`, `01=14abbf3201`, `02=24450383b5`, `03=5a19411afd`,
 `04=5832c5c9b8`, `05=8018adefce`, `06=5fc2a29785`, `07=797f37b005`,
 `08=7d44e4df90`, `09=893eb9105d`. Recovery tags
@@ -616,9 +708,9 @@ functionality rather than disappearing from scope.
 ## Stack workflow
 
 Every stage branch sits on the one below it in the table, in one line
-(N4, N8). The base is upstream `4.1` at `d380e5e4fb` (since 2026-11-18;
-see Stage 6 for revision-specific checks and remaining acceptance gates).
-The prior bases were `bd970f693c` and `5259edff43`;
+(N4, N8). The current base and checks are in the
+[local 4.1 rebuild](#local-41-rebuild-2026-12-04). Prior bases include
+`96b6d6f80d`, `d380e5e4fb`, `bd970f693c` and `5259edff43`;
 older `a8591fe1b8` tips are tagged `pg-poc-base-a8591fe1b8/*`.
 Stage 5 also
 carries unchanged cherry-picks of open upstream PRs (D43; listed in

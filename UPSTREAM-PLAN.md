@@ -315,6 +315,50 @@ on the rebased head. Changing the PR base alone does not rebase the branch.
   machine state packages can rejoin the real-dqlite domain sweep.
   Simon's approval predates the rewrite.
 
+### Schema proposal update (2026-12-04 15:16 UTC)
+
+Standalone [#23890](https://github.com/juju/juju/pull/23890) closed
+without merging at 15:06 UTC in favor of the combined proposal.
+[#23907](https://github.com/juju/juju/pull/23907) now targets `main` and
+is no longer a draft. Its head remains `9c8f98cd16` and GitHub reports
+conflicts and review required. Coordinate with the owner to rebase onto
+current `main`, review the diff, and rerun applicable CI and functional
+QA. Retargeting alone did not rebase or validate the branch. Owner-held
+records retain their earlier state and were not changed.
+
+### Historical GitHub and coordination snapshot (2026-12-04 13:41 UTC)
+
+Sixteen queued PRs remain open: fourteen Juju and two SQLair. None is
+merge-ready. [#23764](https://github.com/juju/juju/pull/23764) merged on
+2026-12-04 at head `07213864fc7cca77bf3d749571921346d4dd8725`, merge
+`4560a88a2ed5d5f0c652e84a0b2ca84bbcb83101`. It retries migration-job
+snap installation; a live migration and Snap Store retry were not
+validated locally. Its owner-held
+[record](upstream/4.1-migration-snap-retry/status.md) still describes the
+open PR and was not changed.
+
+- #23688, #23723 and #23724 conflict with 4.1; coordinate with their
+  owners before resolving conflicts. #23724's `Checks` dependency install
+  failed fetching an arm64 dqlite package with HTTP 503. Reconcile the
+  exposure/lookup guard when both changes meet.
+- #23907 remains a draft on 4.1; the combined ordering/layout proposal
+  needs the planned coordinated rebase and retarget to main. #23890
+  remains open and superseded, with multiple failures, including export
+  version synchronization and upgrade pre-check. Prepare its closure
+  separately; neither publication nor closure is authorized by this sweep.
+- #23766 retains its attachment-invariant, recovery and QA merge hold.
+  #23784's successful multi-certificate QA predates its current merged
+  head; automated coverage is a separate follow-up.
+- #23759's rewritten CI-only head passed its executed unit and aggregate
+  checks; other jobs were skipped. Simon's approval predates the rewrite,
+  and the requested review remains outstanding.
+- #23838's Read the Docs status remains failed, with unconfirmed cause.
+  SQLair #195's spelling failure remains dependent on #194; rerun after
+  the prerequisite lands. Neither SQLair PR has landed.
+
+The active owners' records and reservations were preserved. The PoC's
+local 4.1 refresh is not final integration or acceptance evidence.
+
 ### Historical GitHub and coordination snapshot (2026-12-03 16:12 UTC)
 
 All 18 queued PRs remain open; none is merge-ready. No new landing or PoC
@@ -843,8 +887,8 @@ The five landed-batch rows also record local PoC reconciliation on
 | [`4.1-postgresql-tests`](upstream/4.1-postgresql-tests/status.md) | H2 previously passed focused PostgreSQL acceptance. The authorized local rebuild is at `11282b0728` on the ordered layout; H3b generation, full-schema acceptance, suite enablement and CI remain incomplete. See the [integration plan](upstream/4.1-postgresql-tests/integration-plan.md). |
 | [`4.1-pr-description-guidance`](upstream/4.1-pr-description-guidance/status.md) | [#23755](https://github.com/juju/juju/pull/23755) closed without merging on 2026-12-03; the team decided not to proceed at this time. |
 | [`4.1-removal-force-boolean`](upstream/4.1-removal-force-boolean/status.md) | Landed upstream; see the record and finding register for QA and PoC reconciliation. |
-| [`4.1-schema-dependency-order`](upstream/4.1-schema-dependency-order/status.md) | Standalone [#23890](https://github.com/juju/juju/pull/23890) is superseded by combined ordering and layout. Still open at the 2026-12-03 check; the user plans to close it without merging. |
-| [`4.1-schema-layout`](upstream/4.1-schema-layout/status.md) | Draft [#23907](https://github.com/juju/juju/pull/23907) contains ordering and layout. The user plans to retarget it from `4.1` to `main` for combined review; no separate ordering merge is required. |
+| [`4.1-schema-dependency-order`](upstream/4.1-schema-dependency-order/status.md) | Standalone [#23890](https://github.com/juju/juju/pull/23890) closed without merging on 2026-12-04; ordering continues in the combined layout proposal. |
+| [`4.1-schema-layout`](upstream/4.1-schema-layout/status.md) | [#23907](https://github.com/juju/juju/pull/23907) combines ordering and layout and targets `main`; coordinate its rebase and resolve conflicts before review and QA. No separate ordering merge is required. |
 | [`4.1-postgresql-tests-ci`](upstream/4.1-postgresql-tests-ci/status.md) | Reservation head pushed to the fork with approval; no CI implementation. |
 | [`4.1-postgresql-tests-integration`](upstream/4.1-postgresql-tests-integration/status.md) | Reservation head pushed to the fork with approval; exact initial pending-PR inventory recorded, no combined-fix implementation. |
 | [`4.1-secret-latest-revision`](upstream/4.1-secret-latest-revision/status.md) | Pending; coordinate with the remote-secret review before dispatch. |

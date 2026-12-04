@@ -54,6 +54,15 @@ separately demonstrated defect.
 
 ## Landed upstream fixes
 
+The assigned Copilot migration CI branch
+[`copilot/fix-github-actions-migrate-job`](upstream/4.1-migration-snap-retry/status.md),
+[#23764](https://github.com/juju/juju/pull/23764), merged 2026-12-04 as
+`4560a88a2ed5d5f0c652e84a0b2ca84bbcb83101`, final head
+`07213864fc7cca77bf3d749571921346d4dd8725`. It retries the Juju snap
+installation up to three times in the migration job; the local validation
+used mocked commands, not a live migration or Snap Store retry. The
+owner-held record retains its pre-merge snapshot.
+
 | Branch / PR | Finding | Work and rationale |
 |---|---|---|
 | [`4.1-sqlite-integers`](upstream/4.1-sqlite-integers/status.md), #23680 | U1/U2/U12 | Correct application unit counts and integer lookup/relation-status declarations. SQLite coercion hid mismatched TEXT IDs; legacy string IDs are converted and exports use integer types. |
@@ -153,6 +162,10 @@ status.
 
 ## Closed without merging
 
+- [`4.1-schema-dependency-order`](upstream/4.1-schema-dependency-order/status.md),
+  [#23890](https://github.com/juju/juju/pull/23890), closed on 2026-12-04
+  in favor of combined ordering and layout in
+  [#23907](https://github.com/juju/juju/pull/23907).
 - [`4.1-pr-description-guidance`](upstream/4.1-pr-description-guidance/status.md),
   [#23755](https://github.com/juju/juju/pull/23755), closed on 2026-12-03.
   The team decided not to make the proposed guidance changes at this time.

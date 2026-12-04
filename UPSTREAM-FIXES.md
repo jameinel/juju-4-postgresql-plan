@@ -568,6 +568,7 @@ does not establish current CI, QA or PoC reconciliation.
 | [`4.1-cte-membership-subqueries`](upstream/4.1-cte-membership-subqueries/status.md) | X24 | [#23750](https://github.com/juju/juju/pull/23750), merged 2026-11-13; reconciled locally onto `d380e5e4fb` on 2026-11-18 |
 | [`4.1-pr-description-guidance`](upstream/4.1-pr-description-guidance/status.md) | Agent guidance | [#23755](https://github.com/juju/juju/pull/23755) closed without merging on 2026-12-03; deferred by team decision |
 | [`4.1-lxd-default-bases`](upstream/4.1-lxd-default-bases/status.md) | U13 follow-up, test diagnostics, dqlite CI | [#23756](https://github.com/juju/juju/pull/23756) |
+| [`4.1-migration-snap-retry`](upstream/4.1-migration-snap-retry/status.md) | Migration CI setup | [#23764](https://github.com/juju/juju/pull/23764), merged 2026-12-04 as `4560a88a2ed5d5f0c652e84a0b2ca84bbcb83101`; CI-only, no PoC reconciliation established |
 | [`4.1-dqlite-nullable-boolean`](upstream/4.1-dqlite-nullable-boolean/status.md) | dqlite CI coverage | [#23759](https://github.com/juju/juju/pull/23759) at `94a4cd4261` only restores the logging and machine state packages to the real-dqlite sweep; the earlier workaround is no longer in the PR |
 | [`4.1-controller-export-null`](upstream/4.1-controller-export-null/status.md) | Controller backup NULL fidelity | [#23765](https://github.com/juju/juju/pull/23765), merged 2026-11-14; reconciled locally onto `d380e5e4fb`, with Stage 6 fixture quoting; revisit markers with the dqlite fix |
 | [`4.1-install-dependencies`](upstream/4.1-install-dependencies/status.md) | U18 | [#23838](https://github.com/juju/juju/pull/23838), open 2026-11-13 |
@@ -581,7 +582,7 @@ does not establish current CI, QA or PoC reconciliation.
 | [`4.1-cmr-ingress-order`](upstream/4.1-cmr-ingress-order/status.md) | X17 | [juju/juju#23805](https://github.com/juju/juju/pull/23805), merged 2026-11-23; PoC reconciliation pending |
 | [`4.1-dbrepl-output`](upstream/4.1-dbrepl-output/status.md) | X16 follow-up | [juju/juju#23757](https://github.com/juju/juju/pull/23757) |
 | [`4.1-into-4.2`](upstream/4.1-into-4.2/status.md) | Mainline integration | [juju/juju#23775](https://github.com/juju/juju/pull/23775) |
-| [`4.1-schema-layout`](upstream/4.1-schema-layout/status.md) | Schema source ordering and layout | Draft [#23907](https://github.com/juju/juju/pull/23907) is the combined proposal for 4.2 (`main`); retarget pending. Standalone [#23890](https://github.com/juju/juju/pull/23890) is superseded; closure pending. No new PoC reconciliation established. |
+| [`4.1-schema-layout`](upstream/4.1-schema-layout/status.md) | Schema source ordering and layout | [#23907](https://github.com/juju/juju/pull/23907) targets `main`; rebase and conflict resolution remain. Standalone [#23890](https://github.com/juju/juju/pull/23890) closed without merging on 2026-12-04. No new PoC reconciliation established. |
 
 Notes:
 

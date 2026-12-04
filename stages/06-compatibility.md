@@ -5,6 +5,47 @@ Read only the selected task, its X*/D* references and relevant evidence.
 owns commands and evidence requirements. File locations below are entry
 points from the 2026-10-25 run; re-grep symbols rather than trusting lines.
 
+## 4.1 rebuild (2026-12-04)
+
+The local stack is based on upstream `fe1be69516`; Stage 6 is `0a98bfbce9`
+and Stage 9 is `0069ff69af`. The earlier `41ce95aba3` replay brought in
+relation settings revisions, issued-token expiry, secret reservations,
+and recovery changes. The final base adds CLI help and documentation
+changes without changing the domain/database source.
+
+The initial PostgreSQL run found a SQLite-only trigger in the relation
+sequence rollback fixture, a SQLite-only timestamp function used by
+eight unitstate secret reservation tests, and two unit removal assertions
+using times outside PostgreSQL's precision. The Stage 6 repairs reuse
+the portable trigger and database-time helpers and keep the original
+rollback and exact readback assertions. The affected selectors passed
+with `-race` at `7c14ba5830` on PostgreSQL and on bundled real dqlite.
+PostgreSQL also passed `TestPostgreSQLSuite`, `TestPostgresBootstrapSuite`
+and `TestIssuedTokenSuite/TestSecretBackendIssuedTokenWatchIsInsertOnly`.
+Full reruns of the three affected PostgreSQL packages passed with `-race`:
+relation state (137s), unitstate (95s), and removal model state (254s).
+The application and secret state packages passed on PostgreSQL before
+the fixture-only repairs.
+
+Static analysis exposed a pre-existing PoC test that unpacked a backend
+ID no longer returned by the removal state API. The final change is
+test-only and preserves the Kubernetes backend configuration assertion.
+The controller removal secret suite passed on real dqlite and PostgreSQL
+at `0069ff69af`. The final `STATIC_ANALYSIS=1 make pre-check` passed with
+golangci-lint 2.14.0, schema checks, and txncheck. The optional
+`govulncheck` step did not run because the tool was unavailable.
+
+The earlier replay passed race-enabled SQLite checks for schema,
+import/recovery, and agent bootstrap and focused real-dqlite package
+checks for those areas, relation, unitstate, secret, application and
+removal state. At `7c14ba5830`, the module compiled, the CLI and
+real-dqlite agent built, and CLI tests for the late upstream batch passed.
+Regenerating PostgreSQL DDL and export/import/recovery artifacts produced
+no further diffs. The cancellation regressions passed 20 race-enabled
+stress runs. These are not full sweeps or functional controller runs.
+Logs: `/tmp/juju-poc-41ce95aba3-*.log` and
+`/tmp/juju-poc-fe1be69516-*.log`.
+
 ## 4-1 refresh (2026-11-30)
 
 The restacked Stage 6 is `368c87890b` and Stage 9 is `d7d2c436e9`.
