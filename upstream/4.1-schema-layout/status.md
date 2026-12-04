@@ -6,6 +6,34 @@
 
 ## Current state
 
+On 2026-12-04, session `2917e35a-73f5-4313-af07-cb7ed080984c`
+rebased `4.1-schema-layout` onto upstream `main` at
+`9997103bac41fbfbd02518017cd1541ac77ced71`. The clean local head is
+`4bdc2640813eb4dff5202681b6c95e0e41a199da`. The branch retains the
+ordering and layout commits and adds a correction to an operation schema
+path. New mainline schema files were placed after their dependencies and
+the generation trigger was relocated.
+
+[#23907](https://github.com/juju/juju/pull/23907) targets `main` at
+`4bdc2640813eb4dff5202681b6c95e0e41a199da`; the standalone #23890
+closed without merging. The user pushed the rebased branch over SSH after
+the authorized HTTPS push was rejected for missing `workflow` scope. The
+reviewed [main-target description](pr-main.md) was published and verified
+byte-for-byte. The older [PR draft](pr.md) is historical and does not
+describe the current branch.
+
+`go test` passed for `./domain/schema`, `./generate/ddlgen`,
+`./domain/agentbinary`, `./domain/modelmigration` and
+`./domain/operation/state`; the schema, agentbinary and modelmigration
+packages also passed with `-race`. Generation of the relocated generation
+trigger left no changes. `git diff --check` passed. Live bootstrap,
+real-dqlite tests, full pre-check and functional schema comparison were
+not run on the rebased head. Reordering changes the 4.2 base-schema hash
+chains, so earlier 4.2 prerelease databases cannot upgrade in place across
+the change.
+
+### Previous combined layout state, 2026-11-20
+
 On 2026-11-20, rebuilt the layout branch as one commit on the published
 ordering head `b622931495f0fb3a2242418c82e2fcb152183354`:
 `9c8f98cd16289cb0e17b9be9ac587d59a683b285`. The dedicated
@@ -141,6 +169,5 @@ directory (`schema-layout-*.log`). No PostgreSQL execution was claimed.
 
 ## Next actions
 
-1. Monitor review of the ordering PR and the linked layout draft.
-2. After ordering and layout land, move infrastructure-only commits onto
-   the updated stock upstream base.
+1. Verify CI and functional QA on the rebased head and monitor review.
+2. After the combined change lands, reconcile dependent PostgreSQL work.
