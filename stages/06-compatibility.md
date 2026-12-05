@@ -5,6 +5,72 @@ Read only the selected task, its X*/D* references and relevant evidence.
 owns commands and evidence requirements. File locations below are entry
 points from the 2026-10-25 run; re-grep symbols rather than trusting lines.
 
+## Native SQLair bindings (2026-12-05)
+
+The local stack uses the SQLair #195 head via the temporary public-fork
+replacement documented in [Stage 3](03-driver.md). The previous stage
+tips are preserved by `pg-poc-before-sqlair-20261205/00` through `/09`.
+The new tips are `03=3eeb933148`, `04=7d031f2e6d`, `05=82a02f8a87`,
+`06=de1ac5d4e2`, `07=a2bc78ad7e`, `08=0e892f83f0`, and
+`09=95cafa4e25`. The fixture conversion and transaction regression at
+`948959de21`, followed by the checksum cleanup at `95cafa4e25`, are
+checkpoints, not a completed redistribution to owning stages. At the
+2026-12-05 pre-push check, this was local integration, not final
+acceptance or publication.
+
+At the tree committed as `09=948959de21`, `go build -v ./...` passed.
+With `-race -count=1 -timeout 120s`, the PostgreSQL driver and database
+bootstrap suites passed on PostgreSQL. The full `internal/database/txn`
+and `core/database/schema` suites passed on SQLite, bundled real dqlite
+(`dqlite,libsqlite3`), and with PostgreSQL enabled. The transaction
+logging test skipped on SQLite and PostgreSQL for existing
+backend-specific reasons; four schema-lock tests skipped on SQLite and
+dqlite because they require PostgreSQL. The new SQLair transaction
+regression passed on all three backends, and 20 race-enabled SQLite stress
+runs passed. A bad PostgreSQL URL produced the expected connection
+failure, confirming backend selection.
+
+Focused relation rollback, unit-state, lease, and nullable reprovision
+fixtures passed with `-race` on all three backends. Four additional
+machine reprovision tests, including rollback and unit data transfer,
+passed on SQLite and PostgreSQL; the corresponding real-dqlite selection
+also passed, including other matching `TestDetachLostMachineCloudInstance`
+tests. The first dqlite command failed before starting tests because make
+expanded `$` in the filter; the unanchored rerun passed. Controller-node
+address readers and projection metadata, controller/model agent-binary
+fixtures, and the reconciled resource import fixture also passed on all
+three backends with `-race`. Application charm and exposure fixture
+consumers also passed on all three. Logs are
+`/tmp/sqlair-core-{sqlite,dqlite,pg}-20261205.log`,
+`/tmp/sqlair-txn-stress-sqlite-20261205.log`,
+`/tmp/sqlair-focused-{sqlite,dqlite}-20261205.log`,
+`/tmp/pg-sqlair-focused-20261205.log`,
+`/tmp/sqlair-machine-fixtures-{sqlite,pg}-20261205.log`,
+`/tmp/sqlair-machine-fixtures-dqlite-rerun-20261205.log`, and
+`/tmp/sqlair-driver-bootstrap-pg-20261205.log`. The additional fixture
+logs are `/tmp/sqlair-{application,controller-node,upgrader,resource}-{sqlite,dqlite,pg}-20261205.log`.
+
+The first full `STATIC_ANALYSIS=1 make pre-check` failed its `go tidy`
+check because the canonical SQLair checksums remained after the fork
+replacement. `go mod tidy` removed only those two unused lines; the
+checksum-only follow-up is `95cafa4e25`. The earlier tests remain evidence
+for `948959de21`, not an asserted full pass of the new revision. At
+`95cafa4e25`, the new SQLair transaction regression passed with `-race`
+on SQLite and real dqlite; the PostgreSQL driver, rewrite and transaction
+suites passed with `-race`, with the existing PostgreSQL transaction
+logging skip. Logs are `/tmp/sqlair-final-txn-{sqlite,dqlite}-20261205.log`
+and `/tmp/sqlair-final-driver-txn-pg-20261205.log`. The rerun of
+`STATIC_ANALYSIS=1 make pre-check` passed at `95cafa4e25`, including go
+tidy, schema checks and txncheck; `govulncheck` was unavailable and
+skipped. Log: `/tmp/sqlair-precheck-tidy-20261205.log`.
+
+The direct literal `sqlair.Prepare` search found no raw numbered
+placeholders, but dynamic and indirect callers still require audit.
+Remaining fixture/helper consumers need targeted validation. Full backend
+sweeps, PostgreSQL stress, functional controller bootstrap, and final
+acceptance are not established at this revision. The empty-membership
+rewrite remains until the separately assigned caller fixes are integrated.
+
 ## 4.1 rebuild (2026-12-04)
 
 The local stack is based on upstream `fe1be69516`; Stage 6 is `0a98bfbce9`

@@ -279,12 +279,14 @@ without coordination.
 ## Local 4.1 rebuild (2026-12-04)
 
 The ten local PoC stages are rebuilt on upstream `4.1` at `fe1be69516`.
-The code worktree is clean at `09=0069ff69af`. The published stack was not
-changed (`09=f3340c6710`), and the pool experiment was left untouched.
+The 2026-12-04 rebuild was at `09=0069ff69af`; the SQLair positional
+binding restack below supersedes those local tips. At the 2026-12-05
+pre-push check, the published top remained `09=f3340c6710`, and the pool
+experiment was left untouched.
 The PoC remains on 4.1 until upstream creates an official `4.2` branch;
 the separate retarget of juju/juju#23907 to `main` does not change this.
 
-Local tips: `00=2e59ba00fe`, `01=d7d55d1c5c`, `02=60970a7696`,
+2026-12-04 tips: `00=2e59ba00fe`, `01=d7d55d1c5c`, `02=60970a7696`,
 `03=3271e56d7c`, `04=0edd6407ea`, `05=4515b068f6`, `06=0a98bfbce9`,
 `07=a976a28d96`, `08=a56c5b4250`, `09=0069ff69af`. Recovery tags
 `pg-poc-before-upstream-41ce95aba3/*` preserve all ten starting refs.
@@ -305,6 +307,28 @@ Focused SQLite, real-dqlite, and PostgreSQL evidence is in the
 Full backend sweeps, functional bootstrap, and final acceptance remain
 open. Obtain separate approval before publishing any rebuilt ref.
 
+### SQLair positional binding restack (2026-12-05)
+
+The local stack uses the approved head of canonical/sqlair#195 through a
+temporary `github.com/jameinel/sqlair` replacement. Stage 3 includes the
+raw-placeholder changes from juju/juju#24051 and juju/juju#24052, and
+passes SQLair's native numbered parameters to pgx without rewriting `?`.
+The separate empty-membership workaround remains.
+
+Local tips: `00=2e59ba00fe`, `01=d7d55d1c5c`, `02=60970a7696`,
+`03=3eeb933148`, `04=7d031f2e6d`, `05=82a02f8a87`,
+`06=de1ac5d4e2`, `07=a2bc78ad7e`, `08=0e892f83f0`, and
+`09=95cafa4e25`. Tags `pg-poc-before-sqlair-20261205/00` through `/09`
+preserve the previous local tips. The top's fixture and checksum
+checkpoints await redistribution to their owning stages.
+
+Focused SQLite, real-dqlite and PostgreSQL checks and full static analysis
+passed, with the skips and exact revisions recorded in
+[Stage 6](stages/06-compatibility.md#native-sqlair-bindings-2026-12-05).
+The remaining fixture and indirect-caller audit, full backend sweeps,
+PostgreSQL stress and functional bootstrap are not complete. Replace the
+fork pin with the canonical landed revision when available.
+
 ### PoC and PostgreSQL test harness alignment (2026-12-04)
 
 - **Schema source order is already aligned locally.** PoC Stage 2 orders
@@ -319,17 +343,12 @@ open. Obtain separate approval before publishing any rebuilt ref.
 - **Use SQLair's native positional binding.**
   [canonical/sqlair#195][sqlair-placeholders-pr] is approved at
   `ae3d19efe2c69a284cd017da4cbdea19c2a0e1ea`, not merged. It emits `$N`
-  and binds positionally without a dialect selector. Both Juju branches
-  still pin the older SQLair revision and rewrite `@sqlair_N`. Use the
-  approved head for isolated checks and pin the canonical landed revision
-  for shared adoption. Then remove the named-placeholder rewrite and
-  rebinding, not pgx or the PostgreSQL schema dialect. Inventory raw
-  `database/sql` `?` callers separately (runtime bootstrap and test
-  fixtures already use them). Agree on that boundary before removing the
-  bridge: native SQLair SQL must reach pgx without blanket `?` rewriting
-  that would corrupt PostgreSQL's JSON operator. Validate prepared and
-  transactional binding, repeated and bulk parameters, native JSON `?`,
-  raw `$N`, and SQLite/real-dqlite compatibility under
+  and binds positionally without a dialect selector. The PoC now uses the
+  approved head through a temporary fork pin; the independent harness
+  remains on its separately managed dependency. The PoC no longer rewrites
+  named or `?` placeholders; see the restack and evidence above. Switch to
+  the canonical landed revision and complete the remaining raw and
+  indirect caller audit. The harness tracks adoption under
   [H2.1][harness-h21].
 - **Empty membership is separate.** The PoC still rewrites `IN ()` and
   `NOT IN ()`; the harness does not. Keep the PoC shim until the
@@ -467,13 +486,13 @@ and integration tasks after coordination and any required design decisions.
 | 00 | [Base fixes](stages/00-base-fixes.md) | `pg-poc/00-base-fixes` | done, in review |
 | 01 | [PostgreSQL provisioning script](stages/01-provision.md) | `pg-poc/01-provision` | in review (also carries the D52 cleanup tool) |
 | 02 | [Source ordering and schema layout](stages/02-schema-move.md) | `pg-poc/02-schema-move` | Source ordering/layout implemented; final-tip alignment validated at `09=893eb9105d`, local only |
-| 03 | [PG driver, placeholder rewriting, errors](stages/03-driver.md) | `pg-poc/03-driver` | in review |
+| 03 | [PG driver, positional bindings, errors](stages/03-driver.md) | `pg-poc/03-driver` | Native SQLair binding at `3eeb933148`; temporary fork pin |
 | 04 | [PG schema generation](stages/04-schemagen.md) | `pg-poc/04-schemagen` | Strict source-order validation at `5832c5c9b8`; D56 and later overrides preserved; validated through `09=893eb9105d`, local only |
 | 05 | [Query portability fixes](stages/05-queries.md) | `pg-poc/05-queries` | X37/X38, U11, 05-SECRET-X16, 05-BOOT-FIXES, 05-X16-rest, 05-unitstate-relation-key, 05-lease-db-time, U24 and U25 done; U15 cherry-picked (D43), U16 reconciled with upstream |
-| 06 | [PG test harness](stages/06-test-harness.md) | `pg-poc/06-test-harness` | Both 142-package selections passed again at `09=893eb9105d` after schema alignment, with existing skips/deferred coverage. Earlier full static-analysis pass remains revision-specific. 06-test-levels and 06-schema-skip remain |
+| 06 | [PG test harness](stages/06-test-harness.md) | `pg-poc/06-test-harness` | Focused native-binding checks and static analysis at the restacked tip; full sweeps and remaining fixture checks are open |
 | 07 | [`db-backend` / `db-url` config plumbing](stages/07-config.md) | `pg-poc/07-config` | in review |
 | 08 | [PG dbaccessor worker and bootstrap](stages/08-dbaccessor.md) | `pg-poc/08-dbaccessor` | implementation tasks done (bootstrap layer, 08-tracker, 08-worker, 08-upgrade-selector, 08-delete, 08-cleanup-tool and 08-delete-locks committed); per-process test lock key added (N17) |
-| 09 | [Single-controller functionality and comparison](stages/09-bootstrap.md) | `pg-poc/09-bootstrap` | Scoped D54 run 6 passed on PostgreSQL and dqlite at `a1a9610167`, including normal teardown and namespace isolation; disposable cleanup complete. Token design investigation stays separate. Four review checkpoints await redistribution; comparison not started |
+| 09 | [Single-controller functionality and comparison](stages/09-bootstrap.md) | `pg-poc/09-bootstrap` | Scoped D54 run 6 passed at `a1a9610167`; functional bootstrap at the new tip remains open. Review and SQLair checkpoints await redistribution; comparison not started |
 | 10 | [Juju controller HA, shared PG primary](stages/10-ha.md) | `pg-poc/10-ha` | not started; follows first comparison |
 | 11 | [Future work](stages/11-future-work.md) | n/a | not planned |
 

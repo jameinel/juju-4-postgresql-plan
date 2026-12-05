@@ -1,4 +1,4 @@
-# Stage 03: PG driver, placeholder rewriting, errors
+# Stage 03: PG driver, positional bindings, errors
 
 Branch `pg-poc/03-driver`, on `pg-poc/02-schema-move`.
 
@@ -7,10 +7,9 @@ Branch `pg-poc/03-driver`, on `pg-poc/02-schema-move`.
 - Steps:
   1. Add `github.com/jackc/pgx/v5` and a wrapping driver (for example
      `internal/database/postgresql`).
-  2. Placeholder rewriter: `@sqlair_N` and `?` to `$N`. It must skip string
-     literals, quoted identifiers, comments and dollar-quoted strings, and
-     must map repeated `@sqlair_<digits>` to a single `$k`. Arbitrary
-     `@name` is not supported; PostgreSQL operators must pass through.
+  2. Pass SQLair's native `$N` placeholders and positional arguments to
+     pgx. Raw `database/sql` calls use `$N` too. Do not rewrite `?`, which
+     is also a PostgreSQL operator.
   3. Extend `internal/database/errors.go` / `drivererrors` with PG SQLSTATE
      mapping (23505, 23503, 23502, 23514; retryable 40001, 40P01, 08xxx).
   4. Verify retries through `RetryingTxnRunner.Retry` and
@@ -20,13 +19,20 @@ Branch `pg-poc/03-driver`, on `pg-poc/02-schema-move`.
   5. Set `default_transaction_isolation=serializable` in the connection
      config (D7). Do not reset the session role; see the Stage 1 findings
      on `login_hook`.
-- Verification: unit tests for the rewriter (table driven, including
-  literals and repeated names); opt-in integration tests against a real PG.
+- Verification: positional binding and remaining empty-membership rewrite
+  tests; opt-in integration tests against a real PG.
 - Test env var: `JUJU_POSTGRESQL_TEST_URL` (N6).
-- Status: implemented, in review. The initial unit/integration run passed
-  on PostgreSQL 16.15 with `-race`; later driver fixes are recorded in
-  DIALECT.md (including X2 and X14). This is historical evidence, not a
-  current-tip pass. Verify the owning branch in Git after restacks.
+- Status: locally restacked at `03=3eeb933148`, with top
+  `09=95cafa4e25`. SQLair is temporarily replaced by
+  `github.com/jameinel/sqlair` at `ae3d19efe2c6`, the approved head of
+  canonical/sqlair#195; switch to its canonical landed revision when
+  available. Raw-placeholder commits from juju/juju#24051 and
+  juju/juju#24052 precede the driver change. The fixture and checksum
+  checkpoints at the top await redistribution to owning stages. At the
+  2026-12-05 pre-push check, these tips were not yet published. Recovery
+  tags `pg-poc-before-sqlair-20261205/00` through
+  `/09` preserve the prior tips. Final acceptance remains open; see
+  [Stage 6 evidence](06-compatibility.md#native-sqlair-bindings-2026-12-05).
 - X2: the empty-`IN` rewrite is a PoC workaround for empty collections.
   The 2026-11-14 decision assigns the [upstream fix](../upstream/sqlair-empty-in/status.md)
   to Juju callers, preserving each operation's contract, not to sqlair
@@ -44,21 +50,20 @@ Branch `pg-poc/03-driver`, on `pg-poc/02-schema-move`.
     the result.
   - Run the integration tests with
     `JUJU_POSTGRESQL_TEST_URL=$(cat ~/.config/juju-pg-poc/db-url) go test -race ./internal/database/postgresql/`.
-    Without the variable the suite skips; the rewriter tests always run.
-  - Not run here: `golangci-lint` (deferred while the base lint fix landed),
-    and a `-tags dqlite` build (no `dqlite.h` on this host). The
-    `errors_linux.go` edits are two one-line changes mirroring
-    `errors_other.go`, which is built and tested.
+    Without the variable the integration suite skips; the rewrite tests
+    always run.
+  - The `errors_linux.go` edits are two one-line changes mirroring
+    `errors_other.go`.
   - Next: review current driver contracts and targeted tests, not a repeat
     of initial implementation. Read OPERATIONS.md for backend proof and
     revision-specific evidence requirements.
 - Findings (for later stages):
-  - Rewriting only recognises `@sqlair_<digits>` (not arbitrary `@name`),
-    so `@>`, `@@` and other operators pass through. Positional `?` and
-    named placeholders may be mixed; `$N` already in the query is left
-    alone but must not be mixed with `?`. Queries with no placeholders are
-    passed through unchanged, so DDL scripts with several statements work
-    (pgx uses the simple protocol when there are no arguments).
+  - SQLair binds `$N` in first-appearance order. Raw `$N` must also
+    follow first-appearance order for SQLite and dqlite; PostgreSQL uses
+    the numeric index. Raw `?` no longer binds on PostgreSQL. SQLair's
+    parser rejects raw `$N` in statements it prepares. Queries with no
+    arguments still allow DDL scripts with several statements (pgx uses
+    the simple protocol).
   - `search_path` and `default_transaction_isolation` are sent as startup
     parameters. Schema names are double-quoted, so hyphenated names such as
     model UUIDs work. Isolation is forced to `serializable` and cannot be
