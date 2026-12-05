@@ -316,11 +316,13 @@ passes SQLair's native numbered parameters to pgx without rewriting `?`.
 The separate empty-membership workaround remains.
 
 Local tips: `00=2e59ba00fe`, `01=d7d55d1c5c`, `02=60970a7696`,
-`03=3eeb933148`, `04=7d031f2e6d`, `05=82a02f8a87`,
-`06=de1ac5d4e2`, `07=a2bc78ad7e`, `08=0e892f83f0`, and
-`09=95cafa4e25`. Tags `pg-poc-before-sqlair-20261205/00` through `/09`
-preserve the previous local tips. The top's fixture and checksum
-checkpoints await redistribution to their owning stages.
+`03=b956541b66`, `04=8fa650e1d9`, `05=430b0bf3f5`,
+`06=7044bb1a73`, `07=89e6a494f0`, and `08=09=c86110d274`.
+The checksum, query, fixture and test checkpoints were redistributed to
+their owning stages. The local top tree is identical to published
+`09=95cafa4e25`; the redistributed refs have not been pushed. Tags
+`pg-poc-before-redistribution-20261205/00` through `/09` preserve the
+published tips.
 
 Focused SQLite, real-dqlite and PostgreSQL checks and full static analysis
 passed, with the skips and exact revisions recorded in

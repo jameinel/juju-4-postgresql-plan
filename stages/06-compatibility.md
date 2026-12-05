@@ -5,6 +5,51 @@ Read only the selected task, its X*/D* references and relevant evidence.
 owns commands and evidence requirements. File locations below are entry
 points from the 2026-10-25 run; re-grep symbols rather than trusting lines.
 
+## Checkpoint redistribution (2026-12-05)
+
+The local stage tips are `03=b956541b66`, `04=8fa650e1d9`,
+`05=430b0bf3f5`, `06=7044bb1a73`, `07=89e6a494f0`, and
+`08=09=c86110d274`. The checksum checkpoint moved to Stage 3; ingress
+and stream cancellation moved to Stage 5; resource documentation, the
+upgrade test skip and the SQLair fixture/transaction regression moved to
+Stage 6. All adjacent stage ancestry checks passed, and the top's Git
+tree is identical to published `09=95cafa4e25`
+(`47862c880ff60a68fcd15217aae0b9ccb90e17dd`). Recovery tags
+`pg-poc-before-redistribution-20261205/00` through `/09` preserve every
+published tip. No new refs were pushed.
+
+At `09=c86110d274`, ingress state, upgrade completion and stream
+cancellation tests passed with `-race` on SQLite, real dqlite
+(`dqlite,libsqlite3`) and PostgreSQL. The previously approved
+empty-timestamp test skipped on PostgreSQL; the valid-time tests passed.
+Ingress service tests also passed with `-race`. Logs:
+`/tmp/redistribute-{cmr,upgrade,stream}-{sqlite,dqlite,pg}-20261205.log`
+and `/tmp/redistribute-cmr-service-20261205.log`.
+The PostgreSQL driver suite passed with `-race` at `03=b956541b66`;
+log: `/tmp/redistribute-stage3-driver-pg-20261205.log`. Stage 5 targeted
+and SQLite stress results are in [Stage 5](05-queries.md#checkpoint-redistribution-2026-12-05).
+
+The earlier focused and static-analysis results below apply to the
+identical pre-redistribution tree at `95cafa4e25`; they were not rerun
+in full at the new commit. Remaining fixture/indirect-caller checks, full
+backend sweeps, PostgreSQL stress and functional bootstrap remain open.
+
+### Additional fixture checks (2026-12-05)
+
+At `09=c86110d274`, the affected cloud, model-config, migration
+controller and model, provisioner controller, and lease-expiry fixtures
+passed on SQLite and real dqlite (`dqlite,libsqlite3`), with `-race`,
+`-count=1`, a 120-second test timeout and a 150-second outer timeout.
+The selectors were `TestStateSuite/TestAllowCloudTypeIdempotent`,
+`TestStateSuite/TestModelConfigAgentStreamAndVersionInConfig`,
+`TestMigrationSuite/TestFinalizeAbortedImport`,
+`TestMigrationSuite/TestGetMachineInstanceIDs`,
+`TestStateSuite/TestGetLokiConfigNullableInsecureSkipVerify`, and
+`TestDatabaseStoreSuite/TestExpireLeases`, respectively. All 12
+invocations exited zero without skips. Logs:
+`/tmp/pg-integration-{cloud,modelconfig,migration-controller,migration-model,provisioner,leaseexpiry}-{sqlite,dqlite}-c861-20261205.log`.
+PostgreSQL and the remaining fixture/helper consumers still need checks.
+
 ## Native SQLair bindings (2026-12-05)
 
 The local stack uses the SQLair #195 head via the temporary public-fork

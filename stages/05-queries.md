@@ -4,6 +4,19 @@ Branch `pg-poc/05-queries`, on `pg-poc/04-schemagen`.
 
 ## Status and scope
 
+### Checkpoint redistribution (2026-12-05)
+
+Stage 5 is `430b0bf3f5`, with the ingress ordering checkpoint at
+`9a05998b04` and stream cancellation checkpoint at `430b0bf3f5`.
+At this Stage 5 tip, the focused ingress and direct/wrapped cancellation
+regressions passed with `-race` on SQLite and real dqlite; 20 SQLite
+race-enabled stress runs of the stream regressions also passed. Logs:
+`/tmp/redistribute-stage5-sqlite-20261205.log`,
+`/tmp/redistribute-stage5-{cmr,stream}-dqlite-20261205.log` and
+`/tmp/redistribute-stream-stage5-stress-20261205.log`.
+PostgreSQL validation uses the Stage 6 harness at the restacked top; see
+[Stage 6](06-compatibility.md#checkpoint-redistribution-2026-12-05).
+
 ### 4-1 refresh (2026-11-30)
 
 Stage 5 is `fc52b9bc40` on the stack based on `96b6d6f80d`.

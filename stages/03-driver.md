@@ -22,16 +22,16 @@ Branch `pg-poc/03-driver`, on `pg-poc/02-schema-move`.
 - Verification: positional binding and remaining empty-membership rewrite
   tests; opt-in integration tests against a real PG.
 - Test env var: `JUJU_POSTGRESQL_TEST_URL` (N6).
-- Status: locally restacked at `03=3eeb933148`, with top
-  `09=95cafa4e25`. SQLair is temporarily replaced by
+- Status: locally restacked at `03=b956541b66`, with top
+  `09=c86110d274`. SQLair is temporarily replaced by
   `github.com/jameinel/sqlair` at `ae3d19efe2c6`, the approved head of
   canonical/sqlair#195; switch to its canonical landed revision when
   available. Raw-placeholder commits from juju/juju#24051 and
-  juju/juju#24052 precede the driver change. The fixture and checksum
-  checkpoints at the top await redistribution to owning stages. At the
-  2026-12-05 pre-push check, these tips were not yet published. Recovery
-  tags `pg-poc-before-sqlair-20261205/00` through
-  `/09` preserve the prior tips. Final acceptance remains open; see
+  juju/juju#24052 precede the driver change. The SQLair checksum cleanup
+  is on this stage; the fixture checkpoint is on Stage 6. The current
+  restack is local; the published top is `09=95cafa4e25`. Recovery tags
+  `pg-poc-before-redistribution-20261205/00` through `/09` preserve the
+  published tips. Final acceptance remains open; see
   [Stage 6 evidence](06-compatibility.md#native-sqlair-bindings-2026-12-05).
 - X2: the empty-`IN` rewrite is a PoC workaround for empty collections.
   The 2026-11-14 decision assigns the [upstream fix](../upstream/sqlair-empty-in/status.md)
