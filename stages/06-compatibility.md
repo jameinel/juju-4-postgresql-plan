@@ -55,6 +55,115 @@ confirming backend selection; log:
 `/tmp/pg-integration-invalid-url-c861-20261205.log`. Remaining
 fixture/helper consumers still need checks.
 
+The `domain/network/state` `TestSpaceDeleteSuite` and
+`domain/operation/state` `TestStartSuite` also passed on all three
+backends with the same race and timeout settings. All six invocations
+exited zero without skips. Logs:
+`/tmp/pg-integration-{network,operation}-{sqlite,dqlite,pg}-c861-20261205.log`.
+
+### Pre-repair backend sweep (2026-12-05)
+
+Completed at `09=c86110d274`, with exclusive PostgreSQL server access.
+The historical 138-package manifest plus its eight additions, excluding
+`domain/modelimport`, `domain/modelimport/state/model`,
+`internal/migration` and `domain/recovery/state`, yields 142 packages
+at this tip. All resolve with `go list`; the C-sorted manifest SHA-256
+is `f99885a66f1610123ccf04abb36e5e6789e4d978885879f30d9c4ad2bb733ec2`.
+Current tier candidates absent from that historical selection are
+non-watcher domain roots and `domain/unitless/state`, whose tests do not
+execute SQL. This is a re-sweep, not a complete readiness gate.
+
+Both backends use `GOMAXPROCS=2`, `-race -count=1 -p 4 -parallel 1`,
+`-timeout 55m` and a 60-minute outer timeout. PostgreSQL uses untagged
+binaries; real dqlite uses `make run-go-tests` and
+`dqlite,libsqlite3`. The server reports PostgreSQL 16.15,
+`fsync=off`, `full_page_writes=off`, 512 locks per transaction and 112
+connections. Existing skips are not assumed approved; compare actual
+skip events with the recorded backend-specific reasons. Logs:
+`/tmp/pg-poc-c861-{postgresql,dqlite}-sweep-20261205.jsonl`.
+
+| Backend | Passed | Failed | No tests | Test skip events | Exit | Elapsed |
+|---|---:|---:|---:|---:|---:|---|
+| Real dqlite | 140 | 0 | 2 | 83 | 0 | 6m59s |
+| PostgreSQL | 136 | 4 | 2 | 190 | 1 | 13m33s |
+
+Neither run reported a race. The two no-test packages are
+`internal/changestream/testing` and `internal/database/testing`; their
+consumers ran. Skip counts include parent suites and have not yet been
+fully classified. The four PostgreSQL failures are:
+
+- `domain/controller/bootstrap`: two tests expect SQLite-specific
+  unique and foreign-key error messages.
+- `domain/network/state`: `TestPublicAddressSelection` passes a Boolean
+  fixture value to an integer column.
+- `domain/removal`: `TestWatchRemovals` uses a double-quoted SQL string
+  literal, which PostgreSQL interprets as an identifier.
+- `internal/database`: `TestRawNumberedPlaceholderBinding` expects
+  SQLite first-appearance binding for `$2, $1`; PostgreSQL binds by
+  numeric position.
+
+These are observed test failures, not fixes or final acceptance. The
+remaining fixture/indirect-caller audit, skip classification,
+PostgreSQL stress and functional bootstrap remain open.
+
+### Sweep fixture repairs (2026-12-05)
+
+Stage 6 `6648b5fbb9` repairs the four failed packages without skips:
+controller bootstrap asserts typed primary-key and foreign-key errors;
+the network fixture binds an integer origin ID; the removal watcher uses
+single-quoted SQL strings; and the raw numbered-placeholder regression
+checks each backend's actual out-of-order binding semantics. The
+in-order and repeated-parameter checks remain on all backends.
+
+The later stages were restacked without conflicts: `07=6cc263c270`,
+`08=09=51a23ec847`. Range-diffs preserve all Stage 7 and 8 commits.
+At `09=51a23ec847`, the controller bootstrap, network unit-address,
+removal watcher and database migration suites passed with `-race
+-count=1 -timeout 120s` on SQLite, real dqlite (`dqlite,libsqlite3`)
+and PostgreSQL; no tests skipped. Each run had a 150-second outer
+timeout. Logs:
+`/tmp/sweep-fix-top-{controller,network,removal,binding}-{sqlite,dqlite,pg}-20261205.log`.
+
+The changed removal watcher also passed 10 race-enabled stress runs per
+backend at the same top, with one worker, a 25-second per-run timeout
+and a 90-second outer timeout. Logs:
+`/tmp/sweep-fix-top-removal-stress-{sqlite,dqlite,pg}-20261205.log`.
+Scoped `golangci-lint` passed for the four affected packages. Default
+`make pre-check` passed but skipped static analysis; it was not a full
+pre-check. Logs: `/tmp/sweep-fix-lint-51a23-20261205.log` and
+`/tmp/sweep-fix-precheck-51a23-20261205.log`.
+
+The earlier 142-package sweeps remain evidence for `09=c86110d274`, not
+the new tip. Broader coverage, skip classification and functional bootstrap
+remain open. The upstream fixture and test-enablement candidates are
+recorded in [upstream follow-ups](../UPSTREAM-FIXES.md#sweep-fixture-portability-follow-up-2026-12-05);
+no upstream change is claimed.
+
+### Post-repair backend sweep (2026-12-05)
+
+Completed at `09=51a23ec847` on the same 142-package selection and
+backends as the pre-repair sweep above, under the exclusive PostgreSQL
+window. The C-sorted manifest SHA-256 remains
+`f99885a66f1610123ccf04abb36e5e6789e4d978885879f30d9c4ad2bb733ec2`;
+all paths resolve with `go list`. The four deferred import/recovery
+packages remain excluded, so this is not a complete readiness gate.
+Both backends use `GOMAXPROCS=2`, `-race -count=1 -p 4 -parallel 1`,
+`-timeout 55m` and a 60-minute outer timeout. PostgreSQL uses untagged
+binaries; dqlite uses `make run-go-tests` and `dqlite,libsqlite3`.
+Logs: `/tmp/pg-poc-51a23-{postgresql,dqlite}-sweep-20261205.jsonl`.
+
+| Backend | Passed | Failed | No tests | Test skip events | Exit | Event span |
+|---|---:|---:|---:|---:|---:|---|
+| Real dqlite | 140 | 0 | 2 | 83 | 0 | 6m38s |
+| PostgreSQL | 140 | 0 | 2 | 190 | 0 | 13m24s |
+
+Neither run reported a race. All four packages that failed on PostgreSQL
+before the repairs passed. The two no-test packages are
+`internal/changestream/testing` and `internal/database/testing`.
+Skip events include parent suites and are not yet fully classified or
+approved. The remaining fixture and indirect-caller audit, broader
+PostgreSQL stress, functional bootstrap and final acceptance remain open.
+
 ## Native SQLair bindings (2026-12-05)
 
 The local stack uses the SQLair #195 head via the temporary public-fork

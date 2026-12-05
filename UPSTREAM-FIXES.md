@@ -135,6 +135,25 @@ for residual test work and the incomplete validation.
   Unclaimed record and standalone team discussion draft:
   [relation-hook-context-snapshot](upstream/relation-hook-context-snapshot/status.md).
 
+### Sweep fixture portability follow-up (2026-12-05)
+
+The PoC sweep at `09=c86110d274` found PostgreSQL-only failures in three
+upstream 4.1 test fixtures: SQLite-specific controller constraint-error
+messages, a network address fixture binding a Boolean to an integer
+origin ID, and double-quoted string literals in the removal watcher.
+These are test-enablement candidates, not established runtime defects.
+PoC Stage 6 `6648b5fbb9` adapts them and validates the affected suites
+on SQLite, real dqlite and PostgreSQL; see the
+[Stage 6 record](stages/06-compatibility.md#sweep-fixture-repairs-2026-12-05).
+
+The raw-placeholder regression from juju/juju#24051 intentionally
+tests SQLite's first-appearance binding. PostgreSQL uses numeric
+positions; the PoC keeps both expectations. Reconcile this test when
+the existing [H2.1/H4 harness](upstream/4.1-postgresql-tests/integration-plan.md)
+adopts the placeholder branch. Consider the three shared fixture changes
+for that enablement work or independent upstream patches. No upstream
+branch has been assigned, changed or published for these candidates.
+
 ### Sequence fixture portability follow-up (2026-11-18)
 
 The rebase onto `d380e5e4fb` exposed two newly landed sequence fixtures
