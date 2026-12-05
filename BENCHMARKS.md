@@ -1,6 +1,6 @@
 # Comparative testing milestone
 
-Status: design outline; workloads and acceptance thresholds not selected.
+Status: related-charm pilot harness prepared; no live comparison recorded.
 Read when planning or running Stage 9 comparisons. This is a PoC comparison
 of Juju implementations and deployments, not an isolated database-engine
 benchmark (D38).
@@ -57,10 +57,104 @@ Run cases without competing test loads. Report material deployment
 asymmetries and uncertainty rather than attributing all differences to the
 engine.
 
-## Open questions
+## Related-charm pilot
 
-- Which workload best represents the first useful comparison: controller
-  lifecycle, model/application scale, or a targeted state/query workload?
+[`scripts/juju-scale.py`](scripts/juju-scale.py) takes an already-bootstrapped
+disposable LXD controller and an explicit matching client. It does not
+bootstrap, enable HA, provision PostgreSQL, or destroy controllers. It
+pins `juju-qa-dummy-source` revision 6 and `juju-qa-dummy-sink` revision 7
+on `latest/stable`, Ubuntu 22.04. Each model gets one LXD container and
+one source unit. Juju places all sinks on machine `0` in that model.
+
+| Layout | Default per model | What changes at equal unit and machine counts |
+|---|---|---|
+| `dense` | 1 source, 1 three-unit sink app | 2 app leaders, 1 relation |
+| `wide` | 1 source, 3 one-unit sink apps | 4 app leaders, 3 relations |
+
+This contrast changes leadership and relation work together, not just
+leadership. In each load level, one worker at a time owns a given model.
+It repeatedly writes a distinct source token and reads model status,
+without waiting after each write. The next level starts only after
+every unit is active and idle, every app has a leader, and every sink
+reports the previous level's final token. Intermediate updates may
+coalesce. These are local relations, not the D54 cross-model secrets
+correctness scenario.
+
+Start at two models and four units per model with 1 and 2 clients. Run
+each layout on its own fresh set of models. For an exploratory follow-up,
+compare two models with four units each against four models with two units
+each (`--models 4 --sinks 1 --clients 1 2 4`, use `dense`). Compare the
+common client levels first: the second shape also doubles machine agents.
+Only increase to eight models if host and database measurements leave
+headroom. This parameterization does not test many clients contending on
+the *same* model.
+
+For the first run, start with a single controller VM sized around
+4 vCPU/8 GiB for **each** backend. LXD bootstrap accepts
+`--bootstrap-constraints 'virt-type=virtual-machine cores=4 mem=8G'`;
+use the private PostgreSQL config from [Stage 9](stages/09-bootstrap.md)
+when applicable. Time bootstrap separately when preparing fresh controllers;
+the workload harness starts after bootstrap. Keep image/agent cache state
+consistent, and do not run
+comparison cases concurrently. PostgreSQL needs exclusive use of its
+server for benchmark runs (N19). Sample host memory and active swap I/O
+with `vmstat 5` and disk latency with `iostat -xz 5`; monitor the controller
+VM and PostgreSQL host as well, including database connections and lock
+waits. Treat this sizing as a starting point, not capacity proof. Stop
+and reduce scale if sustained swapping or host contention makes the
+comparison unreliable.
+
+Run with the exact source revision and binaries chosen for the pilot.
+The backend label is operator metadata, not backend detection. Verify
+the running agent and backend separately before comparing results.
+
+```bash
+python3 scripts/juju-scale.py run \
+  --juju "$JUJU_BIN" --controller "$CONTROLLER" \
+  --case poc-dqlite --revision "$REVISION" \
+  --layout dense --models 2 --sinks 3 --clients 1 2
+```
+
+Set `RESULTS` to the printed directory. Preserve it outside the checkout
+and keep it private. After inspecting the target and results, explicitly
+time normal teardown. It only targets recorded model UUIDs on the same
+controller UUID. If an interrupted creation left a model without a
+recorded UUID, identify it manually rather than using a name-based cleanup.
+
+```bash
+python3 scripts/juju-scale.py cleanup \
+  --juju "$JUJU_BIN" --controller "$CONTROLLER" --yes "$RESULTS"
+python3 scripts/juju-scale.py summary "$RESULTS"
+```
+
+`operations.csv` records command and convergence times; `phases.csv`
+records wall time and outcome (including failures) per setup, load,
+settle, and teardown phase. `run.json` describes the run, and the final or
+failed convergence status is saved per model. The teardown command waits
+for Juju's normal destruction and checks controller inventory; it does not
+inspect PostgreSQL schemas. For a successful load phase, divide
+`2 * models * rounds` by phase wall seconds for aggregate operations/s.
+CLI measurements include process startup, authentication/API traffic and
+response handling, not just database latency; convergence is measured at
+five-second polling resolution. Small-sample percentiles are diagnostic.
+Keep setup/teardown timings even from pilot runs, but do not fold them into
+steady-state throughput or compare a failing run as a performance result.
+
+For the formal D38 comparison, repeat with `poc-postgresql` at the same
+PoC revision and with `upstream` at its pinned stock revision. Record
+the VM, LXD image/storage, agent build and external PostgreSQL settings
+alongside the results. After a successful pilot, alternate backend and
+client-level order over at least three measured repetitions per shape to
+separate effects of warm-up and order. The official workload and acceptance
+thresholds are not yet fixed. After the single-controller comparison and
+Stage 10 HA acceptance, a three-controller comparison can reuse the same
+workload; measure per-controller activity instead of assuming models or
+client connections distribute evenly across the controllers.
+
+## Open questions for the formal comparison
+
+- Does the pilot isolate the bottleneck, or is a separate lifecycle,
+  same-model contention, or targeted state/query workload needed?
 - What scale, repetitions and instrumentation are affordable on this host?
 - Is TLS overhead a separate comparison after the plain baseline? D8 keeps
   both provisioning modes available but does not require mixing them in
