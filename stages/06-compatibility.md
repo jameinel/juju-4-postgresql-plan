@@ -38,17 +38,22 @@ backend sweeps, PostgreSQL stress and functional bootstrap remain open.
 
 At `09=c86110d274`, the affected cloud, model-config, migration
 controller and model, provisioner controller, and lease-expiry fixtures
-passed on SQLite and real dqlite (`dqlite,libsqlite3`), with `-race`,
-`-count=1`, a 120-second test timeout and a 150-second outer timeout.
+passed on SQLite, real dqlite (`dqlite,libsqlite3`) and PostgreSQL, with
+`-race`, `-count=1`, a 120-second test timeout and a 150-second outer
+timeout.
 The selectors were `TestStateSuite/TestAllowCloudTypeIdempotent`,
 `TestStateSuite/TestModelConfigAgentStreamAndVersionInConfig`,
 `TestMigrationSuite/TestFinalizeAbortedImport`,
 `TestMigrationSuite/TestGetMachineInstanceIDs`,
 `TestStateSuite/TestGetLokiConfigNullableInsecureSkipVerify`, and
-`TestDatabaseStoreSuite/TestExpireLeases`, respectively. All 12
+`TestDatabaseStoreSuite/TestExpireLeases`, respectively. All 18
 invocations exited zero without skips. Logs:
-`/tmp/pg-integration-{cloud,modelconfig,migration-controller,migration-model,provisioner,leaseexpiry}-{sqlite,dqlite}-c861-20261205.log`.
-PostgreSQL and the remaining fixture/helper consumers still need checks.
+`/tmp/pg-integration-{cloud,modelconfig,migration-controller,migration-model,provisioner,leaseexpiry}-{sqlite,dqlite,pg}-c861-20261205.log`.
+The PostgreSQL runs used `-p 1` per invocation, with exclusive server
+access. An invalid-URL probe failed with connection refused as expected,
+confirming backend selection; log:
+`/tmp/pg-integration-invalid-url-c861-20261205.log`. Remaining
+fixture/helper consumers still need checks.
 
 ## Native SQLair bindings (2026-12-05)
 

@@ -28,8 +28,9 @@ Branch `pg-poc/03-driver`, on `pg-poc/02-schema-move`.
   canonical/sqlair#195; switch to its canonical landed revision when
   available. Raw-placeholder commits from juju/juju#24051 and
   juju/juju#24052 precede the driver change. The SQLair checksum cleanup
-  is on this stage; the fixture checkpoint is on Stage 6. The current
-  restack is local; the published top is `09=95cafa4e25`. Recovery tags
+  is on this stage; the fixture checkpoint is on Stage 6. At the pre-push
+  check, the restack was local and the published top was `09=95cafa4e25`.
+  Recovery tags
   `pg-poc-before-redistribution-20261205/00` through `/09` preserve the
   published tips. Final acceptance remains open; see
   [Stage 6 evidence](06-compatibility.md#native-sqlair-bindings-2026-12-05).

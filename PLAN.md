@@ -319,8 +319,9 @@ Local tips: `00=2e59ba00fe`, `01=d7d55d1c5c`, `02=60970a7696`,
 `03=b956541b66`, `04=8fa650e1d9`, `05=430b0bf3f5`,
 `06=7044bb1a73`, `07=89e6a494f0`, and `08=09=c86110d274`.
 The checksum, query, fixture and test checkpoints were redistributed to
-their owning stages. The local top tree is identical to published
-`09=95cafa4e25`; the redistributed refs have not been pushed. Tags
+their owning stages. At the pre-push check, the local top tree was
+identical to published `09=95cafa4e25`, and the redistributed refs had
+not been pushed. Tags
 `pg-poc-before-redistribution-20261205/00` through `/09` preserve the
 published tips.
 
