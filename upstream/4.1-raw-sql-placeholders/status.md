@@ -10,7 +10,7 @@ with shared `_deps` symlink. Verified upstream 4.1 base:
 `fe1be6951617f750ecb5dfb4877f18f6b34237cc`; local code head:
 `221b0b44bf41b0c85b446d40c8304021893b671b`. The approved push to
 `jameinel/juju:4.1-raw-sql-placeholders` was verified at that head on
-2026-12-04. PR: [juju/juju#24051](https://github.com/juju/juju/pull/24051),
+2026-12-05. PR: [juju/juju#24051](https://github.com/juju/juju/pull/24051),
 created with approval and verified at that head on 2026-12-05.
 
 The first straightforward commit is pushed; the claim is retained. The user
@@ -22,7 +22,9 @@ checker remains separate future work.
 
 Next: follow PR review and CI, and perform the documented functional QA.
 The [PR description](pr.md) matches the published body. The separate
-life-check PR has not been approved for publication.
+life-check PR, [juju/juju#24052](https://github.com/juju/juju/pull/24052),
+was published with approval; see its
+[branch record](../4.1-raw-sql-placeholders-indirect/status.md).
 
 The second commit was independently audited against its parent: 1,108
 changed literals in 85 files contain sequential replacements only, apart

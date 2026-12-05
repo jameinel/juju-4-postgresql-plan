@@ -233,6 +233,9 @@ next actions belong in the branch record, not this table.
 
 | Task record | Owner/session |
 |---|---|
+| [`4.1-sqlair-query-pilot`](upstream/4.1-sqlair-query-pilot/status.md) | `8e05f332-d625-426f-9c20-17420160bc72` (pilot reservation, 2026-12-05) |
+| [`4.1-raw-sql-placeholders`](upstream/4.1-raw-sql-placeholders/status.md) | `209582e1-3544-4cdb-bcf3-cb554929bf87` (reservation, 2026-12-04) |
+| [`4.1-raw-sql-placeholders-indirect`](upstream/4.1-raw-sql-placeholders-indirect/status.md) | `209582e1-3544-4cdb-bcf3-cb554929bf87` (reservation, 2026-12-04) |
 | [`4.1-boolean-and-aggregate-literals`](upstream/4.1-boolean-and-aggregate-literals/status.md) | `9c43947c-a0e6-40c2-a3dc-af93e0bbe9a8` (authorized takeover, 2026-11-12) |
 | [`4.1-cmr-ingress-order`](upstream/4.1-cmr-ingress-order/status.md) | `a738cfe3-142f-4810-a9ec-22d6556fb5ec` (authorized takeover, 2026-11-16) |
 | [`4.1-controller-presence-test`](upstream/4.1-controller-presence-test/status.md) | `df17884f-b667-42da-a8d1-e4b4f898678d` (reservation); authorized follow-up `52899ed5-0213-4e1e-b5fd-de434c656882` |
@@ -966,6 +969,7 @@ split conflicts by operation and preserve retries, idempotency and errors.
 | X3/X4, other upserts | Sequence allocation landed in #23731. Inventory any other remaining operations before dispatch; do not recreate that fix or combine unrelated conflict paths. |
 | U11 watcher follow-up | Per-offer-connection remote watcher scoping is separate from #23688's offered-application scope. Agree the event/isolation contract and tests before dispatch. |
 | X33 stored-bytes follow-up | A stored-bytes metric such as `pg_column_size` needs backend-aware state code; #23693's text-size work does not implement it. Scope separately, not as a mechanical rewrite. |
+| Raw SQL to SQLair | Consider translating suitable raw queries, including test helpers, to SQLair instead of maintaining numbered placeholders. Inventory exceptions and agree scope and behavior before dispatch; keep this separate from the placeholder and ordering-checker work. |
 | [Relation-settings hash serialization](#relation-settings-hash-serialization-2026-11-30) | Distinct databags can hash identically because the input does not preserve key/value boundaries. Unclaimed; separate from #23908. |
 | [Empty cross-model application databags](#empty-cross-model-application-databags-2026-11-30) | Clearing the last application setting can leave stale keys on the receiving side. Unclaimed; separate from #23908. |
 | Controller presence test flake | Claimed and published as [#23885](https://github.com/juju/juju/pull/23885); see the branch record and evidence below. |

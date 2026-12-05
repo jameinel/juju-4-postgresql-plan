@@ -14,7 +14,8 @@ branch `4.1-sqlair-query-pilot`. Verified upstream 4.1 base:
 2026-12-05. Draft PR
 [juju/juju#24053](https://github.com/juju/juju/pull/24053) was published with
 approval and verified at that head, including its [body](pr.md). Next:
-review the pilot's readability, CI and whether and how to expand it.
+review the pilot's readability, the added lookup checks and whether and how
+to expand it.
 
 ## Scope and acceptance
 
@@ -50,6 +51,14 @@ placeholders alone would be a substantially smaller edit for these three
 queries. This is a sample, not a complete raw-query inventory; dynamic
 queries and queries outside this package remain unclassified.
 
+The pilot also adds calls to `getSecretConsumer` for a missing row before
+creation and for mismatched secret and unit keys afterward. They exercise the
+translated helper's `sqlair.ErrNoRows` and predicate handling; they add test
+coverage beyond a mechanical translation, not production behavior. The
+user raised this scope distinction. The pre-creation missing-row check is
+redundant with the mismatched-key no-row checks; no decision to remove it
+has been made.
+
 Final-head validation:
 
 - `go test -race -count=1 -timeout 240s ./domain/unitstate/state`: passed on
@@ -63,3 +72,6 @@ Final-head validation:
   full static-analysis pre-check, functional QA or stress run was performed.
 - At the initial draft-PR check, conventional commits, JAAS smoke and Read
   the Docs were pending; unit tests and other draft checks were skipped.
+- At 2026-12-05 15:01 EST, the published draft's conventional-commit, JAAS
+  smoke, CLA and Read the Docs checks passed; unit tests and other draft
+  checks remained skipped.
