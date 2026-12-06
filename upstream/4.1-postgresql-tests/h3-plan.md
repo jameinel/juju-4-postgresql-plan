@@ -5,7 +5,8 @@
 
 Prepared 2026-11-14. This is the implementation contract, not completion
 evidence or authorization to publish. The [branch record](status.md) owns
-current progress: H3a is complete, H3b is partial and H3c is not implemented.
+current progress: the earlier H3a audit needs a rebase refresh, H3b is
+partial and H3c is not implemented.
 Do not silently expand into H4 or a shared fix.
 
 Decision update, 2026-11-18: the user selected an independent
@@ -20,14 +21,14 @@ the separate task owns its deliberate patch-order/hash-chain changes.
 
 ## Starting point and boundaries
 
-Current starting point, 2026-11-20: user-authorized local rebuild at
-`11282b07285ebaeeebac6288a17f3304cb04b63e`, above layout
-`9c8f98cd16289cb0e17b9be9ac587d59a683b285` and ordered sources
-`b622931495f0fb3a2242418c82e2fcb152183354`, on stock base
-`59dcd6d951814fa098a11ca3be103314bb6894e8`. The source-order prerequisite
-is integrated; preserve this baseline's bytes and ordering. Automatic
-FK relocation is archived outside the active branch. The branch record
-owns rebuild evidence and the remaining H3 gates.
+Current starting point, 2026-12-05: local HEAD
+`6e06052e2f36a5ee948ec231c3452c78e77d968d` is rebased onto
+`upstream/main` at `28aeff9d70747e39d25a14b076ebd5c508bc7cdb`, with
+ordered sources `7c6760375c` and layout `a73d562045` carried locally.
+The user selected a main-only rebase; newer 4.1-only commits are not included.
+Preserve the integrated layout's bytes and ordering. Automatic FK relocation
+is archived outside the active branch. The branch record owns current
+validation evidence and the remaining H3 gates.
 
 Historical dispatch baseline, 2026-11-14:
 

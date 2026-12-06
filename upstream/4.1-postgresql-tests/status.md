@@ -5,60 +5,67 @@
 
 ## Current state and next actions
 
-Observed 2026-11-20. Branch `4.1-postgresql-tests`, worktree
+Observed 2026-12-05. Branch `4.1-postgresql-tests`, worktree
 `../4.1-postgresql-tests`.
 
-- User-authorized rebuild: `b3089f76-ea48-49bf-89e5-dc39370b855e`.
+- Current reconciliation and checkpoint session:
+  `f8ae5906-df91-4ec5-9ce9-fe8404eec2aa`. User-authorized rebuild:
+  `b3089f76-ea48-49bf-89e5-dc39370b855e`.
   Previous H3 implementation/evidence owner:
   `1182cd49-fff3-42a1-b3ef-bf58b866213c`; design/planning continuation:
   `5eb9907f-1835-4e64-98a2-d54e0aa2461d`.
-- Local code HEAD: `11282b07285ebaeeebac6288a17f3304cb04b63e`; layout parent:
-  `9c8f98cd16289cb0e17b9be9ac587d59a683b285`; ordered-source prerequisite:
-  `b622931495f0fb3a2242418c82e2fcb152183354`; stock upstream base:
-  `59dcd6d951814fa098a11ca3be103314bb6894e8`.
-- The worktree has uncommitted H3b index, changelog allocator, CHECK and
-  simple-view changes; see [the latest continuation](#h3b-checks-and-simple-views-2026-11-20)
-  and [the earlier continuation](#h3b-index-and-changelog-continuation-2026-11-20).
-  Four harness commits were replayed onto the user's rebuilt layout, followed
-  by a fixture-only adaptation. The sole rebase conflict retained the
-  source-order documentation in `patch.go` alongside the named-source API.
+- Local code HEAD: `6e06052e2f36a5ee948ec231c3452c78e77d968d`, rebased onto
+  `upstream/main` at `28aeff9d70747e39d25a14b076ebd5c508bc7cdb`.
+  Ordered-source and layout commits are `7c6760375c` and `a73d562045`.
+  Upstream 4.1 had 72 commits not yet in main at this observation; the user
+  selected a main-only rebase, so those commits were not merged separately.
+- H3b index, changelog allocator, CHECK and simple-view changes are committed
+  at `6e06052e2f`; their earlier development evidence remains in the
+  [latest continuation](#h3b-checks-and-simple-views-2026-11-20)
+  and [earlier continuation](#h3b-index-and-changelog-continuation-2026-11-20).
+  Full translation remains incomplete.
 - The obsolete dirty FK-relocation checkpoint is archived, not reapplied.
   The generator requires source-ordered tables and keys and does not relocate
   constraints. See [rebuild evidence](#ordered-layout-rebuild-2026-11-20).
-- Nothing was pushed. The last recorded GitHub head is `c59a24d92a`; remote
-  state was not refreshed and no PR is recorded.
+- The rebased branch and new checkpoint have not been pushed. No open PR for
+  this branch was found on 2026-12-05; its remote branch has diverged.
 
 | Stage | State |
 |---|---|
-| H1: central backend configuration | Replayed locally as `b45c7d089e`; previously pushed as `985463ee4d`. |
-| H2: PostgreSQL driver/schema plumbing | Replayed locally as `90964d6723`; previously pushed as `a80e0b835b`. |
-| H3a: source/PoC audit | Complete; shared-source blockers identified below. |
-| H3b: generation | Named sources (`accc28f454`) and strict foundation (`b20b4d0715`) replayed locally; ordered-layout fixtures in `11282b0728`. Full translation is incomplete. |
+| H1: central backend configuration | Rebased locally as `db624c3631`. |
+| H2: PostgreSQL driver/schema plumbing | Rebased locally as `add0d1456c`. |
+| H3a: source/PoC audit | Previous audit complete; refresh for the rebased main schema additions. |
+| H3b: generation | Named sources `80bb8fe587`, strict foundation `e34d9f822a`, ordered-layout fixtures `215ee51d72`, and partial translation `6e06052e2f`. Full translation is incomplete. |
 | H3c: full-schema acceptance | Not implemented. No complete generated PostgreSQL assets or constructors. |
 | H3.1: empty-collection membership | Planned Juju portability commit in PostgreSQL enablement, not a mandatory separate PR; required before affected H4 acceptance. |
 | H2.1 / H4 | Sqlair adoption and shared-suite enablement remain separate gates. |
 
-The branch starts from stock 4.1 plus the explicit source-order cleanup and
-layout `9c8f98cd16`; it contains no PoC ancestry or other pending shared-source
-fixes. Independent H3b work is approved while source blockers remain.
+The branch starts from stock main plus the explicit source-order cleanup and
+layout; it contains no PoC ancestry or other pending shared-source fixes.
+The user reports the sorting approach is approved, but layout PR
+[#23907](https://github.com/juju/juju/pull/23907) remains open with review
+required. Independent H3b work is approved while source blockers remain.
 Focused checks do not establish H3 completion; see
 [evidence and limits](#evidence-and-limits). Further publication requires
 separate approval.
 
 Next actions:
 
-1. Consume the integrated
-   [source-order cleanup](../4.1-schema-dependency-order/status.md) as the
-   prerequisite baseline. Reject new unresolved dependencies; do not build
-   a generic relocation solver or modify the shared sources here.
+1. Retain the local source-order and layout prerequisites while their
+   [upstream work](../4.1-schema-dependency-order/status.md) is pending.
+   Reject new unresolved dependencies; do not build a generic relocation
+   solver or modify the shared sources here. Refresh the source audit for the
+   schema additions brought in by the rebase.
 2. Continue independent H3b work on general identity allocation, clocks, used
    views/expressions/indexes/triggers, complete assets, PostgreSQL constructors
    and generation/freshness wiring. Audit explicit changelog ID writers before
    H4. Translate actual assembled constructs, not arbitrary SQLite SQL. Keep
    shared fixes separate and revalidate them at the combined-fix checkpoint.
-3. Coordinate [H2.1 sqlair adoption](integration-plan.md#h21-adopt-upstream-sqlair-placeholders)
-   with the [placeholder comparison](../../investigations/sqlair-placeholders.md).
-   Do not assume `WithDialect(PostgreSQL)` or choose a dependency here.
+3. Defer [H2.1 sqlair adoption](integration-plan.md#h21-adopt-upstream-sqlair-placeholders)
+   until the separate raw-placeholder work is ready. canonical/sqlair#195
+   is approved but unmerged, and Juju
+   [#24051](https://github.com/juju/juju/pull/24051) and
+   [#24052](https://github.com/juju/juju/pull/24052) remain open.
    [H3.1 empty-collection handling](../sqlair-empty-in/status.md) is a
    separate Juju caller-level portability commit, normally in the
    test-enablement PR. Neither blocks H3; both gate affected H4 acceptance.
@@ -88,6 +95,27 @@ Next actions:
 - Complete SQL-owning coverage and the end-to-end job budget remain
   unvalidated: under 30 minutes, preferably under 15, including setup,
   compilation and cleanup. Focused timings do not establish that gate.
+
+## Main rebase and H3b checkpoint (2026-12-05)
+
+The rebase incorporated the main-branch schema additions into the ordered
+layout, including controller service, charm scriptlet and generation tables,
+and moved the generation trigger and its generation directive. The prior
+uncommitted H3b work was preserved and committed without changing its scope.
+The user chose not to merge newer 4.1-only commits or incorporate the
+separate raw-placeholder branches into this main-based branch.
+
+- SQLite generator, schema and PostgreSQL driver packages passed with
+  `-race`; PostgreSQL driver tests and the compatible generator suites
+  passed against the configured PostgreSQL database with `-race`.
+- The PostgreSQL changelog suite completed 20 race-enabled stress runs with
+  no failures. Scoped Go lint and full `STATIC_ANALYSIS=1 make pre-check`
+  passed; `govulncheck` was unavailable and skipped.
+- Real-dqlite tests were attempted but did not build: the default setup
+  lacked `dqlite.h`, and an attempt using bundled libraries failed to link.
+  Earlier dqlite evidence below does not validate this new head.
+- Full generated schemas, H3c, shared-suite PostgreSQL enablement, CI and
+  end-to-end job timing remain unvalidated.
 
 ## H3b checks and simple views (2026-11-20)
 

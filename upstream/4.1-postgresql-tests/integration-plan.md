@@ -10,11 +10,12 @@ layout, CI and integration reservations are unchanged. The
 [Branch status](status.md) | [Dashboard](../../UPSTREAM-PLAN.md) |
 [SQL-regression contract](../../PLAN.md)
 
-Checkpoint status, 2026-11-20: the harness was rebuilt locally on ordered
-sources `b622931495` plus layout `9c8f98cd16`, through `11282b0728`.
-The four H1/H2/named-source/strict-generator commits were replayed, with a
-fixture-only follow-up. Automatic FK relocation was archived, not carried
-forward. Nothing from this rebuild was pushed; H3 remains incomplete. The
+Checkpoint status, 2026-12-05: the harness is rebased locally onto
+`upstream/main` `28aeff9d70`, with ordered sources `7c6760375c`, layout
+`a73d562045`, and partial generator work committed at `6e06052e2f`.
+Automatic FK relocation was archived, not carried forward. The user chose
+not to merge 4.1-only commits that had not reached main. The rebased branch
+has not been pushed; H3 remains incomplete. The
 [branch record](status.md) owns current progress and evidence; the
 [H3 dispatch plan](h3-plan.md) defines acceptance.
 H2.1 below tracks adoption of the separately developed sqlair placeholder
@@ -44,6 +45,10 @@ files; they do include other code and a `go.mod` change, so validation must be
 rerun on the refreshed base.
 
 ## Branch graph and ownership
+
+The following is the original 4.1 reservation graph, not the current local
+base. The harness is now rebased onto main; the CI and integration
+reservations have not been rebased in this session.
 
 ```text
 upstream/4.1
@@ -191,22 +196,20 @@ post-patches or claim PostgreSQL upgrade coverage.
 
 ### H2.1. Adopt upstream sqlair placeholders
 
-This is a Juju adoption checkpoint, not permission to implement or choose
-the separate sqlair proposals. Their
-[shared comparison](../../investigations/sqlair-placeholders.md) owns the
-design: either always emit first-appearance-numbered `$N`, or expose a
-syntax-named per-DB placeholder style. Do not assume the earlier proposed
-database-dialect API. Both proposals include rejection of bypass `$<digits>`;
-neither promises dollar-quoted or `E''` literal parsing.
+This is a Juju adoption checkpoint. As of 2026-12-05,
+canonical/sqlair#195, which emits first-appearance-numbered `$N`, is
+approved but unmerged. The user chose to defer adoption on this branch
+while the separate Juju raw-placeholder changes in
+[#24051](https://github.com/juju/juju/pull/24051) and
+[#24052](https://github.com/juju/juju/pull/24052) remain open. The
+[shared comparison](../../investigations/sqlair-placeholders.md) retains
+the alternatives and their parsing limits.
 
-H3 may proceed against H2 while these alternatives are reviewed. Before
-final H4 acceptance:
+H3 may proceed against H2. Before final H4 acceptance:
 
 1. Pin the chosen landed sqlair revision/release in `go.mod`/`go.sum`;
-   no committed local `replace` or private fork requirement. With the
-   always-`$N` choice, no selector is necessary. With configurable styles,
-   select `$N` centrally using the actual accepted API; transactions must
-   inherit it. Preserve SQLite/dqlite behavior for that choice.
+   no committed local `replace` or private fork requirement. The approved
+   always-`$N` approach requires no selector; preserve SQLite/dqlite behavior.
 2. Remove Juju's `@sqlair_N` translation and named-argument rebinding.
    Audit every `sqlair.NewDB` site that can receive PostgreSQL, including
    the shared test runner. Do not add environment logic to domain suites.
