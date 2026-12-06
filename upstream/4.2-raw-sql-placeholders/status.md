@@ -11,14 +11,15 @@ User-directed rebuild on 2026-12-06 by session
 `4.2-raw-sql-placeholders`, worktree `../4.2-raw-sql-placeholders`.
 Target: upstream `main` (4.2), base
 `28aeff9d70747e39d25a14b076ebd5c508bc7cdb`; local code head
-`90a132aa589567fd4b67b525fa4a789522b79a46`. All six commits are signed.
-The user authorized rebuilding the previously pushed history. On 2026-12-06,
-the approved force-with-lease push updated `jameinel/juju` from
-`470220be6f9f0a182c16efefa4c0d073e50579f5` to the local head above; the
-remote head was verified after the push. No 4.2 PR has been opened. A
-prospective [PR description](pr.md) and
-[review response](reply-checker-review.md) are prepared locally; functional
-QA remains to be performed.
+`8bc39c139256442cb3c2d71d07981aa59bba63e2`. All six commits are signed.
+The user authorized another local history rebuild for review revision 3.
+On 2026-12-06, the approved force-with-lease push updated `jameinel/juju` from
+`90a132aa589567fd4b67b525fa4a789522b79a46` to the local head above; the
+remote head was verified after the push. No 4.2 PR has been opened.
+A prospective [PR description](pr.md), the previous
+[review response](reply-checker-review.md), and a
+[revision 3 response](reply-checker-review-r3.md) are prepared locally;
+functional QA remains to be performed.
 
 The existing 4.1 branches and their PRs were not modified. Reconcile their
 eventual review and landing separately; this record does not transfer their
@@ -29,16 +30,16 @@ layout work before integrating these changes into the test stack.
 
 - `ad6841f0d4`: replay the 4.1 direct raw SQL conversions without changing
   root `AGENTS.md`.
-- `6609e19318`: replay the 4.1 indirect mechanical conversions.
-- `b096005423`: number additional mainline raw SQL test callers.
-- `890e8d978a`: replay the separate removal lifecycle assertion rewrite,
+- `d16d770eed`: replay the 4.1 indirect mechanical conversions.
+- `b457a690b2`: number additional mainline raw SQL test callers.
+- `f97630025c`: replay the separate removal lifecycle assertion rewrite,
   eliminating its dynamically constructed `IN` lists.
-- `97e2f3f263`: add the reviewed sink-based SQL placeholder checker and run
+- `917871653d`: add the reviewed sink-based SQL placeholder checker and run
   it alongside txncheck in Go static analysis. It includes package-local
   forwarding helpers, reasoned suppressions and bounded bind-count checks.
   Dynamic SQL and indirect callers may be missed; it is not PostgreSQL
   acceptance. The deliberate SQLite binding regression is exempted.
-- `90a132aa58`: number dynamic dqlite benchmark placeholders and exercise
+- `8bc39c1392`: number dynamic dqlite benchmark placeholders and exercise
   multirow and empty-input behavior.
 
 Number placeholders by first appearance to preserve SQLite/dqlite binding
@@ -70,6 +71,14 @@ rewrite.
   passed; a warm-cache scan took 2.63 seconds. Benchmark-package vet reports
   the pre-existing unbuffered signal channel at
   `scripts/dqlite-bench/main.go:264`.
+- After revision 3, checker and benchmark SQLite race tests and the benchmark
+  real-dqlite race tests passed. A bounded real-dqlite race stress run
+  completed 50 runs without failures before its expected 31-second timeout.
+  Checker vet, scoped golangci-lint, txncheck, gci, the full-tree checker and
+  its static-analysis wrapper passed; a warm-cache scan took 2.80 seconds.
+- The PR description's full-tree checker and three fixture QA examples were
+  run: invalid embedded SQL and a bind-count mismatch produced the expected
+  findings, while valid SQL and ordinary text produced none.
 - Full `STATIC_ANALYSIS=1 make pre-check`, PostgreSQL execution, functional
   controller QA and CI were not run. `make pre-check` only invokes the static
   suite when `STATIC_ANALYSIS` is set. No PR or publication is authorized by

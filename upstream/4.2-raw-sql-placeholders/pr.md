@@ -15,10 +15,11 @@ in the dqlite benchmark.
 
 Run a lightweight static check alongside txncheck. It checks statically
 resolvable queries at database/sql sinks, schema patches, and inferred
-package-local forwarding helpers. It reports anonymous and out-of-order
-parameters and, where bind forwarding is known, mismatched argument counts
-for queries containing `$N`. Dynamic queries and indirect callers may be
-missed; the checker is not a full SQL dialect parser.
+package-local forwarding helpers, including helpers promoted through
+same-package embedded types. It reports anonymous and out-of-order parameters
+and, where bind forwarding is known, mismatched argument counts for queries
+containing `$N`. Dynamic queries and indirect callers may be missed; the
+checker is not a full SQL dialect parser.
 
 ## Checklist
 
@@ -29,6 +30,11 @@ missed; the checker is not a full SQL dialect parser.
 - [ ] ~[doc.go](https://discourse.charmhub.io/t/readme-in-packages/451) added or updated in changed packages~
 
 ## QA steps
+
+The runtime SQL changes are intended to be a no-op. The controller steps
+below are a basic bootstrap and deployment smoke test: expect normal model
+operations and no database or watcher errors. The checker steps separately
+exercise the new static analysis.
 
 Use a machine with LXD, Snapcraft, the matching host dqlite development
 libraries, Charmhub access and a controller charm compatible with the 4.2
@@ -66,12 +72,33 @@ that the model log contains no database or watcher errors:
 "$GOBIN/juju" debug-log -m raw-bindings-qa:placeholder-qa --replay --no-tail
 ```
 
-Exercise the checker against a deliberately invalid raw query:
+Run the checker against the checkout. Expect no findings and exit status 0:
+
+```sh
+go run ./scripts/sqlplaceholdercheck "$PWD"
+```
+
+Exercise an invalid query forwarded through an embedded helper:
 
 ```sh
 qa_dir="$(mktemp -d)"
-printf 'package sample\nfunc f(tx any) { tx.Exec("SELECT ?, $2", 1, 2) }\n' > "$qa_dir/bad.go"
-go run ./scripts/sqlplaceholdercheck "$qa_dir/bad.go"
+cat > "$qa_dir/query.go" <<'EOF'
+package sample
+
+import "database/sql"
+
+type base struct{ db *sql.DB }
+type suite struct{ base }
+
+func (s *base) exec(query string, args ...any) {
+	s.db.Exec(query, args...)
+}
+
+func (s *suite) run() {
+	s.exec("SELECT ?, $2", 1, 2)
+}
+EOF
+go run ./scripts/sqlplaceholdercheck "$qa_dir/query.go"
 ```
 
 Expect a nonzero exit and findings for the anonymous placeholder and `$2`
@@ -79,15 +106,23 @@ appearing before `$1`. Replace the fixture with a query whose bind count is
 incorrect:
 
 ```sh
-printf 'package sample\nfunc f(tx any) { tx.Exec("SELECT $1, $2", 1) }\n' > "$qa_dir/bad.go"
-go run ./scripts/sqlplaceholdercheck "$qa_dir/bad.go"
+printf 'package sample\nimport "database/sql"\nfunc f(db *sql.DB) { db.Exec("SELECT $1, $2", 1) }\n' > "$qa_dir/query.go"
+go run ./scripts/sqlplaceholdercheck "$qa_dir/query.go"
 ```
 
 Expect a nonzero exit and a finding that two distinct parameters have only
-one bind argument. Remove the fixture and disposable controller:
+one bind argument. Replace it with a valid query and ordinary non-SQL text:
 
 ```sh
-rm "$qa_dir/bad.go"
+printf 'package sample\nimport ("database/sql"; "fmt")\nfunc f(db *sql.DB) { db.Exec("SELECT $1, $2", 1, 2); fmt.Println("Select a cloud?") }\n' > "$qa_dir/query.go"
+go run ./scripts/sqlplaceholdercheck "$qa_dir/query.go"
+```
+
+Expect no findings and exit status 0. Remove the fixture and disposable
+controller:
+
+```sh
+rm "$qa_dir/query.go"
 rmdir "$qa_dir"
 "$GOBIN/juju" destroy-controller raw-bindings-qa --destroy-all-models \
   --destroy-storage --no-prompt

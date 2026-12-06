@@ -236,6 +236,7 @@ next actions belong in the branch record, not this table.
 | [`4.1-sqlair-query-pilot`](upstream/4.1-sqlair-query-pilot/status.md) | `8e05f332-d625-426f-9c20-17420160bc72` (pilot reservation, 2026-12-05) |
 | [`4.1-raw-sql-placeholders`](upstream/4.1-raw-sql-placeholders/status.md) | `209582e1-3544-4cdb-bcf3-cb554929bf87` (reservation, 2026-12-04) |
 | [`4.1-raw-sql-placeholders-indirect`](upstream/4.1-raw-sql-placeholders-indirect/status.md) | `209582e1-3544-4cdb-bcf3-cb554929bf87` (reservation, 2026-12-04) |
+| [`4.2-raw-sql-placeholders`](upstream/4.2-raw-sql-placeholders/status.md) | `7b8c7af9-70a1-4638-9d47-52a261fb955c` (user-directed rebuild, 2026-12-06) |
 | [`4.1-boolean-and-aggregate-literals`](upstream/4.1-boolean-and-aggregate-literals/status.md) | `9c43947c-a0e6-40c2-a3dc-af93e0bbe9a8` (authorized takeover, 2026-11-12) |
 | [`4.1-cmr-ingress-order`](upstream/4.1-cmr-ingress-order/status.md) | `a738cfe3-142f-4810-a9ec-22d6556fb5ec` (authorized takeover, 2026-11-16) |
 | [`4.1-controller-presence-test`](upstream/4.1-controller-presence-test/status.md) | `df17884f-b667-42da-a8d1-e4b4f898678d` (reservation); authorized follow-up `52899ed5-0213-4e1e-b5fd-de434c656882` |
