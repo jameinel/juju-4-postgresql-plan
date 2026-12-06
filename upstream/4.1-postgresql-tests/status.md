@@ -111,11 +111,25 @@ separate raw-placeholder branches into this main-based branch.
 - The PostgreSQL changelog suite completed 20 race-enabled stress runs with
   no failures. Scoped Go lint and full `STATIC_ANALYSIS=1 make pre-check`
   passed; `govulncheck` was unavailable and skipped.
-- Real-dqlite tests were attempted but did not build: the default setup
-  lacked `dqlite.h`, and an attempt using bundled libraries failed to link.
-  Earlier dqlite evidence below does not validate this new head.
+- Real-dqlite generator and schema tests passed with `-race` on
+  `6e06052e2f`. Ten race-enabled stress runs of the dependency-order,
+  controller and model schema suites completed without failures. The
+  worktree's `_deps` already links to the shared `../../_deps`; the current
+  Makefile does not configure its musl compiler, headers and libraries.
 - Full generated schemas, H3c, shared-suite PostgreSQL enablement, CI and
   end-to-end job timing remain unvalidated.
+
+The real-dqlite package run used the existing shared toolchain:
+
+```sh
+CC="$PWD/_deps/musl-amd64/output/bin/musl-gcc" \
+CGO_ENABLED=1 \
+CGO_CFLAGS="-I$PWD/_deps/dqlite-deps-4.0-amd64/include" \
+CGO_LDFLAGS="-L$PWD/_deps/dqlite-deps-4.0-amd64 -ldqlite -l:libuv.a -l:libsqlite3.a -l:liblz4.a -lm" \
+go test -race -tags=dqlite,libsqlite3 \
+  -ldflags='-linkmode=external -extldflags=-static' -count=1 \
+  ./generate/pgschemagen ./domain/schema
+```
 
 ## H3b checks and simple views (2026-11-20)
 
