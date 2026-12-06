@@ -349,8 +349,8 @@ describes the fix and validation limits. The
 [controller](stages/09-bootstrap.md#retained-postgresql-controller-2026-12-05)
 ran unchanged binaries built at `51a23ec847`; previous sweeps and
 bootstrap remain evidence for that revision, not the new tip. Both test
-controllers were subsequently destroyed; the dedicated PostgreSQL hosting
-model remains.
+controllers and the dedicated PostgreSQL hosting model were subsequently
+destroyed.
 
 ### PoC and PostgreSQL test harness alignment (2026-12-04)
 

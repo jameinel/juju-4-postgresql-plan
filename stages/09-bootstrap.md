@@ -279,12 +279,21 @@ instances from this run are absent. Logs:
 `/tmp/pg-poc-51a23-destroy-{pg,dqlite}-controller.log`.
 
 The separate PostgreSQL hosting model `lxd36-pgtest:pgpoc-pg-51a23-db`
-was not a destruction target and remains active/idle on `juju-5ea16d-0`.
+was not a controller-destruction target and remained active/idle on
+`juju-5ea16d-0`.
 Read-only inventory confirmed that the workload schemas were removed,
 while `juju_controller` and the controller-model schema
-`juju_f731478b-9451-4e6b-8d45-7c8fe3574101` remain; the controller model
-is recorded as dying. No manual schema cleanup was performed. Inventory:
+`juju_f731478b-9451-4e6b-8d45-7c8fe3574101` remained; the controller model
+was recorded as dying. No manual schema cleanup was performed. Inventory:
 `/tmp/pg-poc-51a23-destroy-after-inventory.log`.
+
+The user then requested destruction of the dedicated database and its
+hosting model. Normal `destroy-model --destroy-storage` exited 0 and
+removed all four filesystems. The model UUID
+`b720b032-2a42-4096-8c25-f9a0ce5ea16d` and LXD instance
+`juju-5ea16d-0` are absent; the hosting controller and `pgtest` model
+remain. The database and its residual schemas were removed with the model.
+Log: `/tmp/pg-poc-51a23-destroy-database-model.log`.
 
 ## Prerequisites
 
