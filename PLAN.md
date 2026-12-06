@@ -315,7 +315,7 @@ raw-placeholder changes from juju/juju#24051 and juju/juju#24052, and
 passes SQLair's native numbered parameters to pgx without rewriting `?`.
 The separate empty-membership workaround remains.
 
-Local tips: `00=2e59ba00fe`, `01=d7d55d1c5c`, `02=60970a7696`,
+Tips at that restack: `00=2e59ba00fe`, `01=d7d55d1c5c`, `02=60970a7696`,
 `03=b956541b66`, `04=8fa650e1d9`, `05=430b0bf3f5`,
 `06=7044bb1a73`, `07=89e6a494f0`, and `08=09=c86110d274`.
 The checksum, query, fixture and test checkpoints were redistributed to
@@ -331,6 +331,24 @@ passed, with the skips and exact revisions recorded in
 The remaining fixture and indirect-caller audit, full backend sweeps,
 PostgreSQL stress and functional bootstrap are not complete. Replace the
 fork pin with the canonical landed revision when available.
+
+### Provisioning readiness restack (2026-12-05)
+
+After the backend sweeps and PostgreSQL bootstrap at `09=51a23ec847`,
+the user requested a bounded machine-start wait in Stage 1 and a local
+restack. Current local tips are `00=2e59ba00fe`, `01=72552c2583`,
+`02=e4fb42e001`, `03=1b61d3e08c`, `04=984e8b276c`,
+`05=d2f16a242f`, `06=81c2c219bf`, `07=9ba65f8a3b`, and
+`08=09=c8dd46a41f`. All later commits were preserved and the only
+top-tree change is the provisioning script. Recovery tags are
+`pg-poc-before-provision-wait-20261205/01-provision` through
+`/09-bootstrap`. These tips have not been published.
+
+The [Stage 1 record](stages/01-provision.md#machine-readiness-fix-2026-12-05)
+describes the fix and validation limits. The
+[retained controller](stages/09-bootstrap.md#retained-postgresql-controller-2026-12-05)
+runs the unchanged binaries built at `51a23ec847`; previous sweeps and
+bootstrap remain evidence for that revision, not the new tip.
 
 ### PoC and PostgreSQL test harness alignment (2026-12-04)
 
@@ -492,10 +510,10 @@ and integration tasks after coordination and any required design decisions.
 | 03 | [PG driver, positional bindings, errors](stages/03-driver.md) | `pg-poc/03-driver` | Native SQLair binding at `3eeb933148`; temporary fork pin |
 | 04 | [PG schema generation](stages/04-schemagen.md) | `pg-poc/04-schemagen` | Strict source-order validation at `5832c5c9b8`; D56 and later overrides preserved; validated through `09=893eb9105d`, local only |
 | 05 | [Query portability fixes](stages/05-queries.md) | `pg-poc/05-queries` | X37/X38, U11, 05-SECRET-X16, 05-BOOT-FIXES, 05-X16-rest, 05-unitstate-relation-key, 05-lease-db-time, U24 and U25 done; U15 cherry-picked (D43), U16 reconciled with upstream |
-| 06 | [PG test harness](stages/06-test-harness.md) | `pg-poc/06-test-harness` | Focused native-binding checks and static analysis at the restacked tip; full sweeps and remaining fixture checks are open |
+| 06 | [PG test harness](stages/06-test-harness.md) | `pg-poc/06-test-harness` | Backend re-sweeps passed at `09=51a23ec847`; skip classification and remaining fixture checks are open |
 | 07 | [`db-backend` / `db-url` config plumbing](stages/07-config.md) | `pg-poc/07-config` | in review |
 | 08 | [PG dbaccessor worker and bootstrap](stages/08-dbaccessor.md) | `pg-poc/08-dbaccessor` | implementation tasks done (bootstrap layer, 08-tracker, 08-worker, 08-upgrade-selector, 08-delete, 08-cleanup-tool and 08-delete-locks committed); per-process test lock key added (N17) |
-| 09 | [Single-controller functionality and comparison](stages/09-bootstrap.md) | `pg-poc/09-bootstrap` | Scoped D54 run 6 passed at `a1a9610167`; functional bootstrap at the new tip remains open. Review and SQLair checkpoints await redistribution; comparison not started |
+| 09 | [Single-controller functionality and comparison](stages/09-bootstrap.md) | `pg-poc/09-bootstrap` | D54 PostgreSQL checks passed across two runs and dqlite passed at `51a23ec847`. Migration into PostgreSQL failed; cross-controller status and performance comparison remain open |
 | 10 | [Juju controller HA, shared PG primary](stages/10-ha.md) | `pg-poc/10-ha` | not started; follows first comparison |
 | 11 | [Future work](stages/11-future-work.md) | n/a | not planned |
 

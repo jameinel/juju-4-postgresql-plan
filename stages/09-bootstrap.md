@@ -1,6 +1,9 @@
 # Stage 09: functional single controller and first comparison
 
 Branch `pg-poc/09-bootstrap`, on `pg-poc/08-dbaccessor`.
+PostgreSQL bootstrap smoke passed at `09=51a23ec847` on 2026-12-05;
+see [smoke result](#postgresql-bootstrap-smoke-2026-12-05). This does
+not replace the full D54 functional scenario.
 Current status (2026-11-19): [run 6](#run-6-approved-remainder-of-d54-2026-11-18)
 passed scoped D54 correctness on PostgreSQL and real dqlite at
 `a1a9610167`, including normal model teardown and namespace isolation.
@@ -38,6 +41,232 @@ controller-model schemas still present. No manual cleanup was performed.
 See [post-destroy validation](#post-destroy-postgresql-validation-2026-11-12-utc).
 The token investigation remains separate from the approved run-6 evaluation.
 See the run log below. Read D38–D40 and [BENCHMARKS.md](../BENCHMARKS.md).
+
+## PostgreSQL bootstrap smoke (2026-12-05)
+
+The user approved a PostgreSQL-only bootstrap smoke with a new dedicated
+server and cleanup of resources created for this run. At clean
+`09=51a23ec8474e40e2e4f7cef07a8da69766c508e7`, `make go-install`
+completed with `GOMAXPROCS=2`, `GOFLAGS=-p=2` and a private temporary
+`GOBIN`. The controller used those matching binaries without
+`--build-agent`, Ubuntu 24.04, two cores, 4 GB RAM and a 10 GB disk.
+The local `juju-controller` revision-482 charm had SHA-256
+`999e27a157d7f279fdf1b016ceb8e1d402c2f31297db333943494a2c259a10fd`.
+
+The dedicated `lxd36-pgtest:pgpoc-smoke-51a23-db` server used PostgreSQL
+16.15 and the `dev-controller` profile. Its initial database inventory
+contained no Juju or test schemas. Provisioning initially failed because
+the integrator was placed before machine 0 started; retrying the
+provisioner after machine startup succeeded. An initial bootstrap attempt
+with empty isolated client state stopped before creating a controller
+because LXD already had a certificate named `juju`; copying the existing
+local LXD identity into that isolated client allowed the retry.
+
+The retry exited 0 with a 900-second outer bound and 600-second bootstrap
+timeout. Controller `pgpoc-smoke-51a23`, instance `juju-1f082d-0`, reached
+active/idle with a started machine. Its agent config reported PostgreSQL;
+the deployed `jujuagentd` SHA-256 matched the built binary:
+`7858252fb0401d1b0120e9759c4c83ed1b6ffb50c1841c9ae18e97b6b1147ad1`.
+PostgreSQL inventory showed controller UUID
+`b5438e9f-e555-42aa-8280-1bacd87f5f36`, controller-model UUID
+`e3abef7b-913f-4b26-8adb-9c508b1f082d`, 64 controller patches and
+161 model patches. This confirms persisted controller and model schemas,
+not restart, workload or teardown behavior.
+
+Logs: `/tmp/pg-poc-51a23-smoke-{build,provision,provision-retry,bootstrap,bootstrap-retry}.log`.
+Approved cleanup completed: normal controller destruction removed
+`juju-1f082d-0`, although its two schemas still existed in the dedicated
+database afterward. Normal destruction of hosting model
+`pgpoc-smoke-51a23-db` then removed that database and `juju-b0123b-0`.
+Both model and instances were confirmed absent; the existing hosting models
+and controllers remained. The first hosting-model cleanup command used an
+unsupported `-c` option and made no change; the retry used the
+`controller:model` target. Private credentials and binaries were removed.
+Cleanup logs: `/tmp/pg-poc-51a23-smoke-cleanup-{controller,db,db-retry}.log`.
+
+## Retained PostgreSQL controller (2026-12-05)
+
+At the user's request, a second PostgreSQL controller was bootstrapped at
+clean `09=51a23ec8474e40e2e4f7cef07a8da69766c508e7` and retained for
+later tests. `pgpoc-pg-51a23` has controller UUID
+`c88ecd34-3a52-4f82-88bf-e10071da3af0`, model UUID
+`f731478b-9451-4e6b-8d45-7c8fe3574101` and LXD instance
+`juju-574101-0`. The controller is active/idle, and its configuration
+selects PostgreSQL. The deployed agent SHA-256 matches the built binary:
+`7858252fb0401d1b0120e9759c4c83ed1b6ffb50c1841c9ae18e97b6b1147ad1`.
+PostgreSQL inventory showed 64 controller patches and 161 model patches.
+
+The server is dedicated to this controller, using PostgreSQL 16.15 and
+the `dev-controller` profile in `lxd36-pgtest:pgpoc-pg-51a23-db`,
+instance `juju-5ea16d-0`. Its initial inventory had no Juju or test
+schemas. As in the preceding smoke, provisioning first failed because the
+integrator placement raced machine startup; the retry succeeded.
+The bootstrap used the same local charm, constraints and timeout as the
+smoke. Logs:
+`/tmp/pg-poc-51a23-retained-{build,provision,provision-retry,bootstrap}.log`.
+
+The client, matching agents, isolated Juju state and private bootstrap
+configuration are under `~/.local/share/juju-pg-poc/pgpoc-pg-51a23/`.
+Use that directory's `bin/juju` with `JUJU_DATA` set to its `juju-data`
+directory and target `pgpoc-pg-51a23` explicitly. Retain the controller
+and its database for subsequent tests; no cleanup is authorized by this
+run. The subsequent PostgreSQL D54 checks are recorded below.
+After the user-approved provisioning fix, the local tip is
+`09=c8dd46a41f`; its only tree difference from this controller's build
+revision is the provisioning script, not runtime binaries. The controller
+and database remained active/idle after the restack.
+
+## Retained same-binary dqlite controller (2026-12-05)
+
+`pgpoc-dqlite-51a23` was bootstrapped using the retained client and
+adjacent agent built at `09=51a23ec8474e40e2e4f7cef07a8da69766c508e7`,
+without `--build-agent`. It used the same local controller charm, Ubuntu
+24.04, constraints and bootstrap timeouts as the retained PostgreSQL
+controller. A separate mode-0600 configuration supplied the same apt
+proxy settings without PostgreSQL backend or URL settings. The bootstrap
+exited 0; its private log is `/tmp/pg-poc-dqlite-51a23-bootstrap.log`.
+
+The controller UUID is `bab309e7-9e80-4fa9-8659-df8f592ca547`, its
+controller-model UUID is `0dd7ef1d-72b9-4d6f-8c8d-16585b3ce7a1`, and
+its LXD instance is `juju-3ce7a1-0`. The controller reached active/idle
+with its machine started. Its machine agent configuration reports
+`dbbackend: dqlite`, and the deployed agent SHA-256 is
+`7858252fb0401d1b0120e9759c4c83ed1b6ffb50c1841c9ae18e97b6b1147ad1`,
+matching the retained PostgreSQL agent. The dqlite directory contains
+Raft metadata and a 4,938,416-byte closed log segment. This establishes
+bootstrap and persisted Raft data, not restart or D54 workload behavior.
+
+Both controllers use the isolated Juju state described above and remain
+retained; `--no-switch` left the PostgreSQL controller selected.
+The PostgreSQL controller was still active/idle after dqlite bootstrap.
+Target each controller explicitly; no cleanup was authorized.
+
+## PostgreSQL D54 continuation (2026-12-05)
+
+The user approved the PostgreSQL scenario first, including normal teardown
+of both workload models, while retaining the controller and database.
+A matching dqlite controller was subsequently bootstrapped as described
+above. The PostgreSQL controller runs binaries built at `09=51a23ec847`.
+
+The run owns `model-secrets-offer` UUID
+`def1dc25-d46c-469b-8aa4-12775350336b` and `model-secrets-consume` UUID
+`359c5cd0-01a6-4c4a-837e-f17b1b0535c8`. Before workload deployment,
+PostgreSQL inventory showed these two model schemas plus the retained
+controller and controller-model schemas. The source, Ubuntu and sink
+charms are pinned respectively to revisions 6, 79 and 7; the sink has
+two units. The cross-model offer and relation are created.
+
+The run-local evaluator requires both sink units to be active/idle and
+report `Token is foobar`; its self-check rejected a waiting sink, wrong
+token and missing unit. Logs use
+`/tmp/pg-poc-d54-51a23-` and evaluator state is under this session's
+`files/d54-pg-51a23/`.
+
+Workload readiness passed with all four units active/idle and both sinks
+reporting the expected token. A real Ubuntu exec wrote and read a marker.
+Both sinks read the shared secret, observed its rotation hook, retained the
+tracked old value when peeking, and independently refreshed. The controller
+agent restarted with a new process; the marker and mixed tracked secret
+revisions survived. Both sinks then lost access on suspension, regained it
+on resume, and lost it on revocation, with the expected permission-denied
+task results. Final readiness again showed both expected token values.
+All four PostgreSQL schemas and patch counts survived the restart.
+
+Normal relation, SAAS, offer and application removal completed, and both
+workload models were empty before destruction. Destroying the consumer
+model removed only its schema, leaving three; destroying the offer model
+removed only its schema, leaving the two retained controller schemas.
+All four workload instances were absent afterward. The controller remained
+active/idle and its dedicated PostgreSQL server remains in place. Logs
+include `ready`, `secrets`, `restart-access`, `teardown-apps`,
+`destroy-consume`, `destroy-offer`, and the `before-restart`,
+`after-restart`, `after-consume`, and `after-offer` inventories under the
+prefix above. This does not establish a dqlite pass at this revision.
+The token was set before the relation was established, so this run did
+not verify a live post-relation configuration change.
+
+A separate bounded check recreated the offer and consume models with UUIDs
+`e0815968-f037-4335-82ac-c0bf6b33f559` and
+`4f77118b-f698-4f42-82d5-71ff179c2ee4`. With the relation connected,
+both sink units were idle and waiting for the absent token; setting
+`token=foobar` then made both active/idle with `Token is foobar`.
+An initial evaluator assertion incorrectly expected an active remote
+endpoint before setting the token; the source was correctly blocked with
+`Set the token`. The corrected precondition and strict readiness check
+passed. Both additional models were destroyed normally, consumer first,
+and their schema removals were verified separately. The controller and
+database remain active.
+
+The PostgreSQL D54 checks passed across these two executions, not in one
+continuous workload run. The subsequent same-revision dqlite evaluation
+is recorded below.
+Additional logs use `/tmp/pg-poc-d54-51a23-token-`.
+
+## Dqlite D54 and cross-controller continuation (2026-12-05)
+
+The same-revision dqlite D54 workload uses `model-secrets-offer` UUID
+`5dc095fb-c81b-4cad-86d5-8f4a5b577530` and `model-secrets-consume` UUID
+`32f75686-2036-41a4-8222-33d97953b252`. Both sinks waited for a token on
+the connected relation and became active/idle with `Token is foobar` after
+the live change. The Ubuntu exec marker, both-unit secret reads, rotation
+notifications, peek and refresh passed. After restarting the dqlite agent
+(PID 9794 to 10404), the marker and mixed tracked secret revisions
+survived; suspension, resume and revocation produced the expected access
+results on both sinks. Normal relation, SAAS, offer and application removal
+completed, then the empty consumer and offer models were destroyed in that
+order. Read-only dqlite `namespace_list` inventories confirmed that each
+destruction removed only its model UUID; the controller model and all
+three separate cross-controller models remained. The four D54 workload
+instances were absent afterward.
+
+Separate cross-controller relations were created before migration, with
+source revision 6 and two sink revision-7 units in each direction. Model
+UUIDs are:
+
+| Controller | Model | UUID |
+|---|---|---|
+| PostgreSQL | `d54-cross-pg-offer` | `0bc199a7-9c69-4345-8a96-eb29e69adceb` |
+| PostgreSQL | `d54-cross-pg-consume` | `87865284-65ff-461f-8bd2-f6eeaf49caa2` |
+| dqlite | `d54-cross-dqlite-offer` | `dd721e2b-9ce2-44ce-8afe-a8d210348a17` |
+| dqlite | `d54-cross-dqlite-consume` | `63a85161-9062-4dff-8e3d-2f556ea02e5b` |
+
+Both directions passed live token delivery and two-unit secret rotation,
+peek and partial refresh. Both controller agents were restarted; the
+PostgreSQL agent PID changed from 10780 to 11136. In both directions,
+mixed tracked revisions survived and suspension, resume and revocation
+produced the expected access results. The PostgreSQL-to-dqlite final
+readiness check passed. The dqlite-to-PostgreSQL final readiness check
+failed: its 600-second wait expired after suspension, resume and
+revocation because the source offer reported zero active connections out
+of one, while the remote endpoint and both sinks reported active/idle and
+the expected token. The cause of the status discrepancy is unconfirmed.
+
+The strict readiness filter was self-tested for missing, waiting and
+wrong-token sinks. Private logs use `/tmp/pg-poc-d54-dqlite-51a23-` and
+`/tmp/pg-poc-d54-cross-`.
+
+Both migration dry runs reported that migration could proceed. The dqlite
+D54 offer model migration to PostgreSQL (`3ee0a34b-3c6b-4568-85d8-ad26e5c36f68`)
+reached import but aborted on PostgreSQL error SQLSTATE 42601: the model
+importer executes `PRAGMA defer_foreign_keys = 1`
+(`domain/modelimport/state/model/import.go:977`). The source model returned
+to available on dqlite with its marker and workload intact before the D54
+teardown. PostgreSQL inventory confirmed the failed target model schema
+was absent.
+
+The separate PostgreSQL cross-offer model migrated to dqlite
+(`9b25b708-b499-4b60-849b-380fb528cf03`). Its UUID was preserved, the
+target model was available and its source unit active/idle; the source
+model and schema were absent from PostgreSQL. After migration, a new
+`roundtrip` token reached both dqlite consumers. Regranting its previously
+revoked secret restored both consumers' access; a further rotation,
+peek, refresh and revocation worked on both. The consumer's displayed
+offer store still named the original PostgreSQL controller and its relation
+displayed `joining` despite this live propagation; this is not a clean
+relation-status pass. These are migrations of different models, not a
+successful round trip. Migration logs use `/tmp/pg-poc-d54-migrate-`.
+Both controllers and the four cross-controller models remain available for
+investigation; the two secret grants tested above remain revoked.
 
 ## Prerequisites
 

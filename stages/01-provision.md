@@ -2,6 +2,24 @@
 
 Branch `pg-poc/01-provision`, on `pg-poc/00-base-fixes`.
 
+## Machine readiness fix (2026-12-05)
+
+Fresh PostgreSQL deployments twice attempted to colocate the integrator
+before the machine had started. Stage 1 `72552c2583` waits for the
+PostgreSQL unit's assigned machine to report `started` before deploying
+the integrator or TLS broker. The wait and each status call are bounded
+by the configured timeout; a timeout reports the last observed state.
+The existing application and relation checks use the refreshed status.
+
+Six focused mocked checks passed at `01=72552c2583` and the restacked
+`09=c8dd46a41f`: delayed assignment and startup, transient status error,
+timeout, timed-out status subprocess, no early deployment on timeout, and
+integrator/TLS placement after startup. A read-only check also identified
+the started machine of the retained database model. No fresh end-to-end
+provisioning run has exercised the fix. At the top, default `make
+pre-check` passed with static analysis disabled. Logs:
+`/tmp/pg-poc-provision-wait-top-{tests,precheck}.log`.
+
 - Goal: a repeatable way to obtain a `db-url` for a PostgreSQL that LXD
   controllers can reach.
 - Prerequisites: a Juju 3.6 controller on LXD.
