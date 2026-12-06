@@ -107,10 +107,9 @@ smoke. Logs:
 
 The client, matching agents, isolated Juju state and private bootstrap
 configuration are under `~/.local/share/juju-pg-poc/pgpoc-pg-51a23/`.
-Use that directory's `bin/juju` with `JUJU_DATA` set to its `juju-data`
-directory and target `pgpoc-pg-51a23` explicitly. Retain the controller
-and its database for subsequent tests; no cleanup is authorized by this
-run. The subsequent PostgreSQL D54 checks are recorded below.
+That directory's `bin/juju` and `juju-data` were used for the subsequent
+tests. The controller and database were retained at this point; later
+controller cleanup is recorded below. The PostgreSQL D54 checks follow.
 After the user-approved provisioning fix, the local tip is
 `09=c8dd46a41f`; its only tree difference from this controller's build
 revision is the provisioning script, not runtime binaries. The controller
@@ -136,8 +135,8 @@ matching the retained PostgreSQL agent. The dqlite directory contains
 Raft metadata and a 4,938,416-byte closed log segment. This establishes
 bootstrap and persisted Raft data, not restart or D54 workload behavior.
 
-Both controllers use the isolated Juju state described above and remain
-retained; `--no-switch` left the PostgreSQL controller selected.
+Both controllers used the isolated Juju state described above;
+`--no-switch` left the PostgreSQL controller selected.
 The PostgreSQL controller was still active/idle after dqlite bootstrap.
 Target each controller explicitly; no cleanup was authorized.
 
@@ -177,7 +176,7 @@ workload models were empty before destruction. Destroying the consumer
 model removed only its schema, leaving three; destroying the offer model
 removed only its schema, leaving the two retained controller schemas.
 All four workload instances were absent afterward. The controller remained
-active/idle and its dedicated PostgreSQL server remains in place. Logs
+active/idle and its dedicated PostgreSQL server remained in place. Logs
 include `ready`, `secrets`, `restart-access`, `teardown-apps`,
 `destroy-consume`, `destroy-offer`, and the `before-restart`,
 `after-restart`, `after-consume`, and `after-offer` inventories under the
@@ -195,7 +194,7 @@ endpoint before setting the token; the source was correctly blocked with
 `Set the token`. The corrected precondition and strict readiness check
 passed. Both additional models were destroyed normally, consumer first,
 and their schema removals were verified separately. The controller and
-database remain active.
+database remained active at that point.
 
 The PostgreSQL D54 checks passed across these two executions, not in one
 continuous workload run. The subsequent same-revision dqlite evaluation
@@ -265,8 +264,27 @@ offer store still named the original PostgreSQL controller and its relation
 displayed `joining` despite this live propagation; this is not a clean
 relation-status pass. These are migrations of different models, not a
 successful round trip. Migration logs use `/tmp/pg-poc-d54-migrate-`.
-Both controllers and the four cross-controller models remain available for
-investigation; the two secret grants tested above remain revoked.
+Both controllers and the four cross-controller models were retained at the
+end of testing; the two secret grants tested above were revoked. The user
+subsequently requested their destruction, as recorded below.
+
+## Test-controller cleanup (2026-12-05)
+
+At the user's request, both test controllers were destroyed normally with
+`--destroy-all-models`, without force. First `pgpoc-pg-51a23` and its
+consumer model were destroyed, then `pgpoc-dqlite-51a23` and its three
+remaining cross-controller models. Both commands exited 0; the isolated
+client lists no controllers, and the controller and workload LXD
+instances from this run are absent. Logs:
+`/tmp/pg-poc-51a23-destroy-{pg,dqlite}-controller.log`.
+
+The separate PostgreSQL hosting model `lxd36-pgtest:pgpoc-pg-51a23-db`
+was not a destruction target and remains active/idle on `juju-5ea16d-0`.
+Read-only inventory confirmed that the workload schemas were removed,
+while `juju_controller` and the controller-model schema
+`juju_f731478b-9451-4e6b-8d45-7c8fe3574101` remain; the controller model
+is recorded as dying. No manual schema cleanup was performed. Inventory:
+`/tmp/pg-poc-51a23-destroy-after-inventory.log`.
 
 ## Prerequisites
 

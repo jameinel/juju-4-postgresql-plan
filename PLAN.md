@@ -346,9 +346,11 @@ top-tree change is the provisioning script. Recovery tags are
 
 The [Stage 1 record](stages/01-provision.md#machine-readiness-fix-2026-12-05)
 describes the fix and validation limits. The
-[retained controller](stages/09-bootstrap.md#retained-postgresql-controller-2026-12-05)
-runs the unchanged binaries built at `51a23ec847`; previous sweeps and
-bootstrap remain evidence for that revision, not the new tip.
+[controller](stages/09-bootstrap.md#retained-postgresql-controller-2026-12-05)
+ran unchanged binaries built at `51a23ec847`; previous sweeps and
+bootstrap remain evidence for that revision, not the new tip. Both test
+controllers were subsequently destroyed; the dedicated PostgreSQL hosting
+model remains.
 
 ### PoC and PostgreSQL test harness alignment (2026-12-04)
 
