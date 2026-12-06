@@ -15,8 +15,10 @@ Target: upstream `main` (4.2), base
 The user authorized another local history rebuild for review revision 3.
 On 2026-12-06, the approved force-with-lease push updated `jameinel/juju` from
 `90a132aa589567fd4b67b525fa4a789522b79a46` to the local head above; the
-remote head was verified after the push. No 4.2 PR has been opened.
-A prospective [PR description](pr.md), the previous
+remote head was verified after the push. On 2026-12-06, the approved
+[juju/juju#24054](https://github.com/juju/juju/pull/24054) was opened
+ready for review against `main`; its head and body were verified.
+The [PR description](pr.md), the previous
 [review response](reply-checker-review.md), and a
 [revision 3 response](reply-checker-review-r3.md) are prepared locally;
 functional QA remains to be performed.
@@ -79,7 +81,8 @@ rewrite.
 - The PR description's full-tree checker and three fixture QA examples were
   run: invalid embedded SQL and a bind-count mismatch produced the expected
   findings, while valid SQL and ordinary text produced none.
-- Full `STATIC_ANALYSIS=1 make pre-check`, PostgreSQL execution, functional
-  controller QA and CI were not run. `make pre-check` only invokes the static
-  suite when `STATIC_ANALYSIS` is set. No PR or publication is authorized by
-  these validation results.
+- Full `STATIC_ANALYSIS=1 make pre-check`, PostgreSQL execution and functional
+  controller QA were not run locally. `make pre-check` only invokes the static
+  suite when `STATIC_ANALYSIS` is set. PR CI was queued or in progress when
+  the PR was opened. These checks do not establish PostgreSQL acceptance or
+  functional controller QA.
