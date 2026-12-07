@@ -1,10 +1,18 @@
 # H3: generated PostgreSQL controller and model schemas
 
-[Branch record](status.md) | [Staged integration plan](integration-plan.md) |
+[Branch record](../4.2-postgresql-tests/status.md) |
+[Staged integration plan](integration-plan.md) |
 [Shared direction](../../AGENTS.md)
 
+Transfer update, 2026-12-07: continue H3 on
+[`4.2-postgresql-tests`](../4.2-postgresql-tests/status.md), targeting
+upstream `main` (4.2). The contract remains applicable; the 4.1 worktree
+and dispatch baselines below are historical. Consult the 4.2 record for
+current ownership and progress.
+
 Prepared 2026-11-14. This is the implementation contract, not completion
-evidence or authorization to publish. The [branch record](status.md) owns
+evidence or authorization to publish. The
+[branch record](../4.2-postgresql-tests/status.md) owns
 current progress: the earlier H3a audit needs a rebase refresh, H3b is
 partial and H3c is not implemented.
 Do not silently expand into H4 or a shared fix.

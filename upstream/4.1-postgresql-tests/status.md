@@ -3,7 +3,16 @@
 [Integration plan](integration-plan.md) | [H3 contract](h3-plan.md) |
 [Dashboard](../../UPSTREAM-PLAN.md) | [Shared direction](../../AGENTS.md)
 
-## Current state and next actions
+## Superseded by 4.2 (2026-12-07)
+
+The harness work has moved to
+[`4.2-postgresql-tests`](../4.2-postgresql-tests/status.md), which has the
+same head. This 4.1 branch is closed out as an active workstream; its local
+worktree, local branch and published fork ref remain intact. No PR was found
+for it. The sections below are historical evidence, not current assignment
+or publication status. Continue the existing contracts from the 4.2 record.
+
+## Historical state and next actions (2026-12-05)
 
 Observed 2026-12-05. Branch `4.1-postgresql-tests`, worktree
 `../4.1-postgresql-tests`.

@@ -1,4 +1,4 @@
-# Stock upstream Juju 4.1 remaining work
+# Stock upstream Juju 4.1 and 4.2 remaining work
 
 Coordinator dashboard and reservation index for stock-upstream work. Read
 [AGENTS.md](AGENTS.md), the selected `upstream/<branch>/status.md` and the
@@ -27,6 +27,11 @@ dependencies or a PostgreSQL test-harness requirement into these patches.
 Use portable SQL where it expresses the intended behavior on both supported
 backends; PostgreSQL can help expose ambiguity, but does not define Juju's
 domain semantics.
+
+The separate PostgreSQL test-infrastructure work targets 4.2 (`main`), per
+the 2026-12-07 team direction. Its PostgreSQL harness and generated schemas
+are explicitly in scope there; they are not requirements for the independent
+SQL/schema breakouts described above.
 
 Fix the SQL/schema root cause, not just the Go conversion boundary. A
 successful bind, scan or round trip does not establish that the stored type,
@@ -63,8 +68,9 @@ SQLite/dqlite results.
 - Do not use Node.js (`node`) or Perl (`perl`) in this workflow, including
   ad hoc file-editing or validation scripts. Use direct file tools and
   repository-provided tooling instead.
-- Refresh and record the upstream 4.1 base (`B`). Check current code and
-  existing reviews for completed work before implementing anything.
+- Refresh and record the target upstream base (`B`): 4.1 for 4.1 breakouts
+  and `main` for work directed to 4.2. Check current code and existing
+  reviews for completed work before implementing anything.
 - Start each independent branch from `B`; continue open reviews on their
   existing branches. Do not duplicate landed work or reuse its branch for
   unrelated follow-ups. The charm/exposure and #23756/#23759 stacks are
@@ -242,7 +248,7 @@ next actions belong in the branch record, not this table.
 | [`4.1-controller-presence-test`](upstream/4.1-controller-presence-test/status.md) | `df17884f-b667-42da-a8d1-e4b4f898678d` (reservation); authorized follow-up `52899ed5-0213-4e1e-b5fd-de434c656882` |
 | [`4.1-controllerupgrader-stream-result`](upstream/4.1-controllerupgrader-stream-result/status.md) | `533e88e8-ff4b-44c8-82d0-d01fac7ff80b`; authorized review follow-up `17daff25-b14a-4ac3-a5f7-bcf4c44ab416` |
 | [`4.1-install-dependencies`](upstream/4.1-install-dependencies/status.md) | `07dde829-85a3-4c53-9fd0-e784ccd783db` (authorized takeover, 2026-11-18) |
-| [`4.1-postgresql-tests`](upstream/4.1-postgresql-tests/status.md) | `1182cd49-fff3-42a1-b3ef-bf58b866213c` (H3); authorized rebuild `b3089f76-ea48-49bf-89e5-dc39370b855e` |
+| [`4.2-postgresql-tests`](upstream/4.2-postgresql-tests/status.md) | `4b0c0c9d-3004-473a-8657-65da19cad31b` (user-directed transfer, 2026-12-07); [4.1 history](upstream/4.1-postgresql-tests/status.md) |
 | [`4.1-schema-dependency-order`](upstream/4.1-schema-dependency-order/status.md) | `298b7b55-c2d5-4ee7-ba8c-573f1ced04fc`; authorized review follow-up `da709086-878a-463e-988a-dd325a2f386f` |
 | [`4.1-schema-layout`](upstream/4.1-schema-layout/status.md) | `da709086-878a-463e-988a-dd325a2f386f` (authorized takeover, 2026-11-19) |
 | [`4.1-postgresql-tests-ci`](upstream/4.1-postgresql-tests-ci/status.md) | `0ec926e6-3858-4f43-bc9c-658024127e88` (reserved, no CI implementation) |
@@ -286,6 +292,47 @@ The coordinator refreshes this snapshot at handoff, landing or a status
 sweep. Workers update their branch record, not this dashboard on each
 commit or review. GitHub is authoritative for live PR state. A merged PR
 does not establish functional QA or PoC integration.
+
+### GitHub and coordination snapshot (2026-12-07 15:55 UTC)
+
+Nineteen user-owned PRs remain open: seventeen Juju and two SQLair.
+None is merge-ready. No new landing was found among the previously open
+tasks. Active owners' records and concurrent planning edits were preserved.
+
+- [#23907](https://github.com/juju/juju/pull/23907) was rebased onto
+  `main` and is mergeable at `4bdc264081`; the older conflict snapshot
+  below is superseded. Its older-head Van Cleef review has eight
+  suggestions to evaluate against the combined 4.2 scope and current head.
+  Real-dqlite validation, functional schema comparison and human review
+  remain. Its Actions arm64 bootstrap, LXD and MicroK8s smoke, migration
+  and aggregate jobs did not pass.
+- [#24051](https://github.com/juju/juju/pull/24051),
+  [#24052](https://github.com/juju/juju/pull/24052) and
+  [#24054](https://github.com/juju/juju/pull/24054) have new, unanswered
+  Van Cleef reviews. Evaluate their claims and suggestions, not as
+  established defects. #24051 remains coordinated with
+  [canonical/sqlair#195](https://github.com/canonical/sqlair/pull/195);
+  #24052 is the separate lifecycle-test rewrite. #24054's static analysis
+  reports a package comment outside `doc.go`; its arm64 bootstrap, LXD and
+  MicroK8s smoke, migration and aggregate jobs also did not pass.
+  Both main-target PRs' arm64 logs show controller API connection refusals;
+  this does not establish a common cause for their failures.
+- [#24053](https://github.com/juju/juju/pull/24053) is an experimental
+  draft overlapping #24051, not an ordinary review-ready PR. Decide its
+  pilot scope and test additions before expanding it.
+- #23688, #23723 and #23724 conflict with 4.1. Coordinate with owners
+  before changing them; retain exposure's combined guard obligation with
+  lookup keys. #23766 remains on hold for sharing compatibility,
+  supported source recovery, reattachment and storage/migration QA.
+  #23784's multi-certificate QA predates its current head.
+- #23838's Read the Docs status remains failed, with unconfirmed cause.
+  SQLair #195's spelling check remains failed and depends on #194; rerun
+  against the updated base after the prerequisite lands.
+- The PostgreSQL test harness is now claimed as
+  [`4.2-postgresql-tests`](upstream/4.2-postgresql-tests/status.md);
+  H3b, full-schema acceptance, H4 and CI remain incomplete. Coordinate
+  existing CI/integration reservations rather than transferring them by
+  implication. The PoC's local 4.1 work is not final integration evidence.
 
 ### Coordination decisions (2026-12-03)
 
@@ -888,13 +935,13 @@ The five landed-batch rows also record local PoC reconciliation on
 | [`4.1-nullable-primary-keys`](upstream/4.1-nullable-primary-keys/status.md) | [#23710](https://github.com/juju/juju/pull/23710) merged 2026-11-27 at `f5da06da5d`; compare final semantics with the PoC cherry-pick. Exposure remains separate. Owner's dirty record was not changed. |
 | [`4.1-objectstore-conflicts`](upstream/4.1-objectstore-conflicts/status.md) | Landed upstream; see the record and finding register for QA and PoC reconciliation. |
 | [`4.1-operation-query-portability`](upstream/4.1-operation-query-portability/status.md) | [#23693](https://github.com/juju/juju/pull/23693) landed on 2026-11-24 at `9b2e784d3c`; compare the final estimator and NULL behavior with the PoC before reconciliation. Owner-held record remains stale. |
-| [`4.1-postgresql-tests`](upstream/4.1-postgresql-tests/status.md) | H2 previously passed focused PostgreSQL acceptance. The authorized local rebuild is at `11282b0728` on the ordered layout; H3b generation, full-schema acceptance, suite enablement and CI remain incomplete. See the [integration plan](upstream/4.1-postgresql-tests/integration-plan.md). |
+| [`4.2-postgresql-tests`](upstream/4.2-postgresql-tests/status.md) | Transferred 2026-12-07 at local head `6e06052e2f`, identical to the superseded 4.1 branch. H3b generation, full-schema acceptance, suite enablement and CI remain incomplete. See the [integration plan](upstream/4.1-postgresql-tests/integration-plan.md). |
 | [`4.1-pr-description-guidance`](upstream/4.1-pr-description-guidance/status.md) | [#23755](https://github.com/juju/juju/pull/23755) closed without merging on 2026-12-03; the team decided not to proceed at this time. |
 | [`4.1-removal-force-boolean`](upstream/4.1-removal-force-boolean/status.md) | Landed upstream; see the record and finding register for QA and PoC reconciliation. |
 | [`4.1-schema-dependency-order`](upstream/4.1-schema-dependency-order/status.md) | Standalone [#23890](https://github.com/juju/juju/pull/23890) closed without merging on 2026-12-04; ordering continues in the combined layout proposal. |
 | [`4.1-schema-layout`](upstream/4.1-schema-layout/status.md) | [#23907](https://github.com/juju/juju/pull/23907) combines ordering and layout and targets `main`; coordinate its rebase and resolve conflicts before review and QA. No separate ordering merge is required. |
-| [`4.1-postgresql-tests-ci`](upstream/4.1-postgresql-tests-ci/status.md) | Reservation head pushed to the fork with approval; no CI implementation. |
-| [`4.1-postgresql-tests-integration`](upstream/4.1-postgresql-tests-integration/status.md) | Reservation head pushed to the fork with approval; exact initial pending-PR inventory recorded, no combined-fix implementation. |
+| [`4.1-postgresql-tests-ci`](upstream/4.1-postgresql-tests-ci/status.md) | Existing reservation only; no CI implementation. Coordinate its 4.2 continuation with its owner. |
+| [`4.1-postgresql-tests-integration`](upstream/4.1-postgresql-tests-integration/status.md) | Existing reservation only; no combined-fix implementation. Coordinate its 4.2 continuation with its owner and refresh the historical inventory. |
 | [`4.1-secret-latest-revision`](upstream/4.1-secret-latest-revision/status.md) | Pending; coordinate with the remote-secret review before dispatch. |
 | [`4.1-sequence-upsert-target`](upstream/4.1-sequence-upsert-target/status.md) | [#23731](https://github.com/juju/juju/pull/23731) landed at `e63bb20830`; checked allocator and retry coverage reconciled locally onto `d380e5e4fb`. Stage 6 fixture adaptations are recorded above for H4, without new skips. The owner-held record still describes the pre-merge state. |
 | [`4.1-sql-standard-syntax`](upstream/4.1-sql-standard-syntax/status.md) | Landed upstream; see the record and finding register for QA and PoC reconciliation. |
@@ -1065,7 +1112,7 @@ combined-guard obligation, U11's independent reconciliation, and D43's
 charm/exposure comparison against the eventual landed result.
 
 The PostgreSQL regression branch and deferred stream-shutdown work are
-[separate infrastructure work](upstream/4.1-postgresql-tests/status.md),
+[separate infrastructure work](upstream/4.2-postgresql-tests/status.md),
 not requirements for individual upstream SQL/schema breakouts. Dbrepl
 remains outside the PoC scope.
 

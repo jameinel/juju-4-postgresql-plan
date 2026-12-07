@@ -1,22 +1,30 @@
-# PostgreSQL schema validation into upstream 4.1
+# PostgreSQL schema validation into upstream 4.2
+
+Transfer decision, 2026-12-07: the PostgreSQL domain-test work targets
+upstream `main` (4.2), not 4.1. The active branch and current status are
+[`4.2-postgresql-tests`](../4.2-postgresql-tests/status.md). The contracts
+and acceptance gates below carry forward; dated 4.1 baselines, branch names
+and inventories are historical. The separately owned CI and integration
+reservations have not been transferred or rebuilt.
 
 Approved direction, 2026-11-12. Owner/session:
 `0ec926e6-3858-4f43-bc9c-658024127e88`.
 H2 implementation and subsequent H3 preparation transferred to
 `e23dc8fe-1c80-49f5-8bb0-059ea237919c` with user approval on 2026-11-14;
-layout, CI and integration reservations are unchanged. The
-[branch record](status.md) owns the current implementation and evidence.
+layout, CI and integration reservations were unchanged at that time. The
+[branch record](../4.2-postgresql-tests/status.md) owns current progress.
 
-[Branch status](status.md) | [Dashboard](../../UPSTREAM-PLAN.md) |
+[Branch status](../4.2-postgresql-tests/status.md) |
+[Dashboard](../../UPSTREAM-PLAN.md) |
 [SQL-regression contract](../../PLAN.md)
 
-Checkpoint status, 2026-12-05: the harness is rebased locally onto
+Historical checkpoint, 2026-12-05: the harness is rebased locally onto
 `upstream/main` `28aeff9d70`, with ordered sources `7c6760375c`, layout
 `a73d562045`, and partial generator work committed at `6e06052e2f`.
 Automatic FK relocation was archived, not carried forward. The user chose
 not to merge 4.1-only commits that had not reached main. The rebased branch
-has not been pushed; H3 remains incomplete. The
-[branch record](status.md) owns current progress and evidence; the
+had not been pushed at that checkpoint; H3 remained incomplete. The
+[branch record](../4.2-postgresql-tests/status.md) owns current progress; the
 [H3 dispatch plan](h3-plan.md) defines acceptance.
 H2.1 below tracks adoption of the separately developed sqlair placeholder
 support; it can proceed in parallel with H3, but gates final H4 acceptance.
@@ -31,7 +39,7 @@ testing curiosity. SQLite accepting a query does not establish that its types,
 keys, grouping or ordering are correct. Legitimate dialect differences still
 need explicit treatment.
 
-The deliverable is an upstream-4.1 SQL-regression harness, with checked-in
+The deliverable is an upstream-4.2 SQL-regression harness, with checked-in
 PostgreSQL schemas and a reproducible GitHub job. It is not PostgreSQL controller
 runtime support: no controller configuration, bootstrap charm, runtime database
 selection, LISTEN/NOTIFY worker, or PostgreSQL operator.
@@ -139,7 +147,8 @@ This PR can land independently, before the PostgreSQL design is finished.
 
 ## 2. Infrastructure branch: explicit implementation checkpoints
 
-Branch: [`4.1-postgresql-tests`](status.md). Stack on layout temporarily; after
+Branch: [`4.2-postgresql-tests`](../4.2-postgresql-tests/status.md).
+Stack on layout temporarily; after
 layout lands, rebase the harness commits onto refreshed upstream. H3.1
 permits bounded, behavior-preserving caller portability changes in their
 own commit; unrelated correctness fixes remain separate upstream work.
@@ -266,8 +275,8 @@ it for unique constraints: H2 uses that convention to distinguish their shared
 `23505` SQLSTATE. If generated naming cannot satisfy it, replace that
 classification before claiming schema compatibility.
 
-Generate against the actual refreshed 4.1 source. It still has seven
-`STRFTIME` defaults, whereas the latest PoC generator removed that translation
+Generate against the actual refreshed 4.2 source. The earlier 4.1 audit found
+seven `STRFTIME` defaults, whereas the latest PoC generator removed that translation
 after a larger schema redesign. Handle those timestamp semantics deliberately;
 do not import PoC D56's charm insertion-order/default redesign incidentally.
 
@@ -342,7 +351,9 @@ let a PostgreSQL shutdown failure disappear into retries or blanket log ignores.
 
 ## 3. GitHub PostgreSQL-job branch
 
-Branch: `4.1-postgresql-tests-ci`, based on infrastructure, not on pending fixes.
+The existing `4.1-postgresql-tests-ci` reservation remains in place. Coordinate
+its 4.2 continuation with its owner; base CI on infrastructure, not pending
+fixes.
 
 Provision a disposable PostgreSQL service, wait for readiness, supply the two
 approved variables centrally, run the SQL-regression entry point, retain
@@ -363,7 +374,8 @@ publishing or changing repository branch protection needs separate approval.
 
 ## 4. Disposable integration branch and source manifest
 
-Branch: `4.1-postgresql-tests-integration`. Its initial ref is only a reservation.
+The existing `4.1-postgresql-tests-integration` ref is only a reservation.
+Coordinate its 4.2 continuation with its owner.
 Build the real demonstration from the current CI head plus exact approved
 breakout heads, preserving provenance. Never use the entire PoC as its base.
 
@@ -443,7 +455,7 @@ Landing order:
    branch; H2 is locally complete.
    The disposable combined run establishes
    readiness only for the exact recorded inputs, coverage and job budget.
-4. Once required fixes are in upstream 4.1, rebase infrastructure onto that
+4. Once required fixes are in upstream 4.2, rebase infrastructure onto that
    stock head, regenerate from it, and repeat the same complete matrix. The
    harness review diff may include H3.1's bounded portability commit, but
    no unmerged independent correctness fixes.

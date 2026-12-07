@@ -172,7 +172,7 @@ NULL, retaining all zero-affected-row and unchanged-storage assertions.
 The complete 18-test package passed with `-race` on all three backends.
 
 No equivalent fixture work was found in the sequence branch record or the
-current `4.1-postgresql-tests` tree/record. Carry this follow-up into the
+historical `4.1-postgresql-tests` tree/record. Carry this follow-up into the
 existing [H4 shared-suite enablement](upstream/4.1-postgresql-tests/integration-plan.md)
 scope, using its central backend-selection APIs rather than copying the
 PoC's `BackendForTest` dependency blindly. Do not modify the active owner's
