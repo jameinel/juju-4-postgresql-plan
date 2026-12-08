@@ -73,10 +73,9 @@ only nonce-format, Loki and tracing changes). Not checked on 3.6.
 
 - Reproduction (buggy-behavior assertion) on PoC base `pg-poc/09-bootstrap`
   and on `upstream/4.1` `db1558f409`: passed, 812 stress runs, 0 failures.
-  Retained on scratch branch `repro/machine-provisioner-retry`
-  (`.worktrees/repro-machine-provisioner-retry`): repro `95d25a7a79`, then
-  `ec0d72a6ac`, which carries the ordering fix and the current test. Its
-  commit message is stale from the superseded fix. Not for PR.
+  Retained on scratch branch `repro/machine-provisioner-retry` until
+  2026-12-08, when the user had it deleted (last head `ec0d72a6ac`, never
+  pushed). 4.1 gets the fix by merging 4.0 forward.
 - Regression test `TestStalePendingDoesNotStartRegisteredMachineAgain`
   forces the interleaving. A one-shot `testMachine` InstanceId hook lets
   the first start register its instance during the second event's
