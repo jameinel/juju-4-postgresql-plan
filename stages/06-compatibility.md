@@ -160,9 +160,62 @@ Logs: `/tmp/pg-poc-51a23-{postgresql,dqlite}-sweep-20261205.jsonl`.
 Neither run reported a race. All four packages that failed on PostgreSQL
 before the repairs passed. The two no-test packages are
 `internal/changestream/testing` and `internal/database/testing`.
-Skip events include parent suites and are not yet fully classified or
-approved. The remaining fixture and indirect-caller audit, broader
-PostgreSQL stress, functional bootstrap and final acceptance remain open.
+At the time of the sweep, skip classification, the fixture and
+indirect-caller audit, broader PostgreSQL stress, functional bootstrap and
+final acceptance remained open.
+
+#### Sweep skip analysis (2026-12-07)
+
+Matching exact package and test names across the two logs shows that 182
+of the 190 PostgreSQL skip events passed on dqlite, and 75 of the 83
+dqlite skip events passed on PostgreSQL. Eight test methods skipped on
+both. These are event counts, not uniformly leaf tests: the PostgreSQL
+count includes a skipped integration suite. Passing on the other backend
+does not establish equivalent behavior on PostgreSQL.
+
+| PostgreSQL skips | Events | Classification |
+|---|---:|---|
+| `domain/schema` dqlite DDL suite | 106 | 102 passed on dqlite; four skipped there too |
+| `internal/worker/dbaccessor` | 33 | 32 shared worker/namespace methods skip PostgreSQL; one integration suite requires a real dqlite server |
+| `internal/worker/dbrepl` | 23 | SQLite catalog queries |
+| `internal/worker/dbreplaccessor` | 4 | SQLite PRAGMAs |
+| `internal/database` node manager | 17 | Requires real dqlite |
+| Transaction logging | 1 | dqlite driver tracing |
+| Key manager contention | 1 | SQLite/dqlite stale-snapshot semantics |
+| Upgrade completion | 1 | Empty-string timestamp is not representable on PostgreSQL |
+| Other shared skips | 4 | Bootstrap placeholder, two agent-version cases and secret-backend watcher |
+
+The dqlite skips comprise 71 PostgreSQL-only tests without a PostgreSQL
+URL, four PostgreSQL-specific schema-change lock/isolation tests, and
+the eight shared skips. All 75 backend-specific cases passed on PostgreSQL.
+The PostgreSQL run used untagged binaries, so a dqlite build/server skip
+does not represent a PostgreSQL test.
+
+The eight shared skipped methods are:
+
+- Two cumulative post-patch DDL checks, one controller and one model:
+  no post patches exist to exercise them.
+- Two machine-volume trigger checks awaiting multiple-volume attachment
+  support.
+- The unsupported old agent-version test in each of two model service
+  suites, awaiting controller tools metadata.
+- A bootstrap initialization placeholder.
+- A secret-backend rotation watcher test skipped because renaming fires
+  the watcher.
+
+No individual skip was identified as requiring a PoC code change. The
+principal coverage caveats are broader: PostgreSQL schema tests passed,
+but exercise only selected behavior, not all skipped dqlite schema
+checks, notably storage triggers. The 26 PostgreSQL-specific dbaccessor
+tests passed, but have not been shown to cover all shared tracker
+ownership, cancellation and retry invariants. These gaps should inform
+acceptance rather than be treated as equivalent backend coverage.
+
+The excluded `domain/modelimport`, `domain/modelimport/state/model`,
+`internal/migration` and `domain/recovery/state` packages are outside
+the skip counts. The remaining fixture and indirect-caller audit and
+broader PostgreSQL stress are also separate from this classification.
+No new tests were run for the skip analysis.
 
 ## Native SQLair bindings (2026-12-05)
 
