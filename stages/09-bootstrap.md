@@ -1,9 +1,16 @@
 # Stage 09: functional single controller and first comparison
 
 Branch `pg-poc/09-bootstrap`, on `pg-poc/08-dbaccessor`.
-The single-controller benchmark pair was recreated with warm LXD images
-on 2026-12-08; see the [timed redeployment](#warm-cache-redeployment-2026-12-08).
-No scale workload has run.
+The [eight-model attempt](#eight-model-dense-attempt-2026-12-08) stopped
+before load testing on both PoC backends: newly provisioned machine
+agents failed login. One failed dqlite model is retained for diagnosis.
+The [stock 4.1 follow-up](#stock-41-sixteen-model-dense-run-2026-12-08)
+passed at 16 models; it did not reproduce the failure or determine
+whether the PoC introduced it.
+The [two-model pilot](#dense-scale-pilot-2026-12-08) and
+[four-model follow-up](#four-model-dense-pilot-2026-12-08) passed on both
+PoC backends on 2026-12-08. Both controllers and the dedicated database
+remain. The formal comparison and HA have not run.
 
 PostgreSQL bootstrap smoke passed at `09=51a23ec847` on 2026-12-05;
 see [smoke result](#postgresql-bootstrap-smoke-2026-12-05). This does
@@ -45,6 +52,139 @@ controller-model schemas still present. No manual cleanup was performed.
 See [post-destroy validation](#post-destroy-postgresql-validation-2026-11-12-utc).
 The token investigation remains separate from the approved run-6 evaluation.
 See the run log below. Read D38–D40 and [BENCHMARKS.md](../BENCHMARKS.md).
+
+## Stock 4.1 sixteen-model dense run (2026-12-08)
+
+Stock `4.1-beta3-ubuntu-amd64` at `11bc591cad` on `bench-stock-41`
+completed setup in 560.13 s: all 16 machine agents started and all 64
+units converged. The five timed phases and token-settling checks passed
+(44.91, 48.06, 40.66, 24.33, and 13.09 CLI ops/s at 16, 8, 4, 2, and
+1 clients, respectively). This is one non-reproduction on a stock
+revision newer than the PoC's upstream base, not proof of PoC causation
+or a matched performance comparison.
+
+Normal serial cleanup took 82.48 s and removed all 16 stock workload
+models and containers. The stock controller remains healthy with just
+its controller model. The failed PoC dqlite specimen is unchanged.
+
+See the [investigation handoff](../investigations/stock-41-machine-agent-login.md)
+for exact revisions, reproduction commands, resource evidence, and
+the proposed machine-only isolation test.
+
+## Eight-model dense attempt (2026-12-08)
+
+Sequential runs used the same `51a23ec847` build, the existing benchmark
+controllers, eight models with four planned units per model, and two
+setup workers. The planned client order was 8, 4, 2, 1, with 10 config/status
+pairs per model per level. PostgreSQL went first and was cleaned up before
+dqlite started. The Ubuntu 22.04 LXD image was already present. Both
+controllers had identical APT and Snap Store proxy defaults; those
+settings were confirmed in all eight dqlite models and three sampled
+PostgreSQL models, including both failed ones. Cache hit rates were not
+measured.
+
+| Backend | Ready models | Setup stopped | Reason |
+|---|---:|---:|---|
+| PostgreSQL | 4 of 6 created (8 planned) | 540.47 s | Two agents exited permanently; run interrupted |
+| dqlite | 7 of 8 created | 970.60 s | One agent exited permanently; readiness timed out |
+
+On all three failed instances, cloud-init completed, and the machine
+agent established a WebSocket connection to the correct controller but
+was then rejected with `invalid entity name or password`. It exited
+cleanly as far as systemd was concerned, leaving the instance running
+with Juju agent status `down`. This occurred before charm deployment in
+the affected models. The cause is unconfirmed; the symptom is not unique
+to PostgreSQL. Neither backend reached a timed load phase, so the
+attempt does not test the parallelism hypothesis.
+
+All six PostgreSQL pilot models were removed; graceful destruction
+timed out for one failed model, and the user approved force removal of
+both failed PostgreSQL models. Their workload instances and schemas
+were confirmed absent, leaving just the two expected PostgreSQL
+controller schemas. Seven healthy dqlite pilot models and their
+instances were removed normally. At the user's request, the remaining
+failed model is retained for diagnosis:
+`bench-dqlite:scale-142f39d59f5b47de-3`
+(`22112624-e1e7-4c96-8cd8-ef9d6b472543`), instance `juju-472543-0`.
+Both controllers and `bench-pg-db` remain up.
+
+Private evidence, including status snapshots, times, host samples, and
+sanitized excerpts from all three affected agents, is under
+`~/.local/share/juju-pg-poc/bench-eight-models-20261208/`. Diagnose
+initial machine-agent login before using an HA run to compare throughput.
+
+## Four-model dense pilot (2026-12-08)
+
+Kept the original dense workload per model and doubled the model count:
+four models, four LXD containers, and 16 units per backend. Kept two
+setup workers and 10 config/status pairs per model at each of one, two,
+and four clients. Reversed the backend order: `bench-pg` completed
+including serial cleanup before `bench-dqlite` started. Each load phase
+timed 80 CLI operations and excluded token settling.
+
+| Metric | dqlite | PostgreSQL |
+|---|---:|---:|
+| Workload setup wall time | 138.13 s | 154.87 s |
+| `add-model` p50 | 0.64 s | 5.26 s |
+| 1 client: aggregate throughput | 13.72 ops/s | 3.90 ops/s |
+| 2 clients: aggregate throughput | 25.52 ops/s | 10.09 ops/s |
+| 4 clients: aggregate throughput | 43.78 ops/s | 30.59 ops/s |
+| `status` p50, 1 / 2 / 4 clients | 74 / 79 / 92 ms | 441 / 419 / 167 ms |
+| `config` p50, 1 / 2 / 4 clients | 68 / 74 / 83 ms | 69 / 72 / 88 ms |
+| Model teardown wall time | 20.30 s | 20.37 s |
+
+dqlite still led throughput at all tested levels, but the gap narrowed
+to 1.43x at four clients. The PostgreSQL `status` speedup began partway
+through the two-client phase: the first two models had medians above
+450 ms, the later two about 152 ms, and then all four were around 167 ms.
+This argues against crediting the gain to four concurrent clients
+without changing the phase order and repeating. Five-second host samples
+showed no sustained swap-out; PostgreSQL peaked at 3.2 MiB/s during setup.
+
+All phases and final token checks passed. All eight workload containers
+were confirmed absent after cleanup, and PostgreSQL retained only its
+two expected controller schemas. Both controllers remained healthy.
+Raw timings and resource samples are under
+`~/.local/share/juju-pg-poc/bench-four-models-20261208/`.
+
+## Dense scale pilot (2026-12-08)
+
+Ran `bench-dqlite` through graceful pilot-model teardown before starting
+`bench-pg`. Both used the same `51a23ec847` build, the warm-cache
+controller pair below, and [the harness](../scripts/juju-scale.py) as
+first published in planning commit `110aa55`. Each run used two models,
+one Ubuntu 22.04 LXD container and four units per model (one source and
+three sinks), two setup workers, and 10 config/status pairs per model at
+each of one and two clients. All phases passed, including final token
+convergence and serial model teardown. All four workload containers
+were confirmed absent, and only the two expected PostgreSQL controller
+schemas remained. Neither controller nor the database was torn down.
+
+| Metric | dqlite | PostgreSQL |
+|---|---:|---:|
+| Setup wall time | 89.68 s | 79.71 s |
+| `add-model` calls, two concurrent | 0.75 s / 0.78 s | 5.15 s / 10.04 s |
+| 1 client: aggregate throughput | 9.45 ops/s | 3.88 ops/s |
+| 2 clients: aggregate throughput | 16.19 ops/s | 7.97 ops/s |
+| 1 client: `status` p50 | 96 ms | 436 ms |
+| 2 clients: `status` p50 | 102 ms | 426 ms |
+| 1 client: `config` p50 | 106 ms | 68 ms |
+| 2 clients: `config` p50 | 123 ms | 68 ms |
+| Pilot model teardown wall time | 15.23 s | 8.13 s |
+
+Each throughput figure covers 40 CLI operations, excluding token
+settling. dqlite handled more operations per second, driven by faster
+`status` calls; PostgreSQL `config` calls were faster. The slower
+PostgreSQL model creation did not translate into slower total setup:
+the machine readiness waits were longer on dqlite. Model readiness and
+placement were checked, but cache and resource conditions were not
+balanced across the single runs. In particular, host swap-out peaked at
+about 52 MiB/s on dqlite versus 4.7 MiB/s on PostgreSQL, both during
+setup. Do not infer standalone database latency or engine capacity.
+
+Raw CSVs, status snapshots, and host/controller/database resource samples
+are under `~/.local/share/juju-pg-poc/bench-pilot-20261208/`. No stock,
+wide-layout, or HA comparison was run.
 
 ## Warm-cache redeployment (2026-12-08)
 
