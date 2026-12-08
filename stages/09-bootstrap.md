@@ -1,6 +1,10 @@
 # Stage 09: functional single controller and first comparison
 
 Branch `pg-poc/09-bootstrap`, on `pg-poc/08-dbaccessor`.
+The single-controller benchmark pair was recreated with warm LXD images
+on 2026-12-08; see the [timed redeployment](#warm-cache-redeployment-2026-12-08).
+No scale workload has run.
+
 PostgreSQL bootstrap smoke passed at `09=51a23ec847` on 2026-12-05;
 see [smoke result](#postgresql-bootstrap-smoke-2026-12-05). This does
 not replace the full D54 functional scenario.
@@ -41,6 +45,65 @@ controller-model schemas still present. No manual cleanup was performed.
 See [post-destroy validation](#post-destroy-postgresql-validation-2026-11-12-utc).
 The token investigation remains separate from the approved run-6 evaluation.
 See the run log below. Read D38–D40 and [BENCHMARKS.md](../BENCHMARKS.md).
+
+## Warm-cache redeployment (2026-12-08)
+
+The original benchmark controllers and dedicated database model were
+destroyed gracefully, in the order shown below. The old model and
+controller registrations and all three old LXD instances were confirmed
+absent before redeployment. The redeploy order was database, PostgreSQL
+controller, then dqlite controller, with no overlapping operations.
+
+| Target | Teardown elapsed | Redeploy elapsed | New LXD instance |
+|---|---:|---:|---|
+| `bench-pg` | 23.054 s | 107.753 s | `juju-ad7137-0` |
+| `bench-dqlite` | 3.054 s | 86.804 s | `juju-fa286d-0` |
+| `lxd36-pgtest:bench-pg-db` | 18.808 s | 216.498 s | `juju-1a4c33-0` |
+
+Both controller VMs used the same cached Ubuntu 24.04 image fingerprint
+as the original run; neither retrieved the image. VM sizing, client,
+running agent hash, charm revision, APT proxy defaults, and PostgreSQL
+profile were unchanged. Both controllers were active/idle with no
+workload models and the correct backend, visible in the user's default
+Juju state. The fresh PostgreSQL 16.15 server was active/idle with only
+the expected Juju controller and controller-model schemas.
+
+Private logs and new credentials are under
+`~/.local/share/juju-pg-poc/bench-warm-20261208/`. These are single setup
+and teardown observations; they do not establish a backend performance
+difference. Destroy `bench-pg` before destroying its database model.
+
+## Benchmark controllers (2026-12-07)
+
+Both controllers are registered in the user's default Juju client state
+(`~/.local/share/juju`, no `JUJU_DATA` override). Each runs one Ubuntu
+24.04 LXD VM with 4 vCPU, 8 GiB RAM and a 12 GiB root disk. Both used the
+same local controller charm (revision 482), matching client and agent
+from `51a23ec847`, and the same APT proxy defaults. Status was
+active/idle with a started machine and no workload models. The running
+agent SHA-256 matched the retained build on both, and the machine agent
+config confirmed each backend.
+
+| Controller | Backend | LXD instance | Bootstrap elapsed |
+|---|---|---|---|
+| `bench-pg` | PostgreSQL | `juju-f7129f-0` | 178.452 s |
+| `bench-dqlite` | dqlite | `juju-d57c5f-0` | 104.674 s |
+
+`lxd36-pgtest:bench-pg-db` is the dedicated PostgreSQL hosting model
+(`juju-ba3a06-0`). The published provisioner at `c8dd46a41f` completed
+fresh in 256.650 s, waiting for the machine before placing the
+integrator. PostgreSQL 16.15 used `dev-controller` (`fsync=on`,
+`full_page_writes=on`, `max_locks_per_transaction=64`, TLS disabled);
+read-only inventory confirmed only the Juju controller and
+controller-model schemas were present after bootstrap.
+
+Bootstrap elapsed times are diagnostic: PostgreSQL went first and
+downloaded the VM image; dqlite reused it. Private setup logs and
+credentials are under `~/.local/share/juju-pg-poc/bench/`. Use the
+matching client at
+`~/.local/share/juju-pg-poc/pgpoc-pg-51a23/bin/juju`. Both controllers and
+the database were retained. Destroy `bench-pg` before destroying its
+separate hosting model; use the 3.6 client for the hosting model.
 
 ## PostgreSQL bootstrap smoke (2026-12-05)
 
