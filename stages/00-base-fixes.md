@@ -29,6 +29,9 @@ Rebased the remaining layers locally, without pushing:
 | 08 | `25819a65ce` |
 | 09 | `25819a65ce` |
 
+On 2026-12-08, atomically pushed these ten tips to `jameinel/juju` with
+explicit per-branch leases and verified the published refs.
+
 The old 08 and 09 tips were both `c8dd46a41f`; their new tips remain
 identical. The top's tree delta from `c8dd46a41f` has the same stable
 patch ID as the upstream fix. Range-diff shows all 174 later commits
