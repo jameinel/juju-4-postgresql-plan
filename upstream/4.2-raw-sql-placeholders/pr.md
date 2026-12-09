@@ -1,5 +1,3 @@
-# refactor(database): number raw sql parameters
-
 Use numbered parameters in raw database queries and test fixtures, including
 queries passed through helpers and stored in variables. Number them in order
 of first appearance so SQLite and dqlite retain their existing binding
@@ -19,7 +17,10 @@ package-local forwarding helpers, including helpers promoted through
 same-package embedded types. It reports anonymous and out-of-order parameters
 and, where bind forwarding is known, mismatched argument counts for queries
 containing `$N`. Dynamic queries and indirect callers may be missed; the
-checker is not a full SQL dialect parser.
+checker is not a full SQL dialect parser. Sink selection is syntactic, so
+unrelated methods with database-style names can produce false positives.
+`Prepare` and `PrepareContext` are checked only at their database/sql
+argument counts.
 
 ## Checklist
 
@@ -27,7 +28,7 @@ checker is not a full SQL dialect parser.
 - [x] Comments saying why design decisions were made
 - [x] Go unit tests, with comments saying what you're testing
 - [ ] ~[Integration tests](https://github.com/juju/juju/tree/main/tests), with comments saying what you're testing~
-- [ ] ~[doc.go](https://discourse.charmhub.io/t/readme-in-packages/451) added or updated in changed packages~
+- [x] [doc.go](https://discourse.charmhub.io/t/readme-in-packages/451) added or updated in changed packages
 
 ## QA steps
 

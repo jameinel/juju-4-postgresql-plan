@@ -11,17 +11,25 @@ User-directed rebuild on 2026-12-06 by session
 `4.2-raw-sql-placeholders`, worktree `../4.2-raw-sql-placeholders`.
 Target: upstream `main` (4.2), base
 `28aeff9d70747e39d25a14b076ebd5c508bc7cdb`; local code head
-`8bc39c139256442cb3c2d71d07981aa59bba63e2`. All six commits are signed.
+`40d51609810626ac10250cd6085e90152907bab3` as of 2026-12-09.
+All seven commits are signed. The approved follow-up was pushed to
+`jameinel/juju:4.2-raw-sql-placeholders` on 2026-12-09; the remote branch
+and PR head were verified at the local head above.
 The user authorized another local history rebuild for review revision 3.
 On 2026-12-06, the approved force-with-lease push updated `jameinel/juju` from
-`90a132aa589567fd4b67b525fa4a789522b79a46` to the local head above; the
+`90a132aa589567fd4b67b525fa4a789522b79a46` to `8bc39c1392`; the
 remote head was verified after the push. On 2026-12-06, the approved
 [juju/juju#24054](https://github.com/juju/juju/pull/24054) was opened
 ready for review against `main`; its head and body were verified.
-The [PR description](pr.md), the previous
+The updated [PR description](pr.md), the previous
 [review response](reply-checker-review.md), and a
-[revision 3 response](reply-checker-review-r3.md) are prepared locally;
-functional QA remains to be performed.
+[revision 3 response](reply-checker-review-r3.md) are prepared locally.
+The updated description and [bot review reply](reply-van-cleef-2026-12-09.md)
+were published on 2026-12-09 and verified against their drafts; the
+[reply](https://github.com/juju/juju/pull/24054#issuecomment-7553178029)
+is an issue comment on the 4.2 PR. Fresh CI was pending after the push.
+Functional controller QA and investigation of the earlier failing controller
+bootstrap remain outstanding.
 
 The existing 4.1 branches and their PRs were not modified. Reconcile their
 eventual review and landing separately; this record does not transfer their
@@ -43,6 +51,9 @@ layout work before integrating these changes into the test stack.
   acceptance. The deliberate SQLite binding regression is exempted.
 - `8bc39c1392`: number dynamic dqlite benchmark placeholders and exercise
   multirow and empty-input behavior.
+- `40d5160981`: clarify the binding and benchmark invariants, move checker
+  package documentation to `doc.go`, and restrict `PrepareContext` sink
+  recognition to the two-argument form with regression coverage.
 
 Number placeholders by first appearance to preserve SQLite/dqlite binding
 and match numbered positional binding. SQLair expressions are not converted.
@@ -83,6 +94,31 @@ rewrite.
   findings, while valid SQL and ordinary text produced none.
 - Full `STATIC_ANALYSIS=1 make pre-check`, PostgreSQL execution and functional
   controller QA were not run locally. `make pre-check` only invokes the static
-  suite when `STATIC_ANALYSIS` is set. PR CI was queued or in progress when
-  the PR was opened. These checks do not establish PostgreSQL acceptance or
-  functional controller QA.
+  suite when `STATIC_ANALYSIS` is set. These checks do not establish PostgreSQL
+  acceptance or functional controller QA.
+- On 2026-12-09, after bot feedback, `go test -race -count=1
+  ./scripts/sqlplaceholdercheck ./scripts/dqlite-bench` and the
+  `TestMigrationSuite/TestRawNumberedPlaceholderBinding` regression on SQLite
+  and real dqlite (`-tags 'dqlite libsqlite3'`) passed. The repository
+  `doc_go.py` check, scoped golangci-lint for the touched packages, checker
+  vet, txncheck, full-tree placeholder scan, gci and `git diff --check` passed.
+- CI at remote head `8bc39c1392`: static analysis failed because the checker
+  package comment was not in `doc.go`; the local follow-up fixes that check.
+  ARM snap bootstrap, LXD smoke and deploy jobs, MicroK8s smoke, and migration
+  target bootstrap could not contact the controller API. The migration source
+  controller bootstrapped successfully, but the locally built 4.2 target did
+  not; its diagnostic step was canceled. The inspected CI logs do not establish
+  the target controller's root cause, and no artifacts were available. The
+  base commit's context-test smoke jobs were skipped, so they do not prove a
+  baseline. Investigate with controller-side logs; do not assume infrastructure
+  or a branch regression. The aggregate check failed.
+
+## Bot review decisions
+
+The user approved addressing feedback on both
+[4.1](https://github.com/juju/juju/pull/24051#pullrequestreview-6216394491)
+and [4.2](https://github.com/juju/juju/pull/24054#pullrequestreview-6216525805)
+in this branch. All five dynamic 4.1 queries were already numbered here.
+Preserve benchmark empty-insert errors, retain explicit lifecycle helpers, and
+defer the pre-existing dbrepl dynamic identifier interpolation. No changes
+were made to the 4.1 branch.
