@@ -6,6 +6,32 @@
 
 ## Current state
 
+On 2026-12-01, this session rebased `4.1-schema-dependency-order` onto
+upstream `4.1` at `450f84a4a917dd7d844558df11dda25411c98088`. The single
+ordering commit became `dd589e82bfa236a8443cde1513451852e3cc3229`;
+the earlier upstream merge commit was dropped. With user approval, pushed
+the rewritten head to `jameinel/juju:4.1-schema-dependency-order` using an
+exact lease against `ce5356c81fa143a2d1c2396d59fe1708cf561dde`.
+
+The rebase applied cleanly. The upstream relation settings revision
+columns were carried into the renamed relation SQL file, and the matching
+generated trigger changes were retained. `git range-diff` identified the
+ordering commit as equivalent to `b622931495`; `git diff --check` passed.
+The schema and agentbinary package suites passed with `-race` using real
+dqlite via `make run-go-tests`. This did not repeat the earlier live QA,
+full pre-check or migration validation. GitHub initially reported the new
+head mergeable.
+
+At the latest GitHub check, [#23890](https://github.com/juju/juju/pull/23890)
+is closed without merging and reports conflicts; its recorded closure date
+is 2026-12-04, later than this session's supplied date. The combined
+[#23907](https://github.com/juju/juju/pull/23907) targets `main`; see the
+[layout record](../4.1-schema-layout/status.md) for its current scope and
+validation. Do not treat the earlier mergeable result as current or reopen
+the standalone PR without authorization.
+
+### Previous combined layout state, 2026-11-20
+
 On 2026-11-20, the related layout branch was rebuilt on top of
 `b622931495` as `9c8f98cd16` and pushed with approval. Draft
 [juju/juju#23907](https://github.com/juju/juju/pull/23907) is available for
