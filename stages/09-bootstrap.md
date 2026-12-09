@@ -1,16 +1,21 @@
 # Stage 09: functional single controller and first comparison
 
 Branch `pg-poc/09-bootstrap`, on `pg-poc/08-dbaccessor`.
+The [fixed-build scale rerun](#fixed-build-dense-scale-rerun-2026-12-08)
+completed at 1, 2, 4, and 8 models on the replacement `bench-dqlite`
+and `bench-pg` controllers. It did not reproduce the agent login
+failure, but several dqlite setups stalled in APT before agent start.
 The [eight-model attempt](#eight-model-dense-attempt-2026-12-08) stopped
 before load testing on both PoC backends: newly provisioned machine
-agents failed login. One failed dqlite model is retained for diagnosis.
+agents failed login. Its retained dqlite specimen was later removed with
+approval when replacing the controller; diagnostic artifacts remain.
 The [stock 4.1 follow-up](#stock-41-sixteen-model-dense-run-2026-12-08)
 passed at 16 models; it did not reproduce the failure or determine
 whether the PoC introduced it.
 The [two-model pilot](#dense-scale-pilot-2026-12-08) and
 [four-model follow-up](#four-model-dense-pilot-2026-12-08) passed on both
-PoC backends on 2026-12-08. Both controllers and the dedicated database
-remain. The formal comparison and HA have not run.
+PoC backends on 2026-12-08. The repeat-balanced comparison and HA have
+not run.
 
 PostgreSQL bootstrap smoke passed at `09=51a23ec847` on 2026-12-05;
 see [smoke result](#postgresql-bootstrap-smoke-2026-12-05). This does
@@ -53,6 +58,113 @@ See [post-destroy validation](#post-destroy-postgresql-validation-2026-11-12-utc
 The token investigation remains separate from the approved run-6 evaluation.
 See the run log below. Read D38–D40 and [BENCHMARKS.md](../BENCHMARKS.md).
 
+## Fixed-build dense scale rerun (2026-12-08)
+
+Built the clean restacked PoC tip
+`25819a65ce24a1e02f98f692e1134fa081268cdc` with `make go-install`
+and Go 1.27.4. It contains `e036717ca3`, which prevents duplicate
+starts for pending machines already being provisioned. The running
+agent on both controllers matched the build, SHA-256
+`198c3c6af0da99b7023d2f16930a10881ae1838d21aa8b2712b1b2f30d042dd9`.
+The agents reported `dbbackend: dqlite` and `dbbackend: postgresql`
+respectively, and the PostgreSQL schemas confirmed the new controller UUID.
+
+| Controller | UUID | LXD VM | Bootstrap |
+|---|---|---|---:|
+| `bench-dqlite` | `99a00cb5-cb21-4f0f-8b9f-c09e48c0fc53` | `juju-7bd905-0` | 86.90 s |
+| `bench-pg` | `66f30dda-c9da-42cc-8a8a-24df119baa12` | `juju-d91ef6-0` | 105.48 s |
+
+Both use the normal Juju client state and matched Ubuntu 24.04 LXD VMs
+(4 vCPU, 8 GiB RAM, 12 GiB root disk) and controller charm rev 482.
+The new dedicated PostgreSQL server is
+`lxd36-pgtest:bench-pg-fixed-db`, instance `juju-d29fd7-0`. It took
+245.81 s to provision PostgreSQL 16.15 (`dev-controller`, `fsync=on`,
+`full_page_writes=on`, `max_locks_per_transaction=64`, TLS disabled).
+The original `bench-pg-db` hosting model was not removed or reused.
+
+The old `bench-pg`, `bench-stock-41`, and temporary
+`bench-dqlite-fixed` were removed normally. Normal teardown of the old
+`bench-dqlite` timed out after 180 s. With specific approval, only the
+failed model `22112624-e1e7-4c96-8cd8-ef9d6b472543` was force-removed.
+Normal controller teardown then completed; both the failed container
+and old controller VM were confirmed absent. The
+[duplicate-start investigation](../investigations/machine-provisioner-retry.md)
+retains the evidence.
+
+The benchmark used the unchanged dense harness: one Ubuntu 22.04
+workload container and four units per model, up to two setup workers,
+and 10 config/status pairs per model at each client count. Each pair
+ran sequentially, with dqlite first at 1 and 4 models and PostgreSQL
+first at 2 and 8. Client order was ascending through four models and
+8, 4, 2, 1 at eight models, matching the earlier eight-model attempt.
+The five APT and Snap proxy defaults matched and were verified in
+every completed workload model. Cache hits were not measured.
+Private results and resource samples are under
+`~/.local/share/juju-pg-poc/bench-fixed-25819-20261208/`.
+
+The first four-model dqlite attempt was interrupted after 758.73 s of
+setup, with three models ready and one container (`juju-6badc6-0`)
+still in cloud-init waiting on APT. The Juju machine service had not
+started; this was not the earlier unauthorized login failure. No load
+was timed. Three models were removed normally. Normal removal of the
+stalled model timed out; its exact UUID was force-removed with specific
+approval. All four containers were confirmed absent before retrying with
+the same settings. The aborted run and sanitized evidence are in
+`dqlite-4/`; the retry is in `dqlite-4-retry/`.
+
+The first two eight-model dqlite attempts each reached seven ready
+models before the other timed out at machine readiness. Both stalled
+in the same APT/cloud-init step, with the agent still pending. No timed
+load ran in those attempts. Each stalled model was force-removed with
+specific approval after normal cleanup timed out; the healthy models
+were removed normally. The third attempt, recorded on 2026-12-09 UTC
+in `dqlite-8-retry-with-proxy/`, retained the original proxy defaults
+and completed all phases. One machine took 814.92 s to become ready
+after an APT stall recovered during troubleshooting. The 905.31 s setup
+includes that delay and is not an ordinary provisioning comparison.
+
+APT-Cacher NG logged `Checked size beyond EOF` and `File exists` for a
+Jammy `InRelease` cache file at the start of all four observed stalls.
+On the first stalled guest, APT's HTTP sockets to the cache were in
+`CLOSE-WAIT`. Fresh requests could retrieve the archive index. This
+points to an intermittent cache/download handling problem rather than
+a sustained outage or the earlier Juju login failure. It does not
+establish why APT failed to recover from the connection close or whether
+concurrent requests caused the cache error. No cache settings changed.
+
+| Models | Clients | dqlite (CLI ops/s) | PostgreSQL (CLI ops/s) |
+|---:|---:|---:|---:|
+| 1 | 1 | 11.06 | 3.84 |
+| 2 | 1 | 10.32 | 4.16 |
+| 2 | 2 | 20.26 | 7.90 |
+| 4 | 1 | 10.26 | 4.10 |
+| 4 | 2 | 16.49 | 9.89 |
+| 4 | 4 | 25.26 | 32.65 |
+| 8 | 1 | 9.49 | 9.47 |
+| 8 | 2 | 17.07 | 18.10 |
+| 8 | 4 | 24.11 | 15.65 |
+| 8 | 8 | 25.84 | 21.76 |
+
+| Models | dqlite setup | PostgreSQL setup | dqlite teardown | PostgreSQL teardown |
+|---:|---:|---:|---:|---:|
+| 1 | 69.15 s | 75.22 s | 5.35 s | 5.01 s |
+| 2 | 74.98 s | 78.93 s | 15.25 s | 10.26 s |
+| 4 | 144.03 s | 156.40 s | 27.70 s | 22.18 s |
+| 8 | 905.31 s (APT stall) | 297.70 s | 43.04 s | 40.41 s |
+
+Throughput excludes setup, settling, and teardown. PostgreSQL led
+at four models/four clients and eight models/two clients; dqlite led at
+eight models/eight clients. PostgreSQL `status` p50 at eight models
+fell from 608 ms at eight clients to 148 ms at two, but client count
+and phase order changed together. The eight-model measurements also
+straddled an overnight pause. These are single completed measurements
+per cell, not a repeat-balanced concurrency curve or an HA result.
+
+All completed workloads passed token convergence and normal serial
+teardown. Final inventory found no workload containers or models,
+only the controller and controller-model schemas on the new PostgreSQL
+server, and only the two replacement benchmark controllers registered.
+
 ## Stock 4.1 sixteen-model dense run (2026-12-08)
 
 Stock `4.1-beta3-ubuntu-amd64` at `11bc591cad` on `bench-stock-41`
@@ -65,7 +177,8 @@ or a matched performance comparison.
 
 Normal serial cleanup took 82.48 s and removed all 16 stock workload
 models and containers. The stock controller remains healthy with just
-its controller model. The failed PoC dqlite specimen is unchanged.
+its controller model at the end of that run. It and the failed PoC
+dqlite specimen were later removed during the fixed-build redeployment.
 
 See the [investigation handoff](../investigations/stock-41-machine-agent-login.md)
 for exact revisions, reproduction commands, resource evidence, and
