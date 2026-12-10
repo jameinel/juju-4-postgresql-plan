@@ -1,6 +1,9 @@
 # Stage 09: functional single controller and first comparison
 
 Branch `pg-poc/09-bootstrap`, on `pg-poc/08-dbaccessor`.
+The [16-model repeated sweep](#sixteen-model-repeated-sweep-2026-12-09)
+completed five trials per client level on each backend. PostgreSQL
+led at 8 and 16 concurrent clients; dqlite led at 1, 2, and 4.
 The [fixed-build scale rerun](#fixed-build-dense-scale-rerun-2026-12-08)
 completed at 1, 2, 4, and 8 models on the replacement `bench-dqlite`
 and `bench-pg` controllers. It did not reproduce the agent login
@@ -57,6 +60,69 @@ controller-model schemas still present. No manual cleanup was performed.
 See [post-destroy validation](#post-destroy-postgresql-validation-2026-11-12-utc).
 The token investigation remains separate from the approved run-6 evaluation.
 See the run log below. Read D38–D40 and [BENCHMARKS.md](../BENCHMARKS.md).
+
+## Sixteen-model repeated sweep (2026-12-09)
+
+Reused the verified `25819a65ce` agent and the same two single
+controllers, with the original APT and Snap proxy defaults. Ran
+PostgreSQL first. Its workload was removed and its model schemas
+reclaimed before starting dqlite. Each backend provisioned 16 models
+once, with one Jammy container and four dense-layout units per model.
+
+Each sweep timed 30 config/status pairs per model at each client level
+(960 CLI calls per timed phase). Five sweeps rotated the `16 8 4 2 1`
+client order and paused 60 s between sweeps. All 25 load phases and
+settling checks passed on each backend. Throughput excludes setup,
+settling, pauses, and teardown. Standard deviation is the sample
+standard deviation over the five phase throughputs per client level.
+
+| Clients | dqlite mean ± SD (CLI ops/s) | PostgreSQL mean ± SD (CLI ops/s) | dqlite vs. PostgreSQL |
+|---:|---:|---:|---:|
+| 1 | 13.76 ± 0.67 | 10.09 ± 0.32 | +36.4% |
+| 2 | 25.91 ± 4.82 | 20.63 ± 1.07 | +25.6% |
+| 4 | 45.96 ± 2.88 | 36.41 ± 1.96 | +26.3% |
+| 8 | 51.96 ± 9.91 | 59.00 ± 5.07 | -11.9% |
+| 16 | 47.18 ± 9.27 | 65.36 ± 17.30 | -27.8% |
+
+PostgreSQL's first 16-client sample was 35.12 ops/s; the other four
+were 69.03–78.20 ops/s. The first sample is included, not discarded as
+warm-up. This is variation within one deployment per backend, not
+across boots. Backend order was not repeated, and the workload mixes
+writes and client reads, so it does not isolate either capacity or
+establish an HA result.
+
+Host `vmstat` samples (five-second intervals, whole host) showed:
+
+| Backend | Peak CPU in timed load | Lowest raw free RAM, whole run | Peak setup swap-out |
+|---|---:|---:|---:|
+| PostgreSQL | 68% | 5.79 GiB | 0.07 MiB/s |
+| dqlite | 31% | 15.13 GiB | 33.74 MiB/s |
+
+No swap-out was reported in sampled timed load on either backend, but
+the host already held about 7.6–8.0 GiB in swap. The samples do not
+record `MemAvailable` or per-instance peak RSS. Raw free RAM excludes
+reclaimable cache and is not the memory budget for additional HA nodes.
+
+PostgreSQL setup and normal teardown took 598.48 s and 61.07 s.
+dqlite took 1017.01 s and 83.37 s. The dqlite setup includes an APT
+stall on `juju-4b9846-0`: the cache logged the same Jammy `InRelease`
+error, and the guest's HTTP workers were in `CLOSE-WAIT`. With user
+approval, SIGHUP was sent only to the two stuck HTTP helpers. APT then
+unwound, cloud-init completed, and the agent started before timed
+load. No proxy settings changed. The setup times are not a clean
+backend comparison, and the earlier agent login failure did not recur.
+
+The median gap between paired `add-machine` API calls was 1.06 s on
+dqlite and 4.67 s on PostgreSQL. That can expose more overlapping
+requests for the same cache entry on dqlite. Once one of two setup
+workers stalls, the other proceeds alone, which can explain one stuck
+model per affected run. API call spacing is not an APT request trace;
+this is a timing hypothesis, not a confirmed cache race.
+
+Both controllers remain healthy with their controller models only.
+All workload containers were removed normally. Private phase and
+operation CSVs, proxy checks, APT evidence, and resource samples are
+under `~/.local/share/juju-pg-poc/bench-fixed-25819-16-20261209/`.
 
 ## Fixed-build dense scale rerun (2026-12-08)
 

@@ -140,6 +140,23 @@ five-second polling resolution. Small-sample percentiles are diagnostic.
 Keep setup/teardown timings even from pilot runs, but do not fold them into
 steady-state throughput or compare a failing run as a performance result.
 
+For steady-state variation on one deployed set of models, use
+`--trials 5 --trial-delay 60` with five client levels. Each sweep rotates
+the initial `--clients` order by one position, so each level appears in
+each position once. The pause and token settling are outside timed load.
+For each client level, calculate one throughput sample per successful
+sweep, then report the arithmetic mean, sample standard deviation, and
+sample count. These samples do not measure variation across fresh
+deployments.
+
+For the [Stage 10 controller-scaling comparison](stages/10-ha.md),
+use `--workload split` to run separate `status` and `config` phases on
+the same models. Each phase executes `models * rounds` CLI commands;
+divide the successful command count by phase wall time. The order of
+read versus write alternates, and every write phase settles before the
+next timed phase. The default `--workload mixed` retains config/status
+pairs and the original phase names.
+
 For the formal D38 comparison, repeat with `poc-postgresql` at the same
 PoC revision and with `upstream` at its pinned stock revision. Record
 the VM, LXD image/storage, agent build and external PostgreSQL settings

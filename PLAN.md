@@ -26,7 +26,7 @@ build using dqlite, and the same PoC build using PostgreSQL. Record the
 source revisions and deployment configurations. Upstream fixes as they
 become ready; their release value does not depend on finishing the PoC.
 
-In scope (D1): LXD machine controllers including `enable-ha`, fresh
+In scope (D1): LXD machine controllers including controller HA, fresh
 bootstrap only, and an external PostgreSQL reached via a URL. dqlite
 remains the default and keeps working.
 
@@ -515,8 +515,8 @@ and integration tasks after coordination and any required design decisions.
 | 06 | [PG test harness](stages/06-test-harness.md) | `pg-poc/06-test-harness` | Backend re-sweeps passed at `09=51a23ec847`; skip classification and remaining fixture checks are open |
 | 07 | [`db-backend` / `db-url` config plumbing](stages/07-config.md) | `pg-poc/07-config` | in review |
 | 08 | [PG dbaccessor worker and bootstrap](stages/08-dbaccessor.md) | `pg-poc/08-dbaccessor` | implementation tasks done (bootstrap layer, 08-tracker, 08-worker, 08-upgrade-selector, 08-delete, 08-cleanup-tool and 08-delete-locks committed); per-process test lock key added (N17) |
-| 09 | [Single-controller functionality and comparison](stages/09-bootstrap.md) | `pg-poc/09-bootstrap` | D54 PostgreSQL checks passed across two runs and dqlite passed at `51a23ec847`. Migration into PostgreSQL failed; cross-controller status and performance comparison remain open |
-| 10 | [Juju controller HA, shared PG primary](stages/10-ha.md) | `pg-poc/10-ha` | not started; follows first comparison |
+| 09 | [Single-controller functionality and comparison](stages/09-bootstrap.md) | `pg-poc/09-bootstrap` | D54 checks passed on both backends; single-controller mixed benchmarks complete through 16 models; migration into PostgreSQL and cross-controller status remain open |
+| 10 | [Juju controller HA, shared PG primary](stages/10-ha.md) | `pg-poc/10-ha` | three-node pilots and eight-model dqlite run complete; 16-model split runs next |
 | 11 | [Future work](stages/11-future-work.md) | n/a | not planned |
 
 Next:

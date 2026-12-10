@@ -218,7 +218,7 @@ class Pilot:
             self.stop.wait(min(POLL_SECONDS, max(0, deadline - time.monotonic())))
         raise RuntimeError("convergence deadline exceeded; see saved status")
 
-    def load(self, model, phase, apps):
+    def load(self, model, phase, apps, workload):
         target = self.target((self.output / f"{model}.uuid").read_text().strip())
 
         def read_status():
@@ -238,9 +238,11 @@ class Pilot:
 
         for step in range(1, self.args.rounds + 1):
             token = f"{phase}-{step}"
-            self.measure(phase, model, "config", token, self.cli,
-                         "config", "-m", target, SOURCE, f"token={token}")
-            self.measure(phase, model, "status", token, read_status)
+            if workload != "read":
+                self.measure(phase, model, "config", token, self.cli,
+                             "config", "-m", target, SOURCE, f"token={token}")
+            if workload != "write":
+                self.measure(phase, model, "status", token, read_status)
 
     def settle(self, model, phase, apps, token):
         target = self.target((self.output / f"{model}.uuid").read_text().strip())
@@ -296,16 +298,28 @@ def run(args):
         "controller": args.controller, "controller_details": controller,
         "models": args.models, "model_names": models, "layout": args.layout, "apps_per_model": apps,
         "setup_workers": jobs, "clients": clients, "rounds_per_model": args.rounds,
+        "trials": args.trials, "trial_delay_s": args.trial_delay, "workload": args.workload,
         "command_timeout_s": args.command_timeout, "ready_timeout_s": args.ready_timeout,
         "source_revision": SOURCE_REVISION, "sink_revision": SINK_REVISION,
         "channel": CHANNEL, "base": BASE,
     }, indent=2) + "\n")
     pilot.phase("setup", models, jobs, pilot.setup, controller["uuid"], apps)
-    for i, concurrency in enumerate(clients, 1):
-        phase = f"load-{i}-c{concurrency}"
-        pilot.phase(phase, models, concurrency, pilot.load, phase, apps)
-        pilot.phase(f"{phase}-settle", models, jobs, pilot.settle,
-                    f"{phase}-settle", apps, f"{phase}-{args.rounds}")
+    for trial in range(args.trials):
+        if trial and args.trial_delay:
+            print(f"Waiting {args.trial_delay}s before trial {trial + 1}", flush=True)
+            time.sleep(args.trial_delay)
+        offset = trial % len(clients)
+        order = clients[offset:] + clients[:offset]
+        for i, concurrency in enumerate(order, trial * len(clients) + 1):
+            workloads = ("read", "write") if i % 2 else ("write", "read")
+            for workload in workloads if args.workload == "split" else (args.workload,):
+                phase = (f"load-{i}-c{concurrency}" if workload == "mixed"
+                         else f"load-{workload}-{i}-c{concurrency}")
+                pilot.phase(phase, models, concurrency, pilot.load, phase, apps, workload)
+                if workload != "read":
+                    settle = f"{phase}-settle"
+                    pilot.phase(settle, models, jobs, pilot.settle,
+                                settle, apps, f"{phase}-{args.rounds}")
     print(f"Workload passed; models retained for explicit cleanup: {output}")
 
 
@@ -355,7 +369,14 @@ def main():
     measure.add_argument("--sinks", type=bounded(1, 8), default=3, help="sink units per model")
     measure.add_argument("--setup-workers", type=bounded(1, 4), default=2)
     measure.add_argument("--clients", type=bounded(1, 16), nargs="+", help="ordered load concurrency levels")
-    measure.add_argument("--rounds", type=bounded(1, 50), default=10, help="config/status pairs per model per level")
+    measure.add_argument("--rounds", type=bounded(1, 50), default=10,
+                         help="iterations per model per load phase")
+    measure.add_argument("--workload", choices=("mixed", "read", "write", "split"), default="mixed",
+                         help="mixed pairs, status only, config only, or alternating separate read/write phases")
+    measure.add_argument("--trials", type=bounded(1, 20), default=1,
+                         help="load sweeps reusing the same models, rotating client order each time")
+    measure.add_argument("--trial-delay", type=bounded(0, 3600), default=0, metavar="SECONDS",
+                         help="pause between load sweeps (excluded from load timing)")
     measure.add_argument("--ready-timeout", type=bounded(1, 1800), default=900, metavar="SECONDS")
     measure.add_argument("--output-parent", type=Path, help="existing parent for a private results directory")
     clean.add_argument("results", type=Path)
