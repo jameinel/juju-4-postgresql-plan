@@ -514,10 +514,16 @@ and integration tasks after coordination and any required design decisions.
 | 05 | [Query portability fixes](stages/05-queries.md) | `pg-poc/05-queries` | X37/X38, U11, 05-SECRET-X16, 05-BOOT-FIXES, 05-X16-rest, 05-unitstate-relation-key, 05-lease-db-time, U24 and U25 done; U15 cherry-picked (D43), U16 reconciled with upstream |
 | 06 | [PG test harness](stages/06-test-harness.md) | `pg-poc/06-test-harness` | Backend re-sweeps passed at `09=51a23ec847`; skip classification and remaining fixture checks are open |
 | 07 | [`db-backend` / `db-url` config plumbing](stages/07-config.md) | `pg-poc/07-config` | in review |
-| 08 | [PG dbaccessor worker and bootstrap](stages/08-dbaccessor.md) | `pg-poc/08-dbaccessor` | implementation tasks done (bootstrap layer, 08-tracker, 08-worker, 08-upgrade-selector, 08-delete, 08-cleanup-tool and 08-delete-locks committed); per-process test lock key added (N17) |
+| 08 | [PG dbaccessor worker and bootstrap](stages/08-dbaccessor.md) | `pg-poc/08-dbaccessor` | Runtime integration done; per-model pool limit added locally at `e61b01df84`, with live HA validation outstanding |
 | 09 | [Single-controller functionality and comparison](stages/09-bootstrap.md) | `pg-poc/09-bootstrap` | D54 checks passed on both backends; single-controller mixed benchmarks complete through 16 models; migration into PostgreSQL and cross-controller status remain open |
 | 10 | [Juju controller HA, shared PG primary](stages/10-ha.md) | `pg-poc/10-ha` | three-node pilots and eight-model dqlite run complete; 16-model split runs next |
 | 11 | [Future work](stages/11-future-work.md) | n/a | not planned |
+
+On 2026-12-10, local stages 08 and 09 both advanced to `e61b01df84`;
+their published tips remain `25819a65ce`. See the [Stage 08
+record](stages/08-dbaccessor.md) and [connection-management
+outline](investigations/database-connection-management.md). The separate
+pool experiment branch remains unchanged.
 
 Next:
 
