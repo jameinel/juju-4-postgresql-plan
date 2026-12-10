@@ -54,6 +54,19 @@ separately demonstrated defect.
 
 ## Landed upstream fixes
 
+### Landings observed 2026-12-09
+
+These are upstream landings, not proof of functional QA or PoC integration.
+Owner-held records and reservations were not changed.
+
+| Branch / PR | Landing and follow-up |
+|---|---|
+| [`4.1-drop-iif`](upstream/4.1-drop-iif/status.md), [#23751](https://github.com/juju/juju/pull/23751) | 2026-12-09, head `fcec930751a357aa60f4c415e63d1bad9f446760`, merge `bd69bd4fa3618864110a7da7e125927faa42a216`. Replace redundant IIFs with null predicates; compare with the PoC, assess mainline propagation and retain unverified migration/controller QA. |
+| [`4.1-dqlite-nullable-boolean`](upstream/4.1-dqlite-nullable-boolean/status.md), [#23759](https://github.com/juju/juju/pull/23759) | 2026-12-08, head `94a4cd4261c7acb0beefeedb3a02f664f0e4cfcc`, merge `6b1b147a25f1bc169df6139356b91edd4d21e3d4`. Restore logging and machine packages to real-dqlite CI; casts and sentinel are not in the final diff. Remaining nullable/export work is separate. |
+| [`4.1-lease-migration-timestamps`](upstream/4.1-lease-migration-timestamps/status.md), [#23884](https://github.com/juju/juju/pull/23884) | 2026-12-09, head `d7e0000217c4c9f962827f92a5225baaec9a7253`, merge `0e4ceafc6197b367803747f4c448ebf55fd36c79`. Bind migration fixture timestamps; compare with the PoC. Production lease expiry is separate. |
+| [`4.1-raw-sql-placeholders-indirect`](upstream/4.1-raw-sql-placeholders-indirect/status.md), [#24052](https://github.com/juju/juju/pull/24052) | 2026-12-09, head `4b3d8ea9094257afa9fd74a9f5ca2ee1d00eb87b`, merge `acfa3494a5dac0dabc594e3ac1d8afd776e049be`. Rewrite removal lifecycle test assertions; compare the landed result with the PoC's local implementation. |
+| [`4.0-machine-provisioner-retry`](upstream/4.0-machine-provisioner-retry/status.md), [#24084](https://github.com/juju/juju/pull/24084) | 2026-12-09, head `ebd7369a1a0ec513b0e6a09f3be93be94b00c087`, merge `f677af2ade1b7e589c458f80d06c4d6bed25f704`. Avoid duplicate starts for machines already starting; verify 4.1 merge-forward and retain unrun live LXD QA. |
+
 The assigned Copilot migration CI branch
 [`copilot/fix-github-actions-migrate-job`](upstream/4.1-migration-snap-retry/status.md),
 [#23764](https://github.com/juju/juju/pull/23764), merged 2026-12-04 as
@@ -154,7 +167,6 @@ See the [branch record](upstream/dqlite-returning-errors/status.md#landed-depend
 | [`4.1-crossmodel-secret-revisions`](upstream/4.1-crossmodel-secret-revisions/status.md), #23688 | U11 | Any remote unit behind makes a secret reportable; return its latest revision once through indexed offer connections. Tracking uniqueness and upserts are scoped by `(offer_connection_uuid, secret_id, unit_name)`; synthetic-unit cleanup uses one CTE-backed DELETE. |
 | [`4.1-application-exposure-scope`](upstream/4.1-application-exposure-scope/status.md), #23723 | U15, exposure | Separate application-wide wildcard exposure from endpoint-specific rows and require endpoint IDs in endpoint tables. |
 | [`4.1-lookup-key-not-null`](upstream/4.1-lookup-key-not-null/status.md), #23724 | U17 | Explicitly require INT lookup keys and reject absent payload IDs rather than silently treating them as valid zero IDs. |
-| [`4.1-drop-iif`](upstream/4.1-drop-iif/status.md), [#23751](https://github.com/juju/juju/pull/23751) | X7 | Replace redundant IIF wrappers with equivalent null-check predicates in the connection query and three controller views at `adf9f317a6`. |
 
 Remaining review actions belong in branch records, with coordinator summaries
 in the dashboard. GitHub is the source of truth for live review, CI and merge

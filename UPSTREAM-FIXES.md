@@ -583,12 +583,15 @@ does not establish current CI, QA or PoC reconciliation.
 | [`4.1-lease-pin-conflict`](upstream/4.1-lease-pin-conflict/status.md) | X18 | [#23729](https://github.com/juju/juju/pull/23729), merged 2026-11-16; reconciled locally onto `d380e5e4fb` on 2026-11-18 |
 | [`4.1-dbrepl-latest-row`](upstream/4.1-dbrepl-latest-row/status.md) | X16 | [#23730](https://github.com/juju/juju/pull/23730) |
 | [`4.1-sequence-upsert-target`](upstream/4.1-sequence-upsert-target/status.md) | X3/X4 | [#23731](https://github.com/juju/juju/pull/23731), merged 2026-11-18; reconciled locally onto `d380e5e4fb`, with Stage 6 fixture adaptations |
-| [`4.1-drop-iif`](upstream/4.1-drop-iif/status.md) | X7 | [#23751](https://github.com/juju/juju/pull/23751) |
+| [`4.1-drop-iif`](upstream/4.1-drop-iif/status.md) | X7 | [#23751](https://github.com/juju/juju/pull/23751) merged 2026-12-09; PoC comparison and mainline propagation remain |
 | [`4.1-cte-membership-subqueries`](upstream/4.1-cte-membership-subqueries/status.md) | X24 | [#23750](https://github.com/juju/juju/pull/23750), merged 2026-11-13; reconciled locally onto `d380e5e4fb` on 2026-11-18 |
 | [`4.1-pr-description-guidance`](upstream/4.1-pr-description-guidance/status.md) | Agent guidance | [#23755](https://github.com/juju/juju/pull/23755) closed without merging on 2026-12-03; deferred by team decision |
 | [`4.1-lxd-default-bases`](upstream/4.1-lxd-default-bases/status.md) | U13 follow-up, test diagnostics, dqlite CI | [#23756](https://github.com/juju/juju/pull/23756) |
 | [`4.1-migration-snap-retry`](upstream/4.1-migration-snap-retry/status.md) | Migration CI setup | [#23764](https://github.com/juju/juju/pull/23764), merged 2026-12-04 as `4560a88a2ed5d5f0c652e84a0b2ca84bbcb83101`; CI-only, no PoC reconciliation established |
-| [`4.1-dqlite-nullable-boolean`](upstream/4.1-dqlite-nullable-boolean/status.md) | dqlite CI coverage | [#23759](https://github.com/juju/juju/pull/23759) at `94a4cd4261` only restores the logging and machine state packages to the real-dqlite sweep; the earlier workaround is no longer in the PR |
+| [`4.1-dqlite-nullable-boolean`](upstream/4.1-dqlite-nullable-boolean/status.md) | dqlite CI coverage | [#23759](https://github.com/juju/juju/pull/23759) merged 2026-12-08; it restores logging and machine state packages to the real-dqlite sweep, not the earlier workaround |
+| [`4.1-lease-migration-timestamps`](upstream/4.1-lease-migration-timestamps/status.md) | U4 fixture follow-up | [#23884](https://github.com/juju/juju/pull/23884) merged 2026-12-09; PoC comparison remains |
+| [`4.1-raw-sql-placeholders-indirect`](upstream/4.1-raw-sql-placeholders-indirect/status.md) | Removal lifecycle test rewrite | [#24052](https://github.com/juju/juju/pull/24052) merged 2026-12-09; compare the landed result with the PoC implementation |
+| [`4.0-machine-provisioner-retry`](upstream/4.0-machine-provisioner-retry/status.md) | Duplicate machine starts | [#24084](https://github.com/juju/juju/pull/24084) merged on 4.0 2026-12-09; verify 4.1 merge-forward and retain unrun live QA |
 | [`4.1-controller-export-null`](upstream/4.1-controller-export-null/status.md) | Controller backup NULL fidelity | [#23765](https://github.com/juju/juju/pull/23765), merged 2026-11-14; reconciled locally onto `d380e5e4fb`, with Stage 6 fixture quoting; revisit markers with the dqlite fix |
 | [`4.1-install-dependencies`](upstream/4.1-install-dependencies/status.md) | U18 | [#23838](https://github.com/juju/juju/pull/23838), open 2026-11-13 |
 | [`4.1-secret-latest-revision`](upstream/4.1-secret-latest-revision/status.md) | U19/X16 | not proposed |
@@ -601,7 +604,7 @@ does not establish current CI, QA or PoC reconciliation.
 | [`4.1-cmr-ingress-order`](upstream/4.1-cmr-ingress-order/status.md) | X17 | [juju/juju#23805](https://github.com/juju/juju/pull/23805), merged 2026-11-23; PoC reconciliation pending |
 | [`4.1-dbrepl-output`](upstream/4.1-dbrepl-output/status.md) | X16 follow-up | [juju/juju#23757](https://github.com/juju/juju/pull/23757) |
 | [`4.1-into-4.2`](upstream/4.1-into-4.2/status.md) | Mainline integration | [juju/juju#23775](https://github.com/juju/juju/pull/23775) |
-| [`4.1-schema-layout`](upstream/4.1-schema-layout/status.md) | Schema source ordering and layout | [#23907](https://github.com/juju/juju/pull/23907) targets `main`; rebase and conflict resolution remain. Standalone [#23890](https://github.com/juju/juju/pull/23890) closed without merging on 2026-12-04. No new PoC reconciliation established. |
+| [`4.1-schema-layout`](upstream/4.1-schema-layout/status.md) | Schema source ordering and layout | [#23907](https://github.com/juju/juju/pull/23907) targets `main` and is mergeable; review, CI and QA remain. Standalone [#23890](https://github.com/juju/juju/pull/23890) closed without merging on 2026-12-04. No new PoC reconciliation established. |
 
 Notes:
 
@@ -627,7 +630,8 @@ Notes:
 - juju/juju#23685 also fixes the upgrade test half of U5.
 - juju/juju#23696 also fixes double-quoted string literals in production
   SQL, not only in tests.
-- X7 remains in review in #23751. X24 landed in #23750 on 2026-11-13
+- X7's IIF cleanup landed in #23751 on 2026-12-09; compare its final
+  SQL with the PoC. X24 landed in #23750 on 2026-11-13
   at head `67daa565a6`, merge commit `20a76d44fe97e2f9b5a1c5bcf01d9b2cf19d60d1`.
   The 2026-11-18 rebase retains its final SQL and scoped regression,
   dropping the equivalent PoC commit; see the reconciliation record below.
