@@ -18,6 +18,8 @@ and acceptance criteria first.
 - PostgreSQL-primary failover and endpoint/reconnection experiments.
   Stage 10 tests Juju controller loss, not database failover. Read-replica
   routing is outside this PoC.
+- [PostgreSQL connection scaling](#11-postgresql-connection-scaling):
+  bound the server-side connection budget as model counts grow.
 - Concurrency/stream alternatives and performance optimisation
   ([ANALYSIS.md section 10](../ANALYSIS.md#10-concurrency-alternatives-post-poc)).
   Benchmarking the current implementation is in scope in Stage 9.
@@ -61,6 +63,41 @@ and acceptance criteria first.
 
 U11 cross-model secrets is not deferred: its dedicated task gates the
 functional milestone. Upstream 4.1 fix extraction is ongoing, not Stage 11.
+
+## 11-postgresql-connection-scaling
+
+See the [Stage 10 measurements](10-ha.md#postgresql-connection-budget-at-scale).
+**Discuss with the PostgreSQL team:** On this charm deployment, the
+default `max_connections=112` was exhausted while adding workload model
+11 with three Juju controllers, before the timed concurrent load began.
+Raising `experimental-max-connections` to 224 let the retry complete
+(163 sampled sessions at peak). Ask whether increasing this setting is
+a supported production sizing practice, what headroom and resource costs
+to plan for, and when Juju should instead retain fewer idle connections
+or share a bounded connection budget across models. Treat the
+experimental setting as a benchmark workaround until its intended use
+is confirmed.
+
+The timed sweep intentionally exercised all models concurrently at its
+highest client count. That may exceed typical concurrency, but total
+session counts do not show how many connections were active versus idle.
+Measure that split during setup, steady load, and quiet periods before
+choosing a pooling or server-sizing strategy.
+
+Define a connection budget per PostgreSQL server, with room for
+administration and recovery. Measure how much demand comes from idle
+per-namespace pools versus active work at 100 models before moving
+toward 1,000. Compare tighter idle limits and reclamation, bounded
+pooling across namespaces, and a server-side connection pooler. Measure
+server sessions, pool wait times, throughput, tail latency, and errors
+for both steady workloads and model churn.
+
+The current driver sets a namespace-specific `search_path` on each
+connection. Before adopting transaction pooling (for example,
+PgBouncer), verify namespace isolation, prepared statements, transaction
+settings, and any other session-scoped behavior. A candidate must keep
+server sessions within budget without moving the failure to unbounded
+client waits. No pooling design has been selected.
 
 ## 11-controller-teardown
 

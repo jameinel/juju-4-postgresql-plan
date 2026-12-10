@@ -1,0 +1,32 @@
+run,case,revision,layout,base,models,setup_workers,clients,rounds_per_model,trials,trial_delay_s,workload,source_revision,sink_revision
+"bench-eight-models-20261208/bench-dqlite/juju-scale-1vsiuvy5","poc-dqlite","51a23ec8474e40e2e4f7cef07a8da69766c508e7","dense","ubuntu@22.04",8,2,"8 4 2 1",10,1,0,"mixed",6,7
+"bench-eight-models-20261208/bench-pg/juju-scale-gm5a95hc","poc-postgresql","51a23ec8474e40e2e4f7cef07a8da69766c508e7","dense","ubuntu@22.04",8,2,"8 4 2 1",10,1,0,"mixed",6,7
+"bench-fixed-25819-16-20261209/dqlite/juju-scale-m8ueo5ct","poc-dqlite","25819a65ce24a1e02f98f692e1134fa081268cdc","dense","ubuntu@22.04",16,2,"16 8 4 2 1",30,5,60,"mixed",6,7
+"bench-fixed-25819-16-20261209/pg/juju-scale-npx42duu","poc-postgresql","25819a65ce24a1e02f98f692e1134fa081268cdc","dense","ubuntu@22.04",16,2,"16 8 4 2 1",30,5,60,"mixed",6,7
+"bench-fixed-25819-20261208/dqlite-1/juju-scale-_7qt8_xx","poc-dqlite","25819a65ce24a1e02f98f692e1134fa081268cdc","dense","ubuntu@22.04",1,1,"1",10,1,0,"mixed",6,7
+"bench-fixed-25819-20261208/dqlite-2/juju-scale-tv677r23","poc-dqlite","25819a65ce24a1e02f98f692e1134fa081268cdc","dense","ubuntu@22.04",2,2,"1 2",10,1,0,"mixed",6,7
+"bench-fixed-25819-20261208/dqlite-4/juju-scale-y7jm2ft1","poc-dqlite","25819a65ce24a1e02f98f692e1134fa081268cdc","dense","ubuntu@22.04",4,2,"1 2 4",10,1,0,"mixed",6,7
+"bench-fixed-25819-20261208/dqlite-4-retry/juju-scale-mc1kgztd","poc-dqlite","25819a65ce24a1e02f98f692e1134fa081268cdc","dense","ubuntu@22.04",4,2,"1 2 4",10,1,0,"mixed",6,7
+"bench-fixed-25819-20261208/dqlite-8/juju-scale-y0r7ze8k","poc-dqlite","25819a65ce24a1e02f98f692e1134fa081268cdc","dense","ubuntu@22.04",8,2,"8 4 2 1",10,1,0,"mixed",6,7
+"bench-fixed-25819-20261208/dqlite-8-retry/juju-scale-_4j9sawj","poc-dqlite","25819a65ce24a1e02f98f692e1134fa081268cdc","dense","ubuntu@22.04",8,2,"8 4 2 1",10,1,0,"mixed",6,7
+"bench-fixed-25819-20261208/dqlite-8-retry-with-proxy/juju-scale-hci4y_ny","poc-dqlite","25819a65ce24a1e02f98f692e1134fa081268cdc","dense","ubuntu@22.04",8,2,"8 4 2 1",10,1,0,"mixed",6,7
+"bench-fixed-25819-20261208/pg-1/juju-scale-r7_pm1dk","poc-postgresql","25819a65ce24a1e02f98f692e1134fa081268cdc","dense","ubuntu@22.04",1,1,"1",10,1,0,"mixed",6,7
+"bench-fixed-25819-20261208/pg-2/juju-scale-gttuclqq","poc-postgresql","25819a65ce24a1e02f98f692e1134fa081268cdc","dense","ubuntu@22.04",2,2,"1 2",10,1,0,"mixed",6,7
+"bench-fixed-25819-20261208/pg-4/juju-scale-c50mh7ma","poc-postgresql","25819a65ce24a1e02f98f692e1134fa081268cdc","dense","ubuntu@22.04",4,2,"1 2 4",10,1,0,"mixed",6,7
+"bench-fixed-25819-20261208/pg-8/juju-scale-ztcl7cc7","poc-postgresql","25819a65ce24a1e02f98f692e1134fa081268cdc","dense","ubuntu@22.04",8,2,"8 4 2 1",10,1,0,"mixed",6,7
+"bench-four-models-20261208/bench-dqlite/juju-scale-7bz8v2vx","poc-dqlite","51a23ec8474e40e2e4f7cef07a8da69766c508e7","dense","ubuntu@22.04",4,2,"1 2 4",10,1,0,"mixed",6,7
+"bench-four-models-20261208/bench-pg/juju-scale-842a3xu6","poc-postgresql","51a23ec8474e40e2e4f7cef07a8da69766c508e7","dense","ubuntu@22.04",4,2,"1 2 4",10,1,0,"mixed",6,7
+"bench-ha-25819-20261209-z0a6wl/bench-dqlite-1-pilot/juju-scale-zaruwhp9","poc-dqlite","25819a65ce24a1e02f98f692e1134fa081268cdc","dense","ubuntu@22.04",2,2,"1 2",5,1,0,"split",6,7
+"bench-ha-25819-20261209-z0a6wl/bench-dqlite-3-16-KpEkyr/juju-scale-7jqj2qfw","poc-dqlite","25819a65ce24a1e02f98f692e1134fa081268cdc","dense","ubuntu@22.04",16,1,"16 8 4 2 1",30,5,60,"split",6,7
+"bench-ha-25819-20261209-z0a6wl/bench-dqlite-3-8-wujmVw/juju-scale-o8a54czn","poc-dqlite","25819a65ce24a1e02f98f692e1134fa081268cdc","dense","ubuntu@22.04",8,1,"8 4 2 1",30,5,60,"split",6,7
+"bench-ha-25819-20261209-z0a6wl/bench-dqlite-3-pilot/juju-scale-okhwzox2","poc-dqlite","25819a65ce24a1e02f98f692e1134fa081268cdc","dense","ubuntu@22.04",2,1,"1 2",15,1,0,"split",6,7
+"bench-ha-25819-20261209-z0a6wl/bench-pg-1-pilot/juju-scale-50_hzojn","poc-postgresql","25819a65ce24a1e02f98f692e1134fa081268cdc","dense","ubuntu@22.04",2,2,"1 2",5,1,0,"split",6,7
+"bench-ha-25819-20261209-z0a6wl/bench-pg-3-16-7yjyAb/juju-scale-d1f8udxp","poc-postgresql","25819a65ce24a1e02f98f692e1134fa081268cdc","dense","ubuntu@22.04",16,1,"16 8 4 2 1",30,5,60,"split",6,7
+"bench-ha-25819-20261209-z0a6wl/bench-pg-3-16-max224-nh7WvD/juju-scale-fg5fyyg0","poc-postgresql","25819a65ce24a1e02f98f692e1134fa081268cdc","dense","ubuntu@22.04",16,1,"16 8 4 2 1",30,5,60,"split",6,7
+"bench-ha-25819-20261209-z0a6wl/bench-pg-3-pilot/juju-scale-gci8ckx8","poc-postgresql","25819a65ce24a1e02f98f692e1134fa081268cdc","dense","ubuntu@22.04",2,1,"1 2",15,1,0,"split",6,7
+"bench-pg-replicated-25819-20261210-CdPTIY/postgresql/juju-scale-j44fqci_","poc-postgresql","25819a65ce24a1e02f98f692e1134fa081268cdc","dense","ubuntu@22.04",16,2,"16 8 4 2 1",30,5,60,"split",6,7
+"bench-pilot-20261208/bench-dqlite/juju-scale-31i6u7s1","poc-dqlite","51a23ec8474e40e2e4f7cef07a8da69766c508e7","dense","ubuntu@22.04",2,2,"1 2",10,1,0,"mixed",6,7
+"bench-pilot-20261208/bench-pg/juju-scale-lnsjlh62","poc-postgresql","51a23ec8474e40e2e4f7cef07a8da69766c508e7","dense","ubuntu@22.04",2,2,"1 2",10,1,0,"mixed",6,7
+"bench-single-split-25819-20261210-QGopPK/dqlite/juju-scale-71n85qem","poc-dqlite","25819a65ce24a1e02f98f692e1134fa081268cdc","dense","ubuntu@22.04",16,1,"16 8 4 2 1",30,5,60,"split",6,7
+"bench-single-split-25819-20261210-QGopPK/postgresql/juju-scale-hmh7xcw0","poc-postgresql","25819a65ce24a1e02f98f692e1134fa081268cdc","dense","ubuntu@22.04",16,1,"16 8 4 2 1",30,5,60,"split",6,7
+"bench-stock-41-16-20261208/juju-scale-abd_ricb","upstream","11bc591cad40ddbaba5e41cf28c0cdd2f4d517ce","dense","ubuntu@22.04",16,2,"16 8 4 2 1",10,1,0,"mixed",6,7

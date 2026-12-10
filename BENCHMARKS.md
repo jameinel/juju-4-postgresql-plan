@@ -140,6 +140,9 @@ five-second polling resolution. Small-sample percentiles are diagnostic.
 Keep setup/teardown timings even from pilot runs, but do not fold them into
 steady-state throughput or compare a failing run as a performance result.
 
+The [raw benchmark archive](benchmarks/README.md) preserves the timing
+CSVs and an allowlisted run-settings index in this repository.
+
 For steady-state variation on one deployed set of models, use
 `--trials 5 --trial-delay 60` with five client levels. Each sweep rotates
 the initial `--clients` order by one position, so each level appears in
@@ -173,9 +176,10 @@ client connections distribute evenly across the controllers.
 - Does the pilot isolate the bottleneck, or is a separate lifecycle,
   same-model contention, or targeted state/query workload needed?
 - What scale, repetitions and instrumentation are affordable on this host?
-- Is TLS overhead a separate comparison after the plain baseline? D8 keeps
-  both provisioning modes available but does not require mixing them in
-  one result.
+
+Measure PostgreSQL TLS overhead as a separate matched comparison after the
+plain baseline. See the [Stage 10 TLS experiment](stages/10-ha.md#postgresql-tls-overhead)
+for the workload, controls, and verification.
 
 These questions do not block documenting fixes or completing runtime
 integration. They must be settled before dispatching a benchmark task.
