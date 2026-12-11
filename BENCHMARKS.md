@@ -235,6 +235,28 @@ source, and the final check waits for each pair's own token. Config
 labels in `operations.csv` identify the source as `app=token`. Use the
 original setup results, not the attach results, for eventual cleanup.
 
+### Deferred: bounded hook-feedback workload
+
+Investigate reusing the earlier load charm or writing one charm with
+separate input and output endpoints. Deploy it as single-unit
+applications and wire output to input with explicit relations. A ring
+such as `A -> B -> C -> A` gives each update one intended consumer;
+additional links let a test vary fan-out or fan-in deliberately.
+A logical ring within one peer relation only limits which unit forwards
+the update: all other peers still receive hooks. Use that topology
+separately when peer broadcast load is what the test should measure.
+
+The charm stays idle by default. A start action on the first application
+would seed a run ID, a countdown, and a shared absolute deadline. An
+input hook would forward each valid step at most once, decrementing the
+countdown. A stop action should prevent further forwarding for that run
+once observed; it cannot cancel a hook already in flight. The countdown
+and deadline must stop the workload even if the stop signal is delayed.
+First verify automatic quiescence and manual stop on a disposable model.
+Count actual hook executions separately from forwarded steps, then
+compare controller load, hook throughput, and time to quiescence under
+different pool limits.
+
 ## Open questions for the formal comparison
 
 - Does the pilot isolate the bottleneck, or is a separate lifecycle,
