@@ -183,3 +183,21 @@ for the workload, controls, and verification.
 
 These questions do not block documenting fixes or completing runtime
 integration. They must be settled before dispatching a benchmark task.
+
+## Deferred Juju 3.6 / MongoDB comparison
+
+Run the same 16-model split benchmark on a pinned stock Juju 3.6 build
+with its bundled MongoDB: one Juju controller in the first arm, and three
+HA Juju controllers in the second. This is a separate cross-version
+reference, not a replacement for the stock Juju 4 comparison above.
+Do not repurpose the existing PostgreSQL hosting controller.
+
+Use the dense layout (one source and three sink units per model), the
+same Jammy workload image and charm revisions where supported,
+four setup workers, and five rotated sweeps at 1, 2, 4, 8, and 16 clients.
+Keep 30 calls per model per phase and the 60-second inter-sweep pause.
+Check the 3.6 CLI and charm compatibility with a small pilot first.
+Verify controller health and record MongoDB member roles, replica-set
+configuration, and write concern before load. Report `status` and
+`config` rates and latencies, final-token convergence, setup, and
+teardown separately. No fault injection is part of this comparison.

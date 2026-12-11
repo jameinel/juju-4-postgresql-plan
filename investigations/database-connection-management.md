@@ -46,8 +46,12 @@ tests; watcher/config update and pool-lifecycle tests; a PostgreSQL
 tracker test in a uniquely named temporary schema; dqlite dbaccessor
 integration tests; bounded stress; and full static analysis (excluding
 unavailable `govulncheck`). The PostgreSQL test schema was cleaned up.
-The CLI-to-running-HA-controller path and benchmark impact remain to be
-verified with newly built agents.
+The [Stage 10 live test](../stages/10-ha.md#live-postgresql-model-pool-reduction-2026-12-10)
+verified the CLI-to-running-HA-controller reduction from 3 to 2. A
+matched 16-model sweep used 30.1% fewer peak database sessions without
+a consistent throughput penalty. The [limit-1 follow-up](../stages/10-ha.md#one-connection-per-model-2026-12-11-utc)
+also passed the live reduction and 16-model sweep, peaking at 74
+server-wide database sessions versus 166 at limit 3.
 
 ## Proposed work for review
 

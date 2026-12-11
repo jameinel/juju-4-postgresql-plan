@@ -20,8 +20,14 @@ At `e61b01df84`'s tree, race-enabled affected-package tests, real dqlite
 dbaccessor integration tests, and a real PostgreSQL tracker test passed.
 The PostgreSQL test used and cleaned up a uniquely named schema. Bounded
 race stress completed 112 runs without failures. Full static analysis
-passed, except that `govulncheck` was unavailable. A live HA controller
-and benchmark run using the new setting remain outstanding.
+passed, except that `govulncheck` was unavailable. The [live HA
+benchmark](10-ha.md#replicated-postgresql-four-worker-rerun-2026-12-10)
+at `e61b01df84` passed with `model-db-max-connections=3`. The
+[live reduction test](10-ha.md#live-postgresql-model-pool-reduction-2026-12-10)
+verified a change to 2 without agent restarts. The matching 16-model
+sweep passed and used 30.1% fewer peak database sessions. A [follow-up
+at limit 1](10-ha.md#one-connection-per-model-2026-12-11-utc) also passed
+a live reduction and the 16-model sweep.
 
 Bootstrap/placement code, 08-tracker, 08-worker, 08-upgrade-selector,
 08-delete, 08-cleanup-tool and 08-delete-locks are implemented. The
