@@ -4,6 +4,15 @@
 
 ## Current state and next actions
 
+- 2026-12-11: Follow-up `a18cbce1ef` replaces both reviewed
+  `sort.Strings` calls with `slices.Sort`; no other `sort` calls are added by
+  the branch. Focused certificate tests passed with `-race` on SQLite, as
+  did scoped golangci-lint and txncheck. The commit was pushed to
+  `jameinel/juju:4.1-x16-grouped-columns` and verified as the PR head;
+  GitHub reports the PR approved. Dqlite and full pre-check were not rerun
+  for this behavior-preserving change.
+  The published PR description needs no substantive update. The user decided
+  not to post review replies for these small tweaks; the reviewer approved.
 - Owner/session: `48eb9888-f082-47eb-a43f-75ac280c4a3e`.
 - Branch: `4.1-x16-grouped-columns`.
 - Worktree: `.worktrees/4.1-x16-grouped-columns` under the primary checkout.
@@ -44,6 +53,8 @@ Compare against GitHub before preparing an update; publication needs
 explicit approval of the exact content and action.
 
 - [pr.md](pr.md)
+- [Secretbackend sort reply](reply-tugudd-secretbackend-sort.md) (not to publish)
+- [Removal sort reply](reply-tugudd-removal-sort.md) (not to publish)
 
 ## Recorded scope and evidence
 
