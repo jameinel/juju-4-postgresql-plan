@@ -203,6 +203,38 @@ check. `operations.csv` logs `status` and churn `config` calls separately;
 a final write can complete after the read window. This workload is not
 the original split-read baseline, which runs no churn during reads.
 
+### Independent hook streams in the same model
+
+Use the paired layout to give each source/sink pair its own Jammy LXD
+container and machine-local hook lock. Four models with four pairs each
+use 16 containers and 32 units. Setup and load run separately so changes
+to the database pool limit can reuse exactly the same deployment.
+
+```bash
+python3 scripts/juju-scale.py run \
+  --juju "$JUJU_BIN" --controller "$CONTROLLER" \
+  --case poc-postgresql --revision "$REVISION" \
+  --models 4 --layout paired --pairs-per-model 4 \
+  --setup-workers 4 --workload setup-only --output-parent "$RESULTS_PARENT"
+
+# Set SETUP_RESULTS to the Results directory printed above.
+mapfile -t model_uuids < <(cat "$SETUP_RESULTS"/*.uuid)
+python3 scripts/juju-scale.py attach \
+  --juju "$JUJU_BIN" --controller "$CONTROLLER" \
+  --case poc-postgresql --revision "$REVISION" \
+  --model-uuids "${model_uuids[@]}" --layout paired --pairs-per-model 4 \
+  --clients-per-model 4 --rounds 30 --trials 5 --trial-delay 60 \
+  --writes-per-second 1 --output-parent "$RESULTS_PARENT"
+```
+
+This runs 16 readers and 16 writers. `--writes-per-second` is per
+source writer: `1` targets four config calls per second per model in
+this layout, and `0` disables churn. Attach checks pair placement, the
+exact relations, and token convergence. Each writer updates only its
+source, and the final check waits for each pair's own token. Config
+labels in `operations.csv` identify the source as `app=token`. Use the
+original setup results, not the attach results, for eventual cleanup.
+
 ## Open questions for the formal comparison
 
 - Does the pilot isolate the bottleneck, or is a separate lifecycle,

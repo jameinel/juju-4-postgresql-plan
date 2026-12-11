@@ -4,6 +4,7 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import csv
+from dataclasses import dataclass
 from datetime import datetime, timezone
 import json
 import math
@@ -57,6 +58,34 @@ def append_csv(path, header, row):
 
 def model_names(run_id, count):
     return [f"scale-{run_id.hex[:16]}-{i}" for i in range(1, count + 1)]
+
+
+@dataclass
+class Workload:
+    placements: dict[str, tuple[str, int]]
+    sink_sources: dict[str, str]
+    paired: bool = False
+
+    @property
+    def sources(self):
+        return [app for app in self.placements if app not in self.sink_sources]
+
+    @property
+    def machines(self):
+        return {machine for machine, _ in self.placements.values()}
+
+    def metadata(self):
+        info = {"apps_per_model": {app: count for app, (_, count) in self.placements.items()}}
+        if self.paired:
+            info.update(machines_per_model=len(self.machines),
+                        placement={app: machine for app, (machine, _) in self.placements.items()},
+                        sink_sources=self.sink_sources)
+        return info
+
+    def tokens_label(self, tokens):
+        if not self.paired:
+            return tokens[SOURCE]
+        return " ".join(f"{source}={tokens[source]}" for source in self.sources)
 
 
 class Pilot:
@@ -144,7 +173,7 @@ class Pilot:
                 (phase, jobs, len(models), stamp, f"{time.monotonic() - start:.6f}", outcome),
             )
 
-    def setup(self, model, controller_id, apps):
+    def setup(self, model, controller_id, shape):
         def measure(operation, label, command, *args):
             return self.measure("setup", model, operation, label, self.cli, command, *args)
 
@@ -158,42 +187,46 @@ class Pilot:
             raise RuntimeError(f"expected an LXD model, found {info.get('type')!r}")
 
         target = self.target(model_id)
+        machines = shape.machines
+        quantity = ("-n", str(len(machines))) if len(machines) > 1 else ()
         measure("add-machine", "", "add-machine", "-m", target,
-                "--base", BASE, "--constraints", "virt-type=container")
-        self.measure("setup", model, "wait-machine", "", self.converge, model, target)
-        for app, count in apps.items():
-            source = app == SOURCE
-            charm = SOURCE if source else "dummy-sink"
+                "--base", BASE, "--constraints", "virt-type=container", *quantity)
+        self.measure("setup", model, "wait-machine", "", self.converge, model, target, shape)
+        for app, (machine, count) in shape.placements.items():
+            source = app not in shape.sink_sources
+            charm = "dummy-source" if source else "dummy-sink"
             revision = SOURCE_REVISION if source else SINK_REVISION
             config = ["--config", f"token={BOOT_TOKEN}"] if source else []
             measure("deploy", app, "deploy", "-m", target, f"ch:juju-qa-{charm}", app,
                     "--base", BASE, "--channel", CHANNEL, "--revision", str(revision),
-                    "-n", str(count), "--to", ",".join([MACHINE] * count), *config)
-        for sink in apps:
-            if sink != SOURCE:
-                measure("integrate", sink, "integrate", "-m", target,
-                        f"{SOURCE}:sink", f"{sink}:source")
+                    "-n", str(count), "--to", ",".join([machine] * count), *config)
+        for sink, source in shape.sink_sources.items():
+            measure("integrate", sink, "integrate", "-m", target,
+                    f"{source}:sink", f"{sink}:source")
         self.measure("setup", model, "wait-token", BOOT_TOKEN,
-                     self.converge, model, target, apps, BOOT_TOKEN)
+                     self.converge, model, target, shape, dict.fromkeys(shape.sources, BOOT_TOKEN))
 
-    def snapshot_ready(self, raw, apps, token):
+    def snapshot_ready(self, raw, shape, tokens):
         status = json.loads(raw)
         machines = status["machines"] or {}
-        if set(machines) - {MACHINE}:
-            raise RuntimeError("workload escaped its single machine")
-        machine_status = machines.get(MACHINE, {}).get("juju-status", {}).get("current")
-        if machine_status in ("error", "failed"):
+        expected = shape.machines
+        if set(machines) - expected:
+            raise RuntimeError("unexpected machine in workload model")
+        states = {machine.get("juju-status", {}).get("current") for machine in machines.values()}
+        if states & {"error", "failed"}:
             raise RuntimeError("machine failed; see saved status")
-        if machine_status != "started":
+        if set(machines) != expected or states != {"started"}:
             return False
-        if apps is None:
+        if tokens is None:
             return True
 
         applications = status["applications"] or {}
-        if set(applications) - apps.keys():
+        if set(applications) - shape.placements.keys():
             raise RuntimeError("unexpected application in workload model")
         ready = True
-        for app, count in apps.items():
+        for app, (placement, count) in shape.placements.items():
+            source = shape.sink_sources.get(app, app)
+            token = tokens[source]
             units = applications.get(app, {}).get("units") or {}
             if len(units) > count:
                 raise RuntimeError(f"{app}: too many units")
@@ -201,35 +234,52 @@ class Pilot:
             ready &= len(units) == count
             for unit in units.values():
                 machine = unit.get("machine")
-                if machine not in (None, MACHINE):
+                if machine not in (None, placement):
                     raise RuntimeError(f"{app}: unit escaped its placement")
                 agent = unit.get("juju-status", {}).get("current")
                 workload = unit.get("workload-status", {})
                 if agent == "error" or workload.get("current") == "error":
                     raise RuntimeError(f"{app}: unit failed; see saved status")
                 leaders += bool(unit.get("leader"))
-                ready &= (machine == MACHINE and agent == "idle"
+                ready &= (machine == placement and agent == "idle"
                           and workload.get("current") == "active"
                           and workload.get("message") == f"Token is {token}")
             ready &= leaders == 1
+        if ready and shape.paired:
+            self.check_pair_relations(applications, shape)
         return ready
 
-    def converge(self, model, target, apps=None, token=None):
+    def check_pair_relations(self, applications, shape):
+        expected = {app: set() for app in shape.placements}
+        for sink, source in shape.sink_sources.items():
+            expected[source].add(("sink", sink))
+            expected[sink].add(("source", source))
+        for app, relations in expected.items():
+            actual = {
+                (endpoint, peer["related-application"])
+                for endpoint, peers in (applications[app].get("relations") or {}).items()
+                for peer in peers
+            }
+            if actual != relations:
+                raise RuntimeError(f"{app}: unexpected pair relations; see saved status")
+
+    def converge(self, model, target, shape, tokens=None):
         deadline = time.monotonic() + self.args.ready_timeout
         while (remaining := deadline - time.monotonic()) > 0:
             raw = self.cli("status", "-m", target, "--format=json",
                            timeout=min(remaining, self.args.command_timeout))
             (self.output / f"{model}.status.json").write_text(raw)
-            if self.snapshot_ready(raw, apps, token):
+            if self.snapshot_ready(raw, shape, tokens):
                 return
             self.stop.wait(min(POLL_SECONDS, max(0, deadline - time.monotonic())))
         raise RuntimeError("convergence deadline exceeded; see saved status")
 
-    def read_status(self, model, target, apps):
+    def read_status(self, model, target, shape):
         raw = self.cli("status", "-m", target, "--format=json")
         applications = json.loads(raw)["applications"] or {}
         units = {name: app.get("units") or {} for name, app in applications.items()}
-        if {name: len(members) for name, members in units.items()} != apps:
+        if ({name: len(members) for name, members in units.items()}
+                != {app: count for app, (_, count) in shape.placements.items()}):
             (self.output / f"{model}.status.json").write_text(raw)
             raise RuntimeError("status returned an unexpected application or unit count")
         if any(
@@ -240,7 +290,7 @@ class Pilot:
             (self.output / f"{model}.status.json").write_text(raw)
             raise RuntimeError("status reported a unit error")
 
-    def load(self, model, phase, apps, workload):
+    def load(self, model, phase, shape, workload):
         target = self.target((self.output / f"{model}.uuid").read_text().strip())
         for step in range(1, self.args.rounds + 1):
             token = f"{phase}-{step}"
@@ -248,29 +298,35 @@ class Pilot:
                 self.measure(phase, model, "config", token, self.cli,
                              "config", "-m", target, SOURCE, f"token={token}")
             if workload != "write":
-                self.measure(phase, model, "status", token, self.read_status, model, target, apps)
+                self.measure(phase, model, "status", token, self.read_status, model, target, shape)
 
-    def check_existing(self, model, apps):
+    def check_existing(self, model, shape):
         target = self.target(model)
         raw = self.cli("status", "-m", target, "--format=json")
         (self.output / f"{model}.status.json").write_text(raw)
         applications = json.loads(raw)["applications"] or {}
-        for app in apps:
-            expected = (("juju-qa-dummy-source", SOURCE_REVISION) if app == SOURCE
+        for app in shape.placements:
+            expected = (("juju-qa-dummy-source", SOURCE_REVISION) if app not in shape.sink_sources
                         else ("juju-qa-dummy-sink", SINK_REVISION))
             entry = applications.get(app, {})
             if (entry.get("charm"), entry.get("charm-rev")) != expected:
                 raise RuntimeError(f"{app}: expected benchmark charm {expected[0]} rev {expected[1]}")
-        config = json.loads(self.cli("config", "-m", target, SOURCE, "--format=json"))
-        token = config["settings"]["token"]["value"]
-        if not isinstance(token, str):
-            raise RuntimeError(f"{SOURCE}: expected a string token")
+        if shape.paired:
+            self.check_pair_relations(applications, shape)
+        tokens = {}
+        for source in shape.sources:
+            config = json.loads(self.cli("config", "-m", target, source, "--format=json"))
+            token = config["settings"]["token"]["value"]
+            if not isinstance(token, str):
+                raise RuntimeError(f"{source}: expected a string token")
+            tokens[source] = token
         self.measure("preflight", model, "wait-token", "existing",
-                     self.converge, model, target, apps, token)
+                     self.converge, model, target, shape, tokens)
 
-    def concurrent_reads(self, phase, models, clients, apps, token_prefix):
+    def concurrent_reads(self, phase, models, clients, shape, token_prefix):
         readers = len(models) * clients
-        writers = len(models) if self.args.writes_per_second else 0
+        sources = shape.sources if self.args.writes_per_second else []
+        writers = len(models) * len(sources)
         print(f"{phase}: {len(models)} models, readers={readers}, writers={writers}", flush=True)
         start_gate = threading.Event()
         done = threading.Event()
@@ -281,19 +337,21 @@ class Pilot:
                 if self.stop.is_set():
                     return
                 self.measure(phase, model, "status", f"{client}-{step}",
-                             self.read_status, model, self.target(model), apps)
+                             self.read_status, model, self.target(model), shape)
             return time.monotonic()
 
-        def write(model):
+        def write(model, source, index):
             start_gate.wait()
             token = None
             step = 0
             while not done.is_set():
                 started = time.monotonic()
                 step += 1
-                token = f"{token_prefix}-{step:x}"
-                self.measure(phase, model, "config", token, self.cli,
-                             "config", "-m", self.target(model), SOURCE, f"token={token}")
+                token = (f"{token_prefix}-{index:x}-{step:x}" if shape.paired
+                         else f"{token_prefix}-{step:x}")
+                label = f"{source}={token}" if shape.paired else token
+                self.measure(phase, model, "config", label, self.cli,
+                             "config", "-m", self.target(model), source, f"token={token}")
                 done.wait(max(0, 1 / self.args.writes_per_second - (time.monotonic() - started)))
             return token
 
@@ -305,8 +363,8 @@ class Pilot:
                 reading, writing = {}, {}
                 try:
                     for model in models:
-                        if writers:
-                            writing[pool.submit(write, model)] = model
+                        for index, source in enumerate(sources, 1):
+                            writing[pool.submit(write, model, source, index)] = (model, source)
                         for client in range(1, clients + 1):
                             reading[pool.submit(read, model, client)] = model
                     start, stamp = time.monotonic(), utc()
@@ -314,7 +372,7 @@ class Pilot:
                     pending_readers = readers
                     tokens = {}
                     for future in as_completed(reading.keys() | writing.keys()):
-                        model = reading[future] if future in reading else writing[future]
+                        model, source = (reading[future], None) if future in reading else writing[future]
                         try:
                             value = future.result()
                             if future in reading:
@@ -323,9 +381,9 @@ class Pilot:
                                 if not pending_readers:
                                     done.set()
                             elif value is None:
-                                raise RuntimeError("writer did not issue a config change")
+                                raise RuntimeError(f"{source}: writer did not issue a config change")
                             else:
-                                tokens[model] = value
+                                tokens.setdefault(model, {})[source] = value
                         except Exception as exc:
                             outcome = "error"
                             with (self.output / "failure.log").open("a") as log:
@@ -347,9 +405,10 @@ class Pilot:
                 (phase, readers, len(models), stamp, f"{end - start:.6f}", outcome),
             )
 
-    def settle(self, model, phase, apps, token):
+    def settle(self, model, phase, shape, token):
         target = self.target((self.output / f"{model}.uuid").read_text().strip())
-        self.measure(phase, model, "wait-token", token, self.converge, model, target, apps, token)
+        self.measure(phase, model, "wait-token", token, self.converge, model, target, shape,
+                     {SOURCE: token})
 
     def cleanup(self, model):
         receipt = self.output / f"{model}.uuid"
@@ -374,22 +433,41 @@ class Pilot:
             raise RuntimeError("model still appears in controller inventory")
 
 
-def workload_apps(args, model_count):
-    if model_count * (1 + args.sinks) > 64:
-        raise ValueError("pilot limit is 64 units")
-    apps = {SOURCE: 1}
-    if args.layout == "dense":
-        apps["dummy-sink"] = args.sinks
+def workload_shape(args, model_count):
+    if args.layout == "paired":
+        if args.sinks is not None:
+            raise ValueError("--sinks does not apply to the paired layout")
+        placements, relations = {}, {}
+        for i, suffix in enumerate("abcd"[:args.pairs_per_model or 4]):
+            source, sink = f"dummy-source-{suffix}", f"dummy-sink-{suffix}"
+            placements[source] = placements[sink] = (str(i), 1)
+            relations[sink] = source
+        shape = Workload(placements, relations, paired=True)
     else:
-        apps.update({f"dummy-sink-{i}": 1 for i in range(1, args.sinks + 1)})
-    return apps
+        if args.pairs_per_model is not None:
+            raise ValueError("--pairs-per-model requires --layout paired")
+        sinks = args.sinks or 3
+        placements = {SOURCE: (MACHINE, 1)}
+        if args.layout == "dense":
+            placements["dummy-sink"] = (MACHINE, sinks)
+        else:
+            placements.update({f"dummy-sink-{i}": (MACHINE, 1) for i in range(1, sinks + 1)})
+        shape = Workload(placements, {app: SOURCE for app in placements if app != SOURCE})
+    if model_count * sum(count for _, count in shape.placements.values()) > 64:
+        raise ValueError("pilot limit is 64 units")
+    return shape
 
 
 def run(args):
-    clients = list(dict.fromkeys(args.clients or [1, min(2, args.models)]))
+    setup_only = args.workload == "setup-only"
+    if args.layout == "paired" and not setup_only:
+        raise ValueError("use --workload setup-only with --layout paired, then measure with attach")
+    if setup_only and args.clients is not None:
+        raise ValueError("--clients does not apply to --workload setup-only")
+    clients = [] if setup_only else list(dict.fromkeys(args.clients or [1, min(2, args.models)]))
     if any(not 1 <= jobs <= args.models for jobs in clients):
         raise ValueError("--clients values must be between 1 and --models")
-    apps = workload_apps(args, args.models)
+    shape = workload_shape(args, args.models)
 
     output = Path(tempfile.mkdtemp(prefix="juju-scale-", dir=args.output_parent))
     print(f"Results: {output}", flush=True)
@@ -404,14 +482,17 @@ def run(args):
         "id": str(run_id), "started_utc": utc(), "case": args.case,
         "revision": args.revision, "juju": args.juju, "client_version": pilot.cli("version").strip(),
         "controller": args.controller, "controller_details": controller,
-        "models": args.models, "model_names": models, "layout": args.layout, "apps_per_model": apps,
+        "models": args.models, "model_names": models, "layout": args.layout, **shape.metadata(),
         "setup_workers": jobs, "clients": clients, "rounds_per_model": args.rounds,
         "trials": args.trials, "trial_delay_s": args.trial_delay, "workload": args.workload,
         "command_timeout_s": args.command_timeout, "ready_timeout_s": args.ready_timeout,
         "source_revision": SOURCE_REVISION, "sink_revision": SINK_REVISION,
         "channel": CHANNEL, "base": BASE,
     }, indent=2) + "\n")
-    pilot.phase("setup", models, jobs, pilot.setup, controller["uuid"], apps)
+    pilot.phase("setup", models, jobs, pilot.setup, controller["uuid"], shape)
+    if setup_only:
+        print(f"Setup passed; models retained for attach or explicit cleanup: {output}")
+        return
     for trial in range(args.trials):
         if trial and args.trial_delay:
             print(f"Waiting {args.trial_delay}s before trial {trial + 1}", flush=True)
@@ -423,11 +504,11 @@ def run(args):
             for workload in workloads if args.workload == "split" else (args.workload,):
                 phase = (f"load-{i}-c{concurrency}" if workload == "mixed"
                          else f"load-{workload}-{i}-c{concurrency}")
-                pilot.phase(phase, models, concurrency, pilot.load, phase, apps, workload)
+                pilot.phase(phase, models, concurrency, pilot.load, phase, shape, workload)
                 if workload != "read":
                     settle = f"{phase}-settle"
                     pilot.phase(settle, models, jobs, pilot.settle,
-                                settle, apps, f"{phase}-{args.rounds}")
+                                settle, shape, f"{phase}-{args.rounds}")
     print(f"Workload passed; models retained for explicit cleanup: {output}")
 
 
@@ -435,7 +516,8 @@ def attach(args):
     models = [str(uuid.UUID(model)) for model in args.model_uuids]
     if len(models) > 16 or len(models) != len(set(models)):
         raise ValueError("expected one to 16 distinct workload model UUIDs")
-    apps = workload_apps(args, len(models))
+    shape = workload_shape(args, len(models))
+    writers_per_model = len(shape.sources) if args.writes_per_second else 0
     clients = list(dict.fromkeys(args.clients_per_model))
     output = Path(tempfile.mkdtemp(prefix="juju-scale-", dir=args.output_parent))
     print(f"Results: {output}", flush=True)
@@ -452,16 +534,18 @@ def attach(args):
         "revision": args.revision, "juju": args.juju, "client_version": pilot.cli("version").strip(),
         "controller": args.controller, "controller_details": controller,
         "models": len(models), "model_names": [inventory[model]["short-name"] for model in models],
-        "model_uuids": models, "layout": args.layout, "apps_per_model": apps,
+        "model_uuids": models, "layout": args.layout, **shape.metadata(),
         "clients_per_model": clients, "rounds_per_client": args.rounds,
-        "writers_per_model": int(bool(args.writes_per_second)),
-        "writes_per_second_per_model": args.writes_per_second,
+        "writers_per_model": writers_per_model,
+        "writes_per_second_per_model": writers_per_model * args.writes_per_second,
+        **({"writes_per_second_per_writer": args.writes_per_second} if shape.paired else {}),
         "trials": args.trials, "trial_delay_s": args.trial_delay, "workload": "read",
         "command_timeout_s": args.command_timeout, "ready_timeout_s": args.ready_timeout,
         "source_revision": SOURCE_REVISION, "sink_revision": SINK_REVISION,
     }, indent=2) + "\n")
     check_workers = min(len(models), 4)
-    pilot.phase("preflight", models, check_workers, pilot.check_existing, apps)
+    pilot.phase("preflight", models, check_workers, pilot.check_existing, shape)
+    token_id = run_id.hex[:8] if shape.paired else run_id.hex[:10]
     for trial in range(args.trials):
         if trial and args.trial_delay:
             print(f"Waiting {args.trial_delay}s before trial {trial + 1}", flush=True)
@@ -470,13 +554,13 @@ def attach(args):
         for i, count in enumerate(clients[offset:] + clients[:offset], trial * len(clients) + 1):
             phase = f"load-read-{i}-m{count}"
             # The benchmark charms report only the first 20 token characters.
-            tokens = pilot.concurrent_reads(phase, models, count, apps, f"{run_id.hex[:10]}-{i:x}")
+            tokens = pilot.concurrent_reads(phase, models, count, shape, f"{token_id}-{i:x}")
             if tokens:
                 settle = f"{phase}-settle"
 
                 def check(model):
-                    pilot.measure(settle, model, "wait-token", tokens[model],
-                                  pilot.converge, model, pilot.target(model), apps, tokens[model])
+                    pilot.measure(settle, model, "wait-token", shape.tokens_label(tokens[model]),
+                                  pilot.converge, model, pilot.target(model), shape, tokens[model])
 
                 pilot.phase(settle, models, check_workers, check)
     print(f"Workload passed; existing models retained: {output}")
@@ -527,8 +611,10 @@ def main():
     for sub in (measure, existing):
         sub.add_argument("--case", required=True, choices=("upstream", "poc-dqlite", "poc-postgresql"))
         sub.add_argument("--revision", required=True, help="source revision used to build client and agent")
-        sub.add_argument("--layout", choices=("dense", "wide"), default="dense")
-        sub.add_argument("--sinks", type=bounded(1, 8), default=3, help="sink units per model")
+        sub.add_argument("--layout", choices=("dense", "wide", "paired"), default="dense")
+        sub.add_argument("--sinks", type=bounded(1, 8), help="sink units per dense/wide model (default 3)")
+        sub.add_argument("--pairs-per-model", type=bounded(1, 4),
+                         help="one source/sink pair per container in paired models (default 4)")
         sub.add_argument("--trials", type=bounded(1, 20), default=1,
                          help="load sweeps reusing the same models, rotating client order each time")
         sub.add_argument("--trial-delay", type=bounded(0, 3600), default=0, metavar="SECONDS",
@@ -540,14 +626,14 @@ def main():
     measure.add_argument("--clients", type=bounded(1, 16), nargs="+", help="ordered load concurrency levels")
     measure.add_argument("--rounds", type=bounded(1, 50), default=10,
                          help="iterations per model per load phase")
-    measure.add_argument("--workload", choices=("mixed", "read", "write", "split"), default="mixed",
-                         help="mixed pairs, status only, config only, or alternating separate read/write phases")
+    measure.add_argument("--workload", choices=("mixed", "read", "write", "split", "setup-only"),
+                         default="mixed", help="timed workload, or setup-only to provision for attach")
     existing.add_argument("--model-uuids", nargs="+", required=True, help="explicit existing workload model UUIDs")
     existing.add_argument("--clients-per-model", type=bounded(1, 16), nargs="+", default=[1],
                           help="ordered reader concurrency levels per model")
     existing.add_argument("--rounds", type=bounded(1, 50), default=10, help="reads per client per phase")
     existing.add_argument("--writes-per-second", type=write_rate, default=1.0,
-                          help="maximum write rate per model from one additional writer (default 1; 0 disables)")
+                          help="maximum rate per source writer (default 1; 0 disables all writers)")
     clean.add_argument("results", type=Path)
     clean.add_argument("--yes", action="store_true", required=True, help="confirm normal destruction")
     clean.add_argument("--destroy-timeout", type=bounded(1, 1800), default=900, metavar="SECONDS")
