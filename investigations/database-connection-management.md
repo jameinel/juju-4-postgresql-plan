@@ -6,7 +6,8 @@ no shared-health or shared-budget implementation is approved.
 ## Motivation
 
 Each tracked namespace has a per-controller `database/sql` pool. The
-current default permits three open and three idle connections per pool.
+local default permits two open and two idle connections per model
+pool; the controller pool remains separate at three.
 Each tracker also checks its database every ten seconds. On PostgreSQL,
 the check tests schema existence as well as connectivity.
 
@@ -19,11 +20,17 @@ limits make the PostgreSQL case more urgent.
 
 ## Separate, coarse PoC control
 
-Implemented locally in `pg-poc/08-dbaccessor` at `e61b01df84`: the
+Implemented in `pg-poc/08-dbaccessor` at `e61b01df84`: the
 controller setting `model-db-max-connections` applies to each model pool
-on each controller, for both PostgreSQL and dqlite. It defaults to 3, requires
-a positive integer, and sets both the open and idle limits. The
-controller namespace retains its separate 3-connection limit.
+on each controller, for both PostgreSQL and dqlite. It requires a positive
+integer and sets both the open and idle limits. That commit defaulted to 3;
+commit `fc5185b55a` reduces the model default to 2. The controller namespace
+retains its separate 3-connection limit.
+
+Bootstrap persists the default as controller configuration. Controllers
+bootstrapped with the earlier default therefore retain 3 after an upgrade;
+set the value explicitly to 2 on those controllers to change it. An explicit
+configured value is not replaced when the compiled default changes.
 
 After deploying the new agent binary, compare limits without another
 rebuild:
@@ -52,6 +59,11 @@ matched 16-model sweep used 30.1% fewer peak database sessions without
 a consistent throughput penalty. The [limit-1 follow-up](../stages/10-ha.md#one-connection-per-model-2026-12-11-utc)
 also passed the live reduction and 16-model sweep, peaking at 74
 server-wide database sessions versus 166 at limit 3.
+
+For the default change, affected package tests passed with
+`-race`, as did a real PostgreSQL tracker test using its own temporary
+schema. Bounded race stress completed 34 runs without failure. Full static
+analysis passed, with `govulncheck` unavailable.
 
 ## Proposed work for review
 
@@ -88,6 +100,34 @@ infrastructure depend on dbaccessor, so a watcher consuming controller
 state cannot be a prerequisite for starting that same dbaccessor.
 Preserve PostgreSQL namespace isolation, role, transaction settings and
 prepared-statement behaviour if physical connections are shared.
+
+## Shared physical model pool: evaluation
+
+PostgreSQL model namespaces are schemas in the same database, not separate
+databases. Today `Placement.OpenNamespace` creates a `database/sql` pool per
+namespace and binds `search_path` when each connection opens. PostgreSQL does
+not require those physical connections to be permanently model-specific, so a
+shared pool for model transactions is worth prototyping. It must remain
+separate from the controller pool.
+
+One candidate is to acquire a connection for each transaction and set a
+properly quoted schema using transaction-local `search_path` before executing
+any model SQL. Both SQLair and standard SQL transaction paths, migrations,
+schema existence checks, and any direct database operations need auditing.
+Test isolation across model switches, rollback, cancellation, connection
+failure, schema deletion and recreation, and prepared-statement or plan-cache
+reuse. Preserve the PostgreSQL login role, SERIALIZABLE isolation and UTC;
+`RESET ROLE` and `DISCARD ALL` are not safe generic cleanup mechanisms here.
+Trackers may still be needed for namespace lifecycle and failure handling even
+if they no longer own physical pools.
+
+Compare this against a global admission budget over separate pools. A token
+budget alone cannot bound physical sessions if idle connections retain tokens,
+and idle model pools can otherwise starve active ones. Either design needs
+cancellation-aware fairness, bounded waits, churn and shutdown handling, and
+measurements at realistic HA model counts. A per-controller cap does not by
+itself cap all controllers or other PostgreSQL clients. Pool sharing is a
+proposal for review, not an approved change or a chosen default budget.
 
 ## Validation and decisions
 

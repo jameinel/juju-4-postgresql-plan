@@ -7,12 +7,13 @@ Branch `pg-poc/08-dbaccessor`, on `pg-poc/07-config`.
 On 2026-12-10, commit `e61b01df84` added the controller-wide
 `model-db-max-connections` setting on Stage 08. Stage 09 had no commits
 above the previous Stage 08 tip and was fast-forwarded to the same
-commit. Both are local only; their published tips remain `25819a65ce`.
-The separate database-pool experiment branch was not changed.
+commit. Both were subsequently pushed at that commit. The separate
+database-pool experiment branch was not changed.
 
 The setting applies live to existing and future model pools on each
-controller for both backends. It defaults to 3; the controller database
-pool remains isolated at 3. See the [connection management
+controller for both backends. At `e61b01df84` it defaults to 3;
+`fc5185b55a` reduces the model default to 2 on local Stages 08 and 09.
+The controller database pool remains isolated at 3. See the [connection management
 outline](../investigations/database-connection-management.md) for the
 broader, separately reviewed proposal and the runtime caveats.
 
@@ -90,8 +91,9 @@ single initialiser.
 **Pools.** Each tracker owns one `Placement.OpenNamespace` pool, closed
 when the tracker stops. The pool uses SERIALIZABLE, UTC, the namespace's
 `search_path`, the D22 in-memory CA and the charm's login role. Model
-pools default to 3 connections and are configurable controller-wide;
-the separate controller pool remains capped at 3. Transactions keep the
+pools default to 2 connections at `fc5185b55a` and are
+configurable controller-wide; the separate controller pool remains capped
+at 3. Transactions keep the
 existing tomb-bound context and `database.Retry` policy. The ping/reopen
 loop stays; the ping also checks that the schema still exists. A tracker whose model
 schema is gone exits with `ErrDBDead` (D46, provisional); a missing
