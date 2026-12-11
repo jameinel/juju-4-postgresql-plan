@@ -171,6 +171,38 @@ Stage 10 HA acceptance, a three-controller comparison can reuse the same
 workload; measure per-controller activity instead of assuming models or
 client connections distribute evenly across the controllers.
 
+## Contention on existing models
+
+Use `attach` to vary simultaneous readers **within** a model. Select the
+existing benchmark models explicitly by UUID, using the `.uuid` receipts
+from their original `run`. The harness verifies their controller,
+benchmark charm revisions, and current token convergence before running.
+It does not provision or tear down models, and `cleanup` rejects attach
+results.
+
+```bash
+python3 scripts/juju-scale.py attach \
+  --juju "$JUJU_BIN" --controller "$CONTROLLER" \
+  --case poc-postgresql --revision "$REVISION" \
+  --model-uuids "$MODEL_A_UUID" "$MODEL_B_UUID" \
+  --clients-per-model 1 4 8 --rounds 30 \
+  --writes-per-second 1 --output-parent "$RESULTS_PARENT"
+```
+
+In this example, the phases run 2, 8, and 16 concurrent `status` readers
+respectively, with one additional writer per model. The rate is a maximum
+per writer, not a guarantee: a slow config call can lower the achieved
+rate. Set it to `0` for read-only measurements. Writers change the
+dummy-source token and leave the final value in place. Do not run
+overlapping benchmarks against the same models.
+
+Read throughput is `models × clients per model × rounds / phase seconds`.
+`phases.csv` counts only readers in `workers` and times reads through the
+last reader, excluding any in-flight write's drain and the final-token
+check. `operations.csv` logs `status` and churn `config` calls separately;
+a final write can complete after the read window. This workload is not
+the original split-read baseline, which runs no churn during reads.
+
 ## Open questions for the formal comparison
 
 - Does the pilot isolate the bottleneck, or is a separate lifecycle,

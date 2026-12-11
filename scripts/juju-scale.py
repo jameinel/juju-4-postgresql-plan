@@ -36,6 +36,13 @@ def bounded(low, high):
     return parse
 
 
+def write_rate(value):
+    rate = float(value)
+    if not 0 <= rate <= 10 or (rate and rate < 0.01):
+        raise argparse.ArgumentTypeError("expected 0 (disabled) or 0.01 through 10 writes/s")
+    return rate
+
+
 def utc():
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
 
@@ -218,31 +225,127 @@ class Pilot:
             self.stop.wait(min(POLL_SECONDS, max(0, deadline - time.monotonic())))
         raise RuntimeError("convergence deadline exceeded; see saved status")
 
+    def read_status(self, model, target, apps):
+        raw = self.cli("status", "-m", target, "--format=json")
+        applications = json.loads(raw)["applications"] or {}
+        units = {name: app.get("units") or {} for name, app in applications.items()}
+        if {name: len(members) for name, members in units.items()} != apps:
+            (self.output / f"{model}.status.json").write_text(raw)
+            raise RuntimeError("status returned an unexpected application or unit count")
+        if any(
+            unit.get(field, {}).get("current") == "error" or "status-error" in unit
+            for members in units.values() for unit in members.values()
+            for field in ("juju-status", "workload-status")
+        ):
+            (self.output / f"{model}.status.json").write_text(raw)
+            raise RuntimeError("status reported a unit error")
+
     def load(self, model, phase, apps, workload):
         target = self.target((self.output / f"{model}.uuid").read_text().strip())
-
-        def read_status():
-            raw = self.cli("status", "-m", target, "--format=json")
-            applications = json.loads(raw)["applications"] or {}
-            units = {name: app.get("units") or {} for name, app in applications.items()}
-            if {name: len(members) for name, members in units.items()} != apps:
-                (self.output / f"{model}.status.json").write_text(raw)
-                raise RuntimeError("status returned an unexpected application or unit count")
-            if any(
-                unit.get(field, {}).get("current") == "error" or "status-error" in unit
-                for members in units.values() for unit in members.values()
-                for field in ("juju-status", "workload-status")
-            ):
-                (self.output / f"{model}.status.json").write_text(raw)
-                raise RuntimeError("status reported a unit error")
-
         for step in range(1, self.args.rounds + 1):
             token = f"{phase}-{step}"
             if workload != "read":
                 self.measure(phase, model, "config", token, self.cli,
                              "config", "-m", target, SOURCE, f"token={token}")
             if workload != "write":
-                self.measure(phase, model, "status", token, read_status)
+                self.measure(phase, model, "status", token, self.read_status, model, target, apps)
+
+    def check_existing(self, model, apps):
+        target = self.target(model)
+        raw = self.cli("status", "-m", target, "--format=json")
+        (self.output / f"{model}.status.json").write_text(raw)
+        applications = json.loads(raw)["applications"] or {}
+        for app in apps:
+            expected = (("juju-qa-dummy-source", SOURCE_REVISION) if app == SOURCE
+                        else ("juju-qa-dummy-sink", SINK_REVISION))
+            entry = applications.get(app, {})
+            if (entry.get("charm"), entry.get("charm-rev")) != expected:
+                raise RuntimeError(f"{app}: expected benchmark charm {expected[0]} rev {expected[1]}")
+        config = json.loads(self.cli("config", "-m", target, SOURCE, "--format=json"))
+        token = config["settings"]["token"]["value"]
+        if not isinstance(token, str):
+            raise RuntimeError(f"{SOURCE}: expected a string token")
+        self.measure("preflight", model, "wait-token", "existing",
+                     self.converge, model, target, apps, token)
+
+    def concurrent_reads(self, phase, models, clients, apps, token_prefix):
+        readers = len(models) * clients
+        writers = len(models) if self.args.writes_per_second else 0
+        print(f"{phase}: {len(models)} models, readers={readers}, writers={writers}", flush=True)
+        start_gate = threading.Event()
+        done = threading.Event()
+
+        def read(model, client):
+            start_gate.wait()
+            for step in range(1, self.args.rounds + 1):
+                if self.stop.is_set():
+                    return
+                self.measure(phase, model, "status", f"{client}-{step}",
+                             self.read_status, model, self.target(model), apps)
+            return time.monotonic()
+
+        def write(model):
+            start_gate.wait()
+            token = None
+            step = 0
+            while not done.is_set():
+                started = time.monotonic()
+                step += 1
+                token = f"{token_prefix}-{step:x}"
+                self.measure(phase, model, "config", token, self.cli,
+                             "config", "-m", self.target(model), SOURCE, f"token={token}")
+                done.wait(max(0, 1 / self.args.writes_per_second - (time.monotonic() - started)))
+            return token
+
+        start, stamp = time.monotonic(), utc()
+        read_end = tokens = None
+        outcome = "interrupted"
+        try:
+            with ThreadPoolExecutor(max_workers=readers + writers) as pool:
+                reading, writing = {}, {}
+                try:
+                    for model in models:
+                        if writers:
+                            writing[pool.submit(write, model)] = model
+                        for client in range(1, clients + 1):
+                            reading[pool.submit(read, model, client)] = model
+                    start, stamp = time.monotonic(), utc()
+                    start_gate.set()
+                    pending_readers = readers
+                    tokens = {}
+                    for future in as_completed(reading.keys() | writing.keys()):
+                        model = reading[future] if future in reading else writing[future]
+                        try:
+                            value = future.result()
+                            if future in reading:
+                                read_end = max(read_end or start, value)
+                                pending_readers -= 1
+                                if not pending_readers:
+                                    done.set()
+                            elif value is None:
+                                raise RuntimeError("writer did not issue a config change")
+                            else:
+                                tokens[model] = value
+                        except Exception as exc:
+                            outcome = "error"
+                            with (self.output / "failure.log").open("a") as log:
+                                print(f"{utc()} {phase} {model}: {exc}", file=log)
+                            raise RuntimeError(f"{phase} {model}: {exc}") from exc
+                except BaseException:
+                    self.stop.set()
+                    raise
+                finally:
+                    done.set()
+                    start_gate.set()
+            outcome = "ok"
+            return tokens
+        finally:
+            end = read_end if outcome == "ok" else time.monotonic()
+            append_csv(
+                self.output / "phases.csv",
+                ("phase", "workers", "models", "start_utc", "seconds", "result"),
+                (phase, readers, len(models), stamp, f"{end - start:.6f}", outcome),
+            )
 
     def settle(self, model, phase, apps, token):
         target = self.target((self.output / f"{model}.uuid").read_text().strip())
@@ -271,17 +374,22 @@ class Pilot:
             raise RuntimeError("model still appears in controller inventory")
 
 
-def run(args):
-    clients = list(dict.fromkeys(args.clients or [1, min(2, args.models)]))
-    if any(not 1 <= jobs <= args.models for jobs in clients):
-        raise ValueError("--clients values must be between 1 and --models")
-    if args.models * (1 + args.sinks) > 64:
+def workload_apps(args, model_count):
+    if model_count * (1 + args.sinks) > 64:
         raise ValueError("pilot limit is 64 units")
     apps = {SOURCE: 1}
     if args.layout == "dense":
         apps["dummy-sink"] = args.sinks
     else:
         apps.update({f"dummy-sink-{i}": 1 for i in range(1, args.sinks + 1)})
+    return apps
+
+
+def run(args):
+    clients = list(dict.fromkeys(args.clients or [1, min(2, args.models)]))
+    if any(not 1 <= jobs <= args.models for jobs in clients):
+        raise ValueError("--clients values must be between 1 and --models")
+    apps = workload_apps(args, args.models)
 
     output = Path(tempfile.mkdtemp(prefix="juju-scale-", dir=args.output_parent))
     print(f"Results: {output}", flush=True)
@@ -323,8 +431,61 @@ def run(args):
     print(f"Workload passed; models retained for explicit cleanup: {output}")
 
 
+def attach(args):
+    models = [str(uuid.UUID(model)) for model in args.model_uuids]
+    if len(models) > 16 or len(models) != len(set(models)):
+        raise ValueError("expected one to 16 distinct workload model UUIDs")
+    apps = workload_apps(args, len(models))
+    clients = list(dict.fromkeys(args.clients_per_model))
+    output = Path(tempfile.mkdtemp(prefix="juju-scale-", dir=args.output_parent))
+    print(f"Results: {output}", flush=True)
+    pilot = Pilot(args, output)
+    controller = pilot.controller()
+    inventory = pilot.inventory()
+    for model in models:
+        entry = inventory.get(model, {})
+        if entry.get("is-controller") is not False or entry.get("type") != "lxd":
+            raise ValueError(f"{model}: expected an existing LXD workload model on {args.controller}")
+    run_id = uuid.uuid4()
+    (output / "run.json").write_text(json.dumps({
+        "id": str(run_id), "started_utc": utc(), "mode": "attach", "case": args.case,
+        "revision": args.revision, "juju": args.juju, "client_version": pilot.cli("version").strip(),
+        "controller": args.controller, "controller_details": controller,
+        "models": len(models), "model_names": [inventory[model]["short-name"] for model in models],
+        "model_uuids": models, "layout": args.layout, "apps_per_model": apps,
+        "clients_per_model": clients, "rounds_per_client": args.rounds,
+        "writers_per_model": int(bool(args.writes_per_second)),
+        "writes_per_second_per_model": args.writes_per_second,
+        "trials": args.trials, "trial_delay_s": args.trial_delay, "workload": "read",
+        "command_timeout_s": args.command_timeout, "ready_timeout_s": args.ready_timeout,
+        "source_revision": SOURCE_REVISION, "sink_revision": SINK_REVISION,
+    }, indent=2) + "\n")
+    check_workers = min(len(models), 4)
+    pilot.phase("preflight", models, check_workers, pilot.check_existing, apps)
+    for trial in range(args.trials):
+        if trial and args.trial_delay:
+            print(f"Waiting {args.trial_delay}s before trial {trial + 1}", flush=True)
+            time.sleep(args.trial_delay)
+        offset = trial % len(clients)
+        for i, count in enumerate(clients[offset:] + clients[:offset], trial * len(clients) + 1):
+            phase = f"load-read-{i}-m{count}"
+            # The benchmark charms report only the first 20 token characters.
+            tokens = pilot.concurrent_reads(phase, models, count, apps, f"{run_id.hex[:10]}-{i:x}")
+            if tokens:
+                settle = f"{phase}-settle"
+
+                def check(model):
+                    pilot.measure(settle, model, "wait-token", tokens[model],
+                                  pilot.converge, model, pilot.target(model), apps, tokens[model])
+
+                pilot.phase(settle, models, check_workers, check)
+    print(f"Workload passed; existing models retained: {output}")
+
+
 def cleanup(args):
     info = json.loads((args.results / "run.json").read_text())
+    if info.get("mode") == "attach":
+        raise ValueError("cleanup cannot destroy models from an attach run")
     if info["controller"] != args.controller:
         raise ValueError("controller name differs from the recorded target")
     pilot = Pilot(args, args.results)
@@ -356,36 +517,44 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
     measure = commands.add_parser("run", help="create and measure a disposable workload")
+    existing = commands.add_parser("attach", help="measure concurrent reads on existing workload models")
     clean = commands.add_parser("cleanup", help="time normal teardown of recorded models")
     report = commands.add_parser("summary", help="summarize operation latency as CSV")
-    for sub in (measure, clean):
+    for sub in (measure, existing, clean):
         sub.add_argument("--juju", required=True, help="path to the matching Juju client")
         sub.add_argument("--controller", required=True, help="registered disposable controller")
         sub.add_argument("--command-timeout", type=bounded(1, 900), default=120, metavar="SECONDS")
-    measure.add_argument("--case", required=True, choices=("upstream", "poc-dqlite", "poc-postgresql"))
-    measure.add_argument("--revision", required=True, help="source revision used to build client and agent")
-    measure.add_argument("--layout", choices=("dense", "wide"), default="dense")
+    for sub in (measure, existing):
+        sub.add_argument("--case", required=True, choices=("upstream", "poc-dqlite", "poc-postgresql"))
+        sub.add_argument("--revision", required=True, help="source revision used to build client and agent")
+        sub.add_argument("--layout", choices=("dense", "wide"), default="dense")
+        sub.add_argument("--sinks", type=bounded(1, 8), default=3, help="sink units per model")
+        sub.add_argument("--trials", type=bounded(1, 20), default=1,
+                         help="load sweeps reusing the same models, rotating client order each time")
+        sub.add_argument("--trial-delay", type=bounded(0, 3600), default=0, metavar="SECONDS",
+                         help="pause between load sweeps (excluded from load timing)")
+        sub.add_argument("--ready-timeout", type=bounded(1, 1800), default=900, metavar="SECONDS")
+        sub.add_argument("--output-parent", type=Path, help="existing parent for a private results directory")
     measure.add_argument("--models", type=bounded(1, 16), default=2)
-    measure.add_argument("--sinks", type=bounded(1, 8), default=3, help="sink units per model")
     measure.add_argument("--setup-workers", type=bounded(1, 4), default=2)
     measure.add_argument("--clients", type=bounded(1, 16), nargs="+", help="ordered load concurrency levels")
     measure.add_argument("--rounds", type=bounded(1, 50), default=10,
                          help="iterations per model per load phase")
     measure.add_argument("--workload", choices=("mixed", "read", "write", "split"), default="mixed",
                          help="mixed pairs, status only, config only, or alternating separate read/write phases")
-    measure.add_argument("--trials", type=bounded(1, 20), default=1,
-                         help="load sweeps reusing the same models, rotating client order each time")
-    measure.add_argument("--trial-delay", type=bounded(0, 3600), default=0, metavar="SECONDS",
-                         help="pause between load sweeps (excluded from load timing)")
-    measure.add_argument("--ready-timeout", type=bounded(1, 1800), default=900, metavar="SECONDS")
-    measure.add_argument("--output-parent", type=Path, help="existing parent for a private results directory")
+    existing.add_argument("--model-uuids", nargs="+", required=True, help="explicit existing workload model UUIDs")
+    existing.add_argument("--clients-per-model", type=bounded(1, 16), nargs="+", default=[1],
+                          help="ordered reader concurrency levels per model")
+    existing.add_argument("--rounds", type=bounded(1, 50), default=10, help="reads per client per phase")
+    existing.add_argument("--writes-per-second", type=write_rate, default=1.0,
+                          help="maximum write rate per model from one additional writer (default 1; 0 disables)")
     clean.add_argument("results", type=Path)
     clean.add_argument("--yes", action="store_true", required=True, help="confirm normal destruction")
     clean.add_argument("--destroy-timeout", type=bounded(1, 1800), default=900, metavar="SECONDS")
     report.add_argument("results", type=Path)
     args = parser.parse_args()
     try:
-        {"run": run, "cleanup": cleanup, "summary": summary}[args.action](args)
+        {"run": run, "attach": attach, "cleanup": cleanup, "summary": summary}[args.action](args)
     except KeyboardInterrupt:
         return 130
     except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
