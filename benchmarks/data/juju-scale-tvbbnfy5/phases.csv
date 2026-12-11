@@ -1,0 +1,3 @@
+phase,workers,models,start_utc,seconds,result
+setup,4,4,2026-12-11T14:25:43.466+00:00,82.286206,ok
+teardown,1,4,2026-12-11T15:10:21.605+00:00,33.559677,ok

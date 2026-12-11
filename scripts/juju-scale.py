@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 import json
 import math
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -46,6 +47,12 @@ def write_rate(value):
 
 def utc():
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+
+
+class CommandError(RuntimeError):
+    def __init__(self, message, output):
+        super().__init__(message)
+        self.output = output
 
 
 def append_csv(path, header, row):
@@ -94,6 +101,7 @@ class Pilot:
         self.output = output
         self.lock = threading.Lock()
         self.stop = threading.Event()
+        self.recoveries = {"config-lock": 0, "hook-error": 0}
 
     def cli(self, *args, timeout=None):
         if self.stop.is_set():
@@ -107,11 +115,154 @@ class Pilot:
             detail = (exc.stderr or b"").decode(errors="replace").strip()
             raise RuntimeError(f"juju {args[0]} timed out: {detail}") from exc
         if result.returncode:
-            raise RuntimeError(
+            raise CommandError(
                 f"juju {' '.join(args)} exited {result.returncode}:\n"
-                f"{result.stderr}{result.stdout}"
+                f"{result.stderr}{result.stdout}", result.stderr + result.stdout,
             )
         return result.stdout
+
+    def record_recovery(self, kind, model, detail):
+        with self.lock:
+            self.recoveries[kind] += 1
+            append_csv(
+                self.output / "recoveries.csv",
+                ("timestamp_utc", "kind", "model", "detail"),
+                (utc(), kind, model, detail),
+            )
+
+    def config_with_recovery(self, model, source, token):
+        timeout = getattr(self.args, "recovery_timeout", 0)
+        if not timeout:
+            return self.cli("config", "-m", self.target(model), source, f"token={token}")
+        deadline = time.monotonic() + timeout
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise RuntimeError(f"{source}: config lock recovery deadline exceeded")
+            try:
+                return self.cli("config", "-m", self.target(model), source, f"token={token}",
+                                timeout=min(remaining, self.args.command_timeout))
+            except CommandError as exc:
+                if "database is locked" not in exc.output.lower():
+                    raise
+                self.record_recovery("config-lock", model, f"{source}: {exc.output.strip()}")
+                if self.stop.wait(min(1, max(0, deadline - time.monotonic()))):
+                    raise RuntimeError("phase stopped") from exc
+
+    def is_locked_hook(self, instance, unit, workload, timeout):
+        match = re.fullmatch(
+            r'hook failed: "([^"]+)"(?: for ([a-z0-9]+(?:-[a-z0-9]+)*):'
+            r'([a-z0-9]+(?:-[a-z0-9]+)*))?', workload.get("message", ""),
+        )
+        if (not match or not workload.get("since")
+                or not re.fullmatch(r"juju-[a-z0-9]+-[0-9]+", instance)
+                or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*/[0-9]+", unit)):
+            return False
+        try:
+            since = datetime.strptime(workload["since"], "%d %b %Y %H:%M:%S%z")
+        except ValueError:
+            return False
+        deadline = time.monotonic() + timeout
+
+        def lxc(*args):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise RuntimeError("unit log lookup deadline exceeded")
+            try:
+                result = subprocess.run(
+                    ["lxc", "exec", instance, "--", *args], capture_output=True, text=True,
+                    timeout=min(remaining, self.args.command_timeout),
+                )
+            except subprocess.TimeoutExpired as exc:
+                raise RuntimeError(f"{unit}: unit log lookup timed out") from exc
+            if result.returncode:
+                raise RuntimeError(f"{unit}: unit log lookup failed: {result.stderr.strip()}")
+            return result.stdout
+
+        offset = lxc("date", "+%z").strip()
+        if not re.fullmatch(r"[+-][0-9]{4}", offset):
+            raise RuntimeError(f"{unit}: invalid machine time zone offset")
+        filename = f"/var/log/juju/unit-{unit.replace('/', '-')}.log"
+        raw = lxc("tail", "-n", "300", filename)
+        records = []
+        for index, line in enumerate(raw.splitlines()):
+            parts = line.split(" ", 5)
+            if len(parts) != 6 or parts[2] != "ERROR" or not parts[3].startswith("juju.worker.uniter"):
+                continue
+            timestamp = datetime.strptime(f"{parts[0]} {parts[1]} {offset}", "%Y-%m-%d %H:%M:%S %z")
+            if timestamp >= since:
+                records.append((timestamp, index, parts[3], parts[5]))
+        if not records:
+            return False
+        _, _, module, message = max(records)
+        if match.group(2):
+            if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*-relation-changed", match.group(1)):
+                return False
+            pattern = (r'resolver loop error: executing operation "run relation-changed '
+                       r'\([0-9]+; unit: '
+                       + re.escape(match.group(2)) + r'/[0-9]+\) hook" for '
+                       + re.escape(unit) + r': writing state: .*database is locked.*')
+            return module == "juju.worker.uniter" and bool(re.fullmatch(
+                pattern, message, flags=re.IGNORECASE,
+            ))
+        return (module == "juju.worker.uniter.operation"
+                and f'hook "{match.group(1)}"' in message
+                and "failed:" in message
+                and "database is locked" in message.lower())
+
+    def status_with_recovery(self, model, target, timeout):
+        recovery_timeout = getattr(self.args, "recovery_timeout", 0)
+        deadline = time.monotonic() + timeout
+        recovery_deadline = None
+        recorded = set()
+        while True:
+            remaining = deadline - time.monotonic()
+            if recovery_deadline is not None:
+                remaining = min(remaining, recovery_deadline - time.monotonic())
+            if remaining <= 0:
+                raise RuntimeError("unit hook recovery deadline exceeded")
+            raw = self.cli("status", "-m", target, "--format=json",
+                           timeout=min(remaining, self.args.command_timeout))
+            if not recovery_timeout:
+                return raw
+            status = json.loads(raw)
+            applications = status["applications"] or {}
+            errors = []
+            for app in applications.values():
+                for name, unit in (app.get("units") or {}).items():
+                    agent = unit.get("juju-status", {})
+                    workload = unit.get("workload-status", {})
+                    if agent.get("current") == "error" or "status-error" in unit:
+                        raise RuntimeError(f"{name}: unexpected unit or status error")
+                    if workload.get("current") == "error":
+                        message = workload.get("message", "")
+                        if not message.startswith("hook failed:"):
+                            return raw
+                        errors.append((name, workload))
+            if not errors:
+                return raw
+            if recovery_deadline is None:
+                recovery_deadline = time.monotonic() + recovery_timeout
+            for name, workload in errors:
+                remaining = min(deadline, recovery_deadline) - time.monotonic()
+                app_name = name.rsplit("/", 1)[0]
+                unit = applications[app_name]["units"][name]
+                machine = (status.get("machines") or {}).get(unit.get("machine"), {})
+                instance = machine.get("instance-id", "")
+                if remaining <= 0 or not self.is_locked_hook(
+                        instance, name, workload, min(remaining, self.args.command_timeout)):
+                    (self.output / f"{model}.status.json").write_text(raw)
+                    raise RuntimeError(f"{name}: hook error not confirmed as database locked")
+                identity = (name, workload["message"], workload["since"])
+                if identity not in recorded:
+                    self.record_recovery("hook-error", model, f"{name}: {workload['message']}")
+                    recorded.add(identity)
+            remaining = min(deadline, recovery_deadline) - time.monotonic()
+            if remaining <= 0:
+                raise RuntimeError("unit hook recovery deadline exceeded: "
+                                   + "; ".join(name for name, _ in errors))
+            if self.stop.wait(min(2, remaining)):
+                raise RuntimeError("phase stopped")
 
     def target(self, model):
         return f"{self.args.controller}:{model}"
@@ -266,8 +417,7 @@ class Pilot:
     def converge(self, model, target, shape, tokens=None):
         deadline = time.monotonic() + self.args.ready_timeout
         while (remaining := deadline - time.monotonic()) > 0:
-            raw = self.cli("status", "-m", target, "--format=json",
-                           timeout=min(remaining, self.args.command_timeout))
+            raw = self.status_with_recovery(model, target, remaining)
             (self.output / f"{model}.status.json").write_text(raw)
             if self.snapshot_ready(raw, shape, tokens):
                 return
@@ -275,7 +425,7 @@ class Pilot:
         raise RuntimeError("convergence deadline exceeded; see saved status")
 
     def read_status(self, model, target, shape):
-        raw = self.cli("status", "-m", target, "--format=json")
+        raw = self.status_with_recovery(model, target, self.args.command_timeout)
         applications = json.loads(raw)["applications"] or {}
         units = {name: app.get("units") or {} for name, app in applications.items()}
         if ({name: len(members) for name, members in units.items()}
@@ -350,8 +500,8 @@ class Pilot:
                 token = (f"{token_prefix}-{index:x}-{step:x}" if shape.paired
                          else f"{token_prefix}-{step:x}")
                 label = f"{source}={token}" if shape.paired else token
-                self.measure(phase, model, "config", label, self.cli,
-                             "config", "-m", self.target(model), source, f"token={token}")
+                self.measure(phase, model, "config", label,
+                             self.config_with_recovery, model, source, token)
                 done.wait(max(0, 1 / self.args.writes_per_second - (time.monotonic() - started)))
             return token
 
@@ -541,6 +691,7 @@ def attach(args):
         **({"writes_per_second_per_writer": args.writes_per_second} if shape.paired else {}),
         "trials": args.trials, "trial_delay_s": args.trial_delay, "workload": "read",
         "command_timeout_s": args.command_timeout, "ready_timeout_s": args.ready_timeout,
+        "recovery_timeout_s": args.recovery_timeout,
         "source_revision": SOURCE_REVISION, "sink_revision": SINK_REVISION,
     }, indent=2) + "\n")
     check_workers = min(len(models), 4)
@@ -563,7 +714,11 @@ def attach(args):
                                   pilot.converge, model, pilot.target(model), shape, tokens[model])
 
                 pilot.phase(settle, models, check_workers, check)
-    print(f"Workload passed; existing models retained: {output}")
+    if any(pilot.recoveries.values()):
+        print(f"Workload completed with recoveries {pilot.recoveries}; "
+              f"existing models retained: {output}")
+    else:
+        print(f"Workload passed; existing models retained: {output}")
 
 
 def cleanup(args):
@@ -634,6 +789,9 @@ def main():
     existing.add_argument("--rounds", type=bounded(1, 50), default=10, help="reads per client per phase")
     existing.add_argument("--writes-per-second", type=write_rate, default=1.0,
                           help="maximum rate per source writer (default 1; 0 disables all writers)")
+    existing.add_argument("--recovery-timeout", type=bounded(0, 300), default=0, metavar="SECONDS",
+                          help="retry locked config calls and wait for confirmed locked hooks "
+                               "within this limit (default 0, disabled)")
     clean.add_argument("results", type=Path)
     clean.add_argument("--yes", action="store_true", required=True, help="confirm normal destruction")
     clean.add_argument("--destroy-timeout", type=bounded(1, 1800), default=900, metavar="SECONDS")

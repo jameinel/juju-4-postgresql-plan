@@ -1,7 +1,7 @@
 # Raw Juju scale benchmark data
 
 [`data/`](data/) preserves the original `operations.csv` and `phases.csv`
-for 31 harness runs, including completed sweeps, pilots, and failed setup
+for 46 harness runs, including completed sweeps, pilots, and failed setup
 attempts. Paths retain their original run directory names.
 [`runs.csv`](data/runs.csv) indexes the directories and records the
 allowlisted harness settings. Older runs without explicit workload and
@@ -15,7 +15,28 @@ Raw logs, status snapshots, bootstrap config, and URLs are not archived here.
 | 16 models, three controllers, split | [dqlite](data/bench-ha-25819-20261209-z0a6wl/bench-dqlite-3-16-KpEkyr/), [PostgreSQL](data/bench-ha-25819-20261209-z0a6wl/bench-pg-3-16-max224-nh7WvD/) | The PostgreSQL database has one primary and no replicas |
 | 16 models, three controllers, PostgreSQL capacity attempt | [112-connection attempt](data/bench-ha-25819-20261209-z0a6wl/bench-pg-3-16-7yjyAb/) | Setup failed before timed load |
 | 16 models, three controllers, replicated PostgreSQL | [First attempt](data/bench-pg-replicated-25819-20261210-CdPTIY/) | Setup failed before timed load; no replication throughput result |
+| Four models, four pairs each | [dqlite and PR 424](data/scale-paired-dqlite-20261211-W3ipfY/), [PostgreSQL pool sweep](data/scale-paired-pool-sweep-20261211-VFsVsK/) | [Stage 10 results and caveats](../stages/10-ha.md#four-models-with-four-independent-pairs-each-2026-12-11-utc) |
 | Earlier scales and correctness pilots | [`runs.csv`](data/runs.csv) | See [Stage 9](../stages/09-bootstrap.md) and [Stage 10](../stages/10-ha.md) |
+
+The paired 4x4 load runs use four readers and four paced writers per
+model, targeting one config/s per writer, 30 reads per reader, five trials
+and 60-second pauses. The
+`clients` and `rounds_per_model` index fields are blank for these runs
+because they describe per-client rather than per-model settings.
+PostgreSQL used pool limits 1, 2 and 3. The dqlite archive includes stock
+single-controller and HA runs, PoC HA, stock HA with multithread enabled,
+and stock HA with go-dqlite PR 424. The multithread run's
+`recoveries.csv` records one retried config lock; PoC and PR recovery-enabled
+runs recorded none. Incomplete load runs are not archived.
+
+| Paired 4x4 run | Data |
+|---|---|
+| Stock dqlite, one controller | [`juju-scale-emndcim_`](data/scale-paired-dqlite-20261211-W3ipfY/juju-scale-emndcim_/) |
+| Stock dqlite HA | [`juju-scale-q6k91vdo`](data/scale-paired-dqlite-20261211-W3ipfY/juju-scale-q6k91vdo/) |
+| PoC dqlite HA | [`juju-scale-10gl8k5q`](data/scale-paired-dqlite-20261211-W3ipfY/juju-scale-10gl8k5q/) |
+| Stock dqlite HA, multithread | [`juju-scale-zpdxo9q8`](data/scale-paired-dqlite-20261211-W3ipfY/juju-scale-zpdxo9q8/) |
+| Stock dqlite HA, PR 424 | [`juju-scale-bk8a9i64`](data/scale-paired-dqlite-20261211-W3ipfY/juju-scale-bk8a9i64/) |
+| PostgreSQL HA, pool limits 1/2/3 | [`pool-1`](data/scale-paired-pool-sweep-20261211-VFsVsK/pool-1/), [`pool-2`](data/scale-paired-pool-sweep-20261211-VFsVsK/pool-2/), [`pool-3`](data/scale-paired-pool-sweep-20261211-VFsVsK/pool-3/) |
 
 Use the **phase** wall time, not the sum of operation times, for
 throughput. A completed 16-model split phase times 480 calls of one kind

@@ -1,0 +1,3 @@
+timestamp_utc,kind,model,detail
+2026-12-11T23:02:16.410+00:00,config-lock,39795ea7-9ca6-429a-88a8-ad70a720fd65,"dummy-source-d: ERROR updating application config: max duration exceeded: upserting config: database is locked
+{}"

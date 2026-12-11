@@ -30,3 +30,18 @@ run,case,revision,layout,base,models,setup_workers,clients,rounds_per_model,tria
 "bench-single-split-25819-20261210-QGopPK/dqlite/juju-scale-71n85qem","poc-dqlite","25819a65ce24a1e02f98f692e1134fa081268cdc","dense","ubuntu@22.04",16,1,"16 8 4 2 1",30,5,60,"split",6,7
 "bench-single-split-25819-20261210-QGopPK/postgresql/juju-scale-hmh7xcw0","poc-postgresql","25819a65ce24a1e02f98f692e1134fa081268cdc","dense","ubuntu@22.04",16,1,"16 8 4 2 1",30,5,60,"split",6,7
 "bench-stock-41-16-20261208/juju-scale-abd_ricb","upstream","11bc591cad40ddbaba5e41cf28c0cdd2f4d517ce","dense","ubuntu@22.04",16,2,"16 8 4 2 1",10,1,0,"mixed",6,7
+"juju-scale-tvbbnfy5","poc-postgresql","e61b01df84","paired","ubuntu@22.04",4,4,,,1,0,"setup-only",6,7
+"scale-paired-pool-sweep-20261211-VFsVsK/pool-1/juju-scale-w15bjh6i","poc-postgresql","e61b01df84","paired","ubuntu@22.04",4,,,,5,60,"read",6,7
+"scale-paired-pool-sweep-20261211-VFsVsK/pool-2/juju-scale-zs2nyvuv","poc-postgresql","e61b01df84","paired","ubuntu@22.04",4,,,,5,60,"read",6,7
+"scale-paired-pool-sweep-20261211-VFsVsK/pool-3/juju-scale-at2x2q8p","poc-postgresql","e61b01df84","paired","ubuntu@22.04",4,,,,5,60,"read",6,7
+"scale-paired-dqlite-20261211-W3ipfY/juju-scale-cqud7y_f","poc-dqlite","e61b01df84db9e67d97879c01e0ad5949842d1c5","paired","ubuntu@22.04",4,4,,,1,0,"setup-only",6,7
+"scale-paired-dqlite-20261211-W3ipfY/juju-scale-0cmovypf","upstream","3925cd2e70af71d6d237f9a803da91e19a63f4cd","paired","ubuntu@22.04",4,4,,,1,0,"setup-only",6,7
+"scale-paired-dqlite-20261211-W3ipfY/juju-scale-h3acef4k","upstream","3925cd2e70af71d6d237f9a803da91e19a63f4cd","paired","ubuntu@22.04",4,4,,,1,0,"setup-only",6,7
+"scale-paired-dqlite-20261211-W3ipfY/juju-scale-pvw78kh1","upstream","3925cd2e70af71d6d237f9a803da91e19a63f4cd","paired","ubuntu@22.04",4,4,,,1,0,"setup-only",6,7
+"scale-paired-dqlite-20261211-W3ipfY/juju-scale-606jam9s","poc-dqlite","e61b01df84db9e67d97879c01e0ad5949842d1c5","paired","ubuntu@22.04",4,4,,,1,0,"setup-only",6,7
+"scale-paired-dqlite-20261211-W3ipfY/juju-scale-i1b0z56u","upstream","3925cd2e70af71d6d237f9a803da91e19a63f4cd","paired","ubuntu@22.04",4,4,,,1,0,"setup-only",6,7
+"scale-paired-dqlite-20261211-W3ipfY/juju-scale-emndcim_","upstream","3925cd2e70af71d6d237f9a803da91e19a63f4cd","paired","ubuntu@22.04",4,,,,5,60,"read",6,7
+"scale-paired-dqlite-20261211-W3ipfY/juju-scale-q6k91vdo","upstream","3925cd2e70af71d6d237f9a803da91e19a63f4cd","paired","ubuntu@22.04",4,,,,5,60,"read",6,7
+"scale-paired-dqlite-20261211-W3ipfY/juju-scale-bk8a9i64","upstream","3925cd2e70af71d6d237f9a803da91e19a63f4cd","paired","ubuntu@22.04",4,,,,5,60,"read",6,7
+"scale-paired-dqlite-20261211-W3ipfY/juju-scale-10gl8k5q","poc-dqlite","e61b01df84db9e67d97879c01e0ad5949842d1c5","paired","ubuntu@22.04",4,,,,5,60,"read",6,7
+"scale-paired-dqlite-20261211-W3ipfY/juju-scale-zpdxo9q8","upstream","3925cd2e70af71d6d237f9a803da91e19a63f4cd","paired","ubuntu@22.04",4,,,,5,60,"read",6,7

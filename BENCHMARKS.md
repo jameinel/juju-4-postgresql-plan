@@ -115,8 +115,10 @@ python3 scripts/juju-scale.py run \
   --layout dense --models 2 --sinks 3 --clients 1 2
 ```
 
-Set `RESULTS` to the printed directory. Preserve it outside the checkout
-and keep it private. After inspecting the target and results, explicitly
+Set `RESULTS` to the printed directory. Preserve the complete results
+outside the checkout and keep them private; the allowlisted CSV archive is
+described in [benchmarks/README.md](benchmarks/README.md). After inspecting
+the target and results, explicitly
 time normal teardown. It only targets recorded model UUIDs on the same
 controller UUID. If an interrupted creation left a model without a
 recorded UUID, identify it manually rather than using a name-based cleanup.
@@ -195,6 +197,21 @@ per writer, not a guarantee: a slow config call can lower the achieved
 rate. Set it to `0` for read-only measurements. Writers change the
 dummy-source token and leave the final value in place. Do not run
 overlapping benchmarks against the same models.
+
+For an exploratory run that includes recovery costs, add
+`--recovery-timeout 90`. This retries a `config` command only when its
+error contains `database is locked`. A unit hook error is tolerated only
+when its current status and the latest relevant error in its workload
+container's unit log confirm that same lock error. This check uses
+`lxc exec` and requires access to the local LXD daemon. Other or
+unconfirmed errors still stop the run.
+Retries and recovery waits count in operation times. Read phase timing
+ends with the last read, so any remaining writer recovery is part of the
+excluded writer drain. `recoveries.csv` records lock retries and observed
+hook errors; concurrent readers can record the same unit error more than
+once.
+All final tokens must still converge. Report recovered errors alongside
+the results, separately from a clean run.
 
 Read throughput is `models × clients per model × rounds / phase seconds`.
 `phases.csv` counts only readers in `workers` and times reads through the
