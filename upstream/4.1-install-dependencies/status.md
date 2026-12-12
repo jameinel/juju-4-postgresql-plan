@@ -4,6 +4,142 @@
 
 ## Current state and next actions
 
+2026-12-12: local, origin and PR #23838 head are `8aae69f20c`.
+The code worktree is clean. GitHub reports the PR open, mergeable, blocked
+and requiring review; checks including the static-analysis `Checks` job are
+still running or queued. No post-merge govulncheck result is established.
+The published description matches `pr.md`.
+
+The coordinator has already replied to Simon about the
+[shared dependency graph](https://github.com/juju/juju/pull/23838#discussion_r4893388369)
+and [license classifier changes](https://github.com/juju/juju/pull/23838#discussion_r4893884880).
+The separate prepared reply was not posted and overlaps those replies;
+review it before any further publication. The coordinator wants to discuss
+`go tool gci` versus PATH-selected gci on the PR. Monitor CI and obtain
+review; no additional reply or thread resolution is approved.
+
+### Earlier 2026-12-11 upstream merge
+
+2026-12-11 upstream merge: fetched `juju/juju:4.1` at `a583f966cc`
+and merged it as `8aae69f20c`, preserving the published branch history.
+With coordinator approval, pushed the merge and verified origin and PR
+head at `8aae69f20c`; GitHub reports the PR mergeable but blocked. The
+published description remains unchanged. The merge resolved `go.mod` and
+`go.sum`, retaining Go 1.27.5,
+upstream's x/net v0.64.0 and OpenTelemetry v1.47.0 updates, and the tool
+dependencies. The worktree is clean.
+
+`make go-build`, isolated `go install tool`, module verification and tidy,
+the focused tool-failure regression, license analysis, and golangci-lint
+passed with Go 1.27.5. A pre-check run passed its stages through txncheck.
+It unintentionally started govulncheck because `STATIC_ANALYSIS=0` is
+nonempty and therefore enables static analysis; it was stopped. The full
+pre-check did not complete and post-merge vulnerability results are not
+known. Earlier results apply to the prior Go 1.27.4 head, not this merge.
+
+Next: monitor CI, including govulncheck. The current published PR description
+still describes the tool change; the unpublished Simon reply identifies
+earlier vulnerability findings as pre-merge evidence. Discuss the choice of
+`go tool gci` versus PATH-selected gci on the PR if approved.
+
+### Earlier 2026-12-11 publication
+
+2026-12-11 publication: with coordinator approval, pushed `1d78e3983a`
+to `jameinel/juju:4.1-install-dependencies` and updated PR #23838 with the
+approved `pr.md`. The remote and PR head match the commit, and the
+published description matches the draft byte-for-byte. Simon's prepared
+reply was not approved or posted; review threads remain unresolved. The
+coordinator is uncertain whether `go tool gci` is preferable to a
+user-installed `gci` and intends to discuss that on the PR. Leave the
+planning artifacts uncommitted pending the review response.
+
+### Earlier 2026-12-11 handoff
+
+2026-12-11 handoff: local head `1d78e3983a` is one commit ahead of
+`jameinel/juju:4.1-install-dependencies` and PR #23838, both verified at
+`57e2ea08c3`. The Go tool stanza migration is committed locally. The
+worktree is clean; no push or publication has been approved. The updated
+`pr.md` and `reply-simon-tools-2026-12-11.md` are unpublished planning
+artifacts and remain uncommitted pending approval.
+
+Fresh Ubuntu 24.04 container QA passed the full `make install-dependencies`,
+verified all six tool versions and rejected incompatible yq. Repeated
+Go-tool installation succeeded with existing Go binaries and replaced an
+ELF fixture. A shell-script fixture was preserved when Go explicitly
+refused to overwrite a non-object file. The named QA container and checkout
+mount were removed. Go can replace existing binaries but does not replace
+every same-named executable.
+
+`make go-build`, GCE provider and Google client tests, `go mod verify`,
+ShellCheck, direct shfmt for changed scripts, and compiled txncheck passed.
+Full static analysis passed licence, golangci-lint, tidy, fanout and
+txncheck, but govulncheck reported GO-2026-6238, 6974, 7037, 7038, 7039,
+7049, 7051 and 7052. The affected module versions and Go version match the
+original graph, but baseline reachability is unverified. Per the
+coordinator's preference, do not repeat the expensive local scan by default;
+CI remains responsible for checking it. The pre-existing shfmt suite issue
+described below limits its coverage.
+
+Next: seek explicit approval for the push, PR-body edit and Simon reply,
+each with the exact content and destination; verify the remote before any
+approved push. Do not resolve review threads without separate approval.
+
+### Earlier 2026-12-11 progress
+
+2026-12-11: the coordinator authorized session
+`8e4ff05b-06c0-4d96-8b5a-97c2496d6122` to take over this branch and
+record. Simon requested declaring the six Go development tools in `go.mod`.
+The coordinator agreed to use `go tool` for repository checks and
+`go install tool` in `make install-dependencies`, accepting that it may replace
+same-named GOBIN binaries. Examine shared dependency changes and avoid
+unnecessary duplication. Local and PR head: `57e2ea08c3`. Implementation,
+validation, review artifacts and publication approval remain outstanding.
+
+An exploratory `go get -tool` in this worktree added the six tools to the
+root module. Before tidy, `go list -m all` grew from 671 to 949 modules,
+and existing shared dependencies were upgraded. In particular,
+golangci-lint v2.14.0 depends on gosec v2.29.0, which requires Google API
+v0.293.0 and cloud auth v0.23.2; Juju uses both at v0.289.0 and v0.22.0
+respectively. The Makefile and consumers have not been changed. The
+uncommitted go.mod and go.sum changes are exploratory, pending a coordinator
+decision on the root-module graph. `go tool golangci-lint --version` reported
+2.14.0 with Go 1.27.4. Scanner v1.8.0 was selected provisionally because
+v1.11.0 requires upgrading the existing x/tools v0.51.0 to v0.54.0.
+
+The coordinator accepted necessary shared upgrades, but not capricious
+ones. The tidied root graph has 915 modules. A direct tool build exposed
+an incompatibility: golangci-lint requires `otiai10/copy` v1.14.0, while
+go-licenses v1.6.0 does not compile against it. Switched provisionally to
+go-licenses v2.0.1. Isolated GOBIN installation and repeat succeeded,
+including replacement of an existing test executable and host builds
+with GOARCH set to arm64. GCE provider and Google client tests passed.
+ShellCheck, shfmt, go mod verify and the focused scanner-failure tests
+passed.
+
+`STATIC_ANALYSIS=1 make pre-check` stops at the v2 licence checker:
+Oracle's existing dual Apache-2.0/UPL-1.0 SDK is reported under both
+licences, and the existing gc-compat-tc replacement is reported as
+BSD-0-Clause. The previous v1 checker passed the unchanged allowlist and
+reported only Apache-2.0 and 0BSD respectively. Adding UPL-1.0 would
+widen the global policy, so this needs the coordinator's decision. Full
+static analysis, clean-container QA, commit, review drafts and publication
+approvals remain outstanding.
+
+The coordinator approved BSD-0-Clause and UPL-1.0 for the allowlist. The
+v2 checker has no per-library licence-selection option: it rejects each
+disallowed detected licence. Oracle's actual LICENSE.txt explicitly offers
+Apache-2.0 or UPL-1.0. UPL is an OSI-approved permissive licence that the
+FSF describes as GPL-compatible; the alternative was an SDK-specific
+exception. With both names allowed, the licence check passed. The full
+pre-check passed through module-built golangci-lint and stopped at
+`run_go_tidy`: it compares go.sum with HEAD, which predates this uncommitted
+dependency update. The remaining checks must be run after committing.
+
+The existing shell formatter check only searches `tests/tmp` paths and
+reports success when no matching scripts exist. This predates the branch;
+direct shfmt and ShellCheck on the changed scripts passed, but the suite's
+reported shfmt success does not establish repository-wide formatting.
+
 2026-11-18 CI investigation: the
 [documentation build](https://github.com/juju/juju/actions/runs/44349342389/job/134964325711)
 failed importing `drawsvg` 2.5.0 with `NameError: SyncedAnimationConfig`.

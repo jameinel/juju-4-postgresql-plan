@@ -1,22 +1,25 @@
-`make install-dependencies` omits tools used for builds, tests and static
-analysis. The Makefile requires Go to evaluate build targets, so install Go
-before running it rather than attempting to install Go from the Makefile.
+`make install-dependencies` omits development tools used by the build and
+static analysis. Require Go before invoking Make, install the missing system
+packages and declare the Go tools in `go.mod`.
 
-Install the missing system packages and Go development tools. Leave Go
-toolchain selection to Go and its `go.mod` handling. Preserve Go tools
-already on `PATH` and add the configured Go binary directory to the
-static-analysis `PATH`. Check that the selected yq supports the JSON input
-and output syntax used by the tests and that golangci-lint is version
-2.14.x. Fail with a hint rather than overwrite incompatible existing
-binaries. Report a failed yq snap installation or a missing yq on PATH
-separately from an incompatible yq.
+`make install-dependencies` installs the declared Go tools using
+`go install tool`. This uses the module's selected versions and can replace
+same-named binaries in GOBIN; Go refuses to overwrite non-object files.
+Repository checks use `go tool`, so they do not depend on PATH-selected tool
+versions. Keep the yq capability check and report installation failures
+explicitly.
+
+The tools share the application's module graph. golangci-lint's dependencies
+raise some existing Go module versions; go-licenses v2 is needed to compile
+against the selected shared dependencies. Allow BSD-0-Clause and UPL-1.0 in
+the license check. The existing Oracle SDK offers Apache-2.0 or UPL-1.0.
 
 ## Checklist
 
 - [x] Code style: imports ordered, good names, simple structure, etc
 - [ ] ~Comments saying why design decisions were made~
 - [ ] ~Go unit tests, with comments saying what you're testing~
-- [ ] ~Integration tests, with comments saying what you're testing~
+- [x] Integration tests, with comments saying what you're testing
 - [ ] ~doc.go added or updated in changed packages~
 
 ## QA steps
@@ -38,7 +41,7 @@ lxc exec juju-deps-qa -- snap refresh
 lxc exec juju-deps-qa -- snap install go --classic
 ```
 
-Go and make are prerequisites. Run the dependency target as the container's
+Go and Make are prerequisites. Install the dependencies as the container's
 Ubuntu user:
 
 ```sh
@@ -47,94 +50,62 @@ lxc exec juju-deps-qa --user 1000 --group 1000 \
   make install-dependencies
 ```
 
-The target should install system packages and the missing Go tools, then
-complete successfully. It prints the Go binary directory to add to the
-shell's `PATH`.
-
-Check the installed tools:
+The target should complete, installing system packages and all six Go tools.
+Check the installed tools and the versions selected by the module:
 
 ```sh
 lxc exec juju-deps-qa --user 1000 --group 1000 \
   --env HOME=/home/ubuntu --cwd /home/ubuntu/juju -- bash -c '
-    export PATH="$PATH:$HOME/go/bin"
-    for tool in gcc jq shellcheck yq golangci-lint gci stress shfmt \
-      go-licenses govulncheck; do
-      command -v "$tool" || exit 1
+    set -e
+    gobin="$(go env GOBIN)"
+    if [ -z "$gobin" ]; then gobin="$(go env GOPATH)/bin"; fi
+    for tool in gcc jq shellcheck yq; do
+      command -v "$tool"
     done
-    golangci-lint --version
-    yq --version
+    for tool in golangci-lint gci stress shfmt go-licenses govulncheck; do
+      test -x "$gobin/$tool"
+      go version -m "$gobin/$tool"
+    done
+    go tool golangci-lint --version
+    go tool go-licenses check --help
   '
 ```
 
-Each tool should be found, golangci-lint should report version 2.14.x,
-and yq should report version 4. Run the setup again and check that it
-does not replace the Go tools:
+All six binaries should exist, their module versions should match `go.mod`,
+and golangci-lint should report 2.14.x. `go tool` should work without GOBIN
+on PATH. In this disposable container, verify that rerunning just the Go-tool
+installation target replaces an existing same-named executable:
 
 ```sh
 lxc exec juju-deps-qa --user 1000 --group 1000 \
   --env HOME=/home/ubuntu --cwd /home/ubuntu/juju -- bash -c '
     set -e
-    before=$(sha256sum "$HOME"/go/bin/{golangci-lint,gci,stress,shfmt,go-licenses,govulncheck})
-    make install-dependencies
-    after=$(sha256sum "$HOME"/go/bin/{golangci-lint,gci,stress,shfmt,go-licenses,govulncheck})
-    test "$before" = "$after"
-    echo "Go tool binaries unchanged"
+    gobin="$(go env GOBIN)"
+    if [ -z "$gobin" ]; then gobin="$(go env GOPATH)/bin"; fi
+    cp /usr/bin/false "$gobin/gci"
+    make install-development-go-tools
+    "$gobin/gci" --version
   '
 ```
 
-The second run should succeed and print `Go tool binaries unchanged`.
-
-Check that incompatible tools on `PATH` are rejected without replacing them:
+The repeated install should succeed and `gci --version` should work. Go
+refuses to overwrite a non-object file, such as a shell script, at the same
+path. Check that an incompatible yq is rejected:
 
 ```sh
 lxc exec juju-deps-qa --user 1000 --group 1000 \
   --env HOME=/home/ubuntu --cwd /home/ubuntu/juju -- bash -c '
     set -e
-    tmp=$(mktemp -d)
+    tmp="$(mktemp -d)"
     ln -s /usr/bin/true "$tmp/yq"
-    ln -s /usr/bin/true "$tmp/golangci-lint"
-    export PATH="$tmp:$PATH"
-    if make install-snap-dependencies; then exit 1; fi
-    if make install-development-go-tools; then exit 1; fi
-    test -L "$tmp/yq" && test -L "$tmp/golangci-lint"
-    rm "$tmp/yq" "$tmp/golangci-lint"
+    if PATH="$tmp:$PATH" make install-snap-dependencies; then exit 1; fi
+    rm "$tmp/yq"
     rmdir "$tmp"
-    echo "Incompatible tools rejected and preserved"
   '
 ```
 
-Both targets should report incompatible tools, and the final line should
-confirm that the existing executables were preserved.
-
-Check yq installation failures without invoking sudo or changing the
-installed tools:
-
-```sh
-lxc exec juju-deps-qa --user 1000 --group 1000 \
-  --env HOME=/home/ubuntu --cwd /home/ubuntu/juju -- bash -c '
-    export PATH=/snap/go/current/bin:/usr/bin:/bin
-    if command -v yq >/dev/null; then
-      echo "This check requires yq to be absent from /usr/bin and /bin" >&2
-      exit 1
-    fi
-    sudo() { return 1; }
-    export -f sudo
-    if make install-snap-dependencies SHELL=/bin/bash; then
-      exit 1
-    fi
-    sudo() { return 0; }
-    export -f sudo
-    if make install-snap-dependencies SHELL=/bin/bash; then
-      exit 1
-    fi
-  '
-```
-
-The first invocation should report `Failed to install the yq snap`; the
-second should report `yq was installed but is not on PATH`. Neither should
-report an incompatible yq.
-
-Remove the disposable container:
+The target should report an incompatible yq without replacing the executable.
+Remove the disposable container after QA:
 
 ```sh
 lxc config device remove juju-deps-qa checkout
