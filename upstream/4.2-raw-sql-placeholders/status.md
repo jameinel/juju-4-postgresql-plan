@@ -6,7 +6,43 @@
 
 ## Current state and next actions
 
-User-directed rebuild on 2026-12-06 by session
+On 2026-12-11, `main` advanced again after the approved push. Local merge
+`161647626a8d6d51f0a5da2482ce50ddfc27863f` integrates
+`f6c2211c82913b83d22c6842d6a928542215c649`, resolves recovery test
+conflicts and numbers new recovery, generation and removal test SQL.
+The user approved the additional push; the remote branch was verified at
+`161647626a8d6d51f0a5da2482ce50ddfc27863f`.
+
+On that merged tree, the recovery, generation and removal state suites
+passed with `-race -count=1` on SQLite and real dqlite. The recovery replay
+test passed with both builds; real-dqlite race stress completed 24 runs
+without failures before the expected 31-second timeout. The full-tree
+placeholder checker, scoped golangci-lint, txncheck, gci and
+`git diff --check` passed. Full pre-check was not repeated after its
+licence-check failure described below.
+
+User-directed takeover on 2026-12-11 by session
+`232d3a7c-b42f-4cb3-96e6-cebc7a0ecd73`. Local merge commit
+`48c0dbd3fe8f1d28de3051b59ecded813c0ecf1b` integrates upstream `main`
+at `044e96c7aa3c1a53c30f8ac42501853f6dc266ff`. The sole conflict was
+resolved by retaining main's deletion of tests for the removed
+`IsControllerCharm` method while preserving remaining numbered parameters.
+The user approved the push on 2026-12-11; the remote branch was verified at
+`48c0dbd3fe8f1d28de3051b59ecded813c0ecf1b`. GitHub's PR API initially
+still reported the previous head, `40d5160981`, immediately after the push.
+
+On the merged tree, Go 1.27.5 SQLite race tests passed for
+`./domain/application/state` and `./scripts/sqlplaceholdercheck`. The
+`TestCharmStateSuite` race tests passed through `make run-go-tests` using
+the system dqlite 1.18.8 library. The full-tree placeholder scan, scoped
+application-state golangci-lint, txncheck, gci and `git diff --check`
+passed. `STATIC_ANALYSIS=1 make pre-check` stopped at the licence check:
+`go-licenses` reported missing module information for standard-library
+packages and failed to load dependencies. Later pre-check stages were not
+run. Functional controller QA and the earlier CI bootstrap investigation
+remain outstanding.
+
+Previously, a user-directed rebuild on 2026-12-06 by session
 `7b8c7af9-70a1-4638-9d47-52a261fb955c`. Branch
 `4.2-raw-sql-placeholders`, worktree `../4.2-raw-sql-placeholders`.
 Target: upstream `main` (4.2), base
