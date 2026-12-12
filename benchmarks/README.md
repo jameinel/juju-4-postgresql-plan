@@ -1,7 +1,7 @@
 # Raw Juju scale benchmark data
 
 [`data/`](data/) preserves the original `operations.csv` and `phases.csv`
-for 51 harness runs, including completed sweeps, pilots, and failed setup
+for 52 harness runs, including completed sweeps, pilots, and failed setup
 attempts. Paths retain their original run directory names.
 [`runs.csv`](data/runs.csv) indexes the directories and records the
 allowlisted harness settings. Older runs without explicit workload and
@@ -14,7 +14,7 @@ Raw logs, status snapshots, bootstrap config, and URLs are not archived here.
 | 16 models, one controller, split | [dqlite and PostgreSQL](data/bench-single-split-25819-20261210-QGopPK/) | [Matched Stage 10 table](../stages/10-ha.md#single-controller-split-baseline-2026-12-10-utc) |
 | 16 models, three controllers, split | [dqlite](data/bench-ha-25819-20261209-z0a6wl/bench-dqlite-3-16-KpEkyr/), [PostgreSQL](data/bench-ha-25819-20261209-z0a6wl/bench-pg-3-16-max224-nh7WvD/) | The PostgreSQL database has one primary and no replicas |
 | 16 models, three controllers, PostgreSQL capacity attempt | [112-connection attempt](data/bench-ha-25819-20261209-z0a6wl/bench-pg-3-16-7yjyAb/) | Setup failed before timed load |
-| 16 models, three controllers, replicated PostgreSQL | [First attempt](data/bench-pg-replicated-25819-20261210-CdPTIY/) | Setup failed before timed load; no replication throughput result |
+| 16 models, three controllers, replicated PostgreSQL | [Successful sweep](data/bench-pg-replicated-e61b0-20261210-COEbjU/sweep/juju-scale-ldyvfnk5/), [first attempt](data/bench-pg-replicated-25819-20261210-CdPTIY/) | [Stage 10 comparison](../stages/10-ha.md#replicated-postgresql-four-worker-rerun-2026-12-10); the first attempt failed during setup |
 | Four models, four pairs each | [dqlite and PR 424](data/scale-paired-dqlite-20261211-W3ipfY/), [PostgreSQL pool sweep](data/scale-paired-pool-sweep-20261211-VFsVsK/) | [Stage 10 results and caveats](../stages/10-ha.md#four-models-with-four-independent-pairs-each-2026-12-11-utc) |
 | Four models, four pairs each | [MongoDB and single-node PostgreSQL](data/scale-paired-mongo-pg-20261212-h5Ep7y/) | [Stage 10 comparison](../stages/10-ha.md#paired-4x4-comparison) |
 | Earlier scales and correctness pilots | [`runs.csv`](data/runs.csv) | See [Stage 9](../stages/09-bootstrap.md) and [Stage 10](../stages/10-ha.md) |

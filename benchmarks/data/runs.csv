@@ -50,3 +50,4 @@ run,case,revision,layout,base,models,setup_workers,clients,rounds_per_model,tria
 "scale-paired-mongo-pg-20261212-h5Ep7y/juju-scale-ic9n6syf","upstream","snap-juju-37251-3.6.31","paired","ubuntu@22.04",4,,,,5,60,"read",6,7
 "scale-paired-mongo-pg-20261212-h5Ep7y/juju-scale-b91359vt","poc-postgresql","e61b01df84db9e67d97879c01e0ad5949842d1c5","paired","ubuntu@22.04",4,4,,,1,0,"setup-only",6,7
 "scale-paired-mongo-pg-20261212-h5Ep7y/juju-scale-q5731l39","poc-postgresql","e61b01df84db9e67d97879c01e0ad5949842d1c5","paired","ubuntu@22.04",4,,,,5,60,"read",6,7
+"bench-pg-replicated-e61b0-20261210-COEbjU/sweep/juju-scale-ldyvfnk5","poc-postgresql","e61b01df84db9e67d97879c01e0ad5949842d1c5","dense","ubuntu@22.04",16,4,"16 8 4 2 1",30,5,60,"split",6,7
