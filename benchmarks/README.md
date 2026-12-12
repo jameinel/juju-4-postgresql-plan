@@ -1,7 +1,7 @@
 # Raw Juju scale benchmark data
 
 [`data/`](data/) preserves the original `operations.csv` and `phases.csv`
-for 46 harness runs, including completed sweeps, pilots, and failed setup
+for 51 harness runs, including completed sweeps, pilots, and failed setup
 attempts. Paths retain their original run directory names.
 [`runs.csv`](data/runs.csv) indexes the directories and records the
 allowlisted harness settings. Older runs without explicit workload and
@@ -16,6 +16,7 @@ Raw logs, status snapshots, bootstrap config, and URLs are not archived here.
 | 16 models, three controllers, PostgreSQL capacity attempt | [112-connection attempt](data/bench-ha-25819-20261209-z0a6wl/bench-pg-3-16-7yjyAb/) | Setup failed before timed load |
 | 16 models, three controllers, replicated PostgreSQL | [First attempt](data/bench-pg-replicated-25819-20261210-CdPTIY/) | Setup failed before timed load; no replication throughput result |
 | Four models, four pairs each | [dqlite and PR 424](data/scale-paired-dqlite-20261211-W3ipfY/), [PostgreSQL pool sweep](data/scale-paired-pool-sweep-20261211-VFsVsK/) | [Stage 10 results and caveats](../stages/10-ha.md#four-models-with-four-independent-pairs-each-2026-12-11-utc) |
+| Four models, four pairs each | [MongoDB and single-node PostgreSQL](data/scale-paired-mongo-pg-20261212-h5Ep7y/) | [Stage 10 comparison](../stages/10-ha.md#paired-4x4-comparison) |
 | Earlier scales and correctness pilots | [`runs.csv`](data/runs.csv) | See [Stage 9](../stages/09-bootstrap.md) and [Stage 10](../stages/10-ha.md) |
 
 The paired 4x4 load runs use four readers and four paced writers per
@@ -37,6 +38,9 @@ runs recorded none. Incomplete load runs are not archived.
 | Stock dqlite HA, multithread | [`juju-scale-zpdxo9q8`](data/scale-paired-dqlite-20261211-W3ipfY/juju-scale-zpdxo9q8/) |
 | Stock dqlite HA, PR 424 | [`juju-scale-bk8a9i64`](data/scale-paired-dqlite-20261211-W3ipfY/juju-scale-bk8a9i64/) |
 | PostgreSQL HA, pool limits 1/2/3 | [`pool-1`](data/scale-paired-pool-sweep-20261211-VFsVsK/pool-1/), [`pool-2`](data/scale-paired-pool-sweep-20261211-VFsVsK/pool-2/), [`pool-3`](data/scale-paired-pool-sweep-20261211-VFsVsK/pool-3/) |
+| MongoDB, one controller | [`juju-scale-adezmej8`](data/scale-paired-mongo-pg-20261212-h5Ep7y/juju-scale-adezmej8/) |
+| MongoDB, three controllers | [`juju-scale-ic9n6syf`](data/scale-paired-mongo-pg-20261212-h5Ep7y/juju-scale-ic9n6syf/) |
+| PostgreSQL, one controller and one database node | [`juju-scale-q5731l39`](data/scale-paired-mongo-pg-20261212-h5Ep7y/juju-scale-q5731l39/) |
 
 Use the **phase** wall time, not the sum of operation times, for
 throughput. A completed 16-model split phase times 480 calls of one kind
