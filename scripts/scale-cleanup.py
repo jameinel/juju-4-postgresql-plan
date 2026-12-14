@@ -8,8 +8,21 @@ from scale_common import fail_main, load_manifest, make_pilot, verify_controller
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--manifest", type=Path, required=True)
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""\
+Checks the recorded controller UUID and model UUIDs/names before normal
+destruction. If setup created a model without recording its UUID, cleanup
+refuses to delete it by name; inspect it manually. The controller is retained.
+
+Example (from the repository root):
+  python3 scripts/scale-cleanup.py --manifest 4x4.json --yes
+
+See scripts/README.md for the full workflow.""",
+    )
+    parser.add_argument("--manifest", type=Path, required=True,
+                        help="original manifest from scale-setup.py")
     parser.add_argument("--yes", action="store_true", required=True,
                         help="confirm normal destruction of the recorded models")
     args = parser.parse_args()

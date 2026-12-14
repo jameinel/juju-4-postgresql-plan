@@ -15,7 +15,7 @@ import uuid
 
 from scale_common import (
     allocate_readers, allocate_writers, fail_main, legacy, load_manifest,
-    make_pilot, shape, verify_controller,
+    make_pilot, nonnegative_int, positive_int, shape, verify_controller,
 )
 
 
@@ -26,8 +26,8 @@ def rate(value):
         result = float(value)
     except ValueError as exc:
         raise argparse.ArgumentTypeError("expected 0, a positive rate, or max") from exc
-    if not math.isfinite(result) or (result != 0 and not 0.01 <= result <= 10):
-        raise argparse.ArgumentTypeError("expected 0, 0.01 through 10 writes/s, or max")
+    if not math.isfinite(result) or result < 0:
+        raise argparse.ArgumentTypeError("expected 0, a positive rate, or max")
     return result
 
 
@@ -37,16 +37,49 @@ def percentile(values, p):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--manifest", type=Path, required=True)
-    parser.add_argument("--readers", type=legacy.bounded(1, 256), required=True)
-    parser.add_argument("--writers", type=legacy.bounded(0, 16), required=True)
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""\
+Readers run juju status and are spread across models. Writers update source
+configuration and are spread across pairs; at most one writer uses each pair.
+Do not run overlapping workloads on the same models.
+
+Each trial ends after all readers finish. Writers stop, in-flight writes
+drain, and final tokens must converge. Read throughput excludes the drain
+and convergence; config latency includes drained writes. Results are saved
+in the printed directory.
+
+Example (from the repository root):
+  python3 scripts/scale-workload.py --manifest 4x4.json \\
+    --readers 16 --writers 16 --write-rate 1 \\
+    --reads-per-reader 30 --trials 5 --trial-delay 60
+
+This example runs 16 status readers and 16 writers, each writer targeting
+one config call per second. To reduce read load, change --readers to 8;
+the writer count stays at 16. Use --write-rate max for unpaced writes, or
+--writers 0 --write-rate 0 for reads without writes.
+
+Use the same command with a 16x1 manifest to compare layouts. This paired
+16x1 test is not the historical 16-model dense split workload.
+See scripts/README.md for setup, cleanup and measurement details.""",
+    )
+    parser.add_argument("--manifest", type=Path, required=True,
+                        help="manifest from a completed scale-setup.py run")
+    parser.add_argument("--readers", type=positive_int, required=True,
+                        help="total concurrent status readers across all models")
+    parser.add_argument("--writers", type=nonnegative_int, required=True,
+                        help="total config writers (at most one per pair)")
     parser.add_argument("--write-rate", type=rate, required=True, metavar="RATE|max",
-                        help="maximum calls/s per writer, max for unpaced, or 0 with no writers")
-    parser.add_argument("--reads-per-reader", type=legacy.bounded(1, 10000), default=30)
-    parser.add_argument("--trials", type=legacy.bounded(1, 20), default=5)
-    parser.add_argument("--trial-delay", type=legacy.bounded(0, 3600), default=60)
-    parser.add_argument("--output-parent", type=Path, help="existing parent for private results")
+                        help="max calls/s per writer, max for unpaced, or 0 with no writers")
+    parser.add_argument("--reads-per-reader", type=positive_int, default=30,
+                        help="status calls per reader per trial (default: 30)")
+    parser.add_argument("--trials", type=positive_int, default=5,
+                        help="number of trials on the same models (default: 5)")
+    parser.add_argument("--trial-delay", type=nonnegative_int, default=60,
+                        help="seconds between trials (default: 60)")
+    parser.add_argument("--output-parent", type=Path,
+                        help="existing parent for private results (default: system temporary directory)")
     args = parser.parse_args()
     if args.writers and args.write_rate == 0:
         raise ValueError("--write-rate 0 requires --writers 0")
@@ -130,7 +163,8 @@ def main():
                               "config", "-m", pilot.target(model), source, f"token={token}")
                 completed.append(time.monotonic())
                 if args.write_rate is not None:
-                    done.wait(max(0, 1 / args.write_rate - (time.monotonic() - started)))
+                    delay = max(0, 1 / args.write_rate - (time.monotonic() - started))
+                    done.wait(min(delay, threading.TIMEOUT_MAX))
             if token is None:
                 raise RuntimeError(f"{model}/{source}: writer did not issue a config change")
             return token, completed

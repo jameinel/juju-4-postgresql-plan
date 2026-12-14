@@ -8,7 +8,7 @@ import sys
 import tempfile
 import threading
 import uuid
-from argparse import Namespace
+from argparse import ArgumentTypeError, Namespace
 
 
 # Reuse the established deployment, status and convergence checks without
@@ -19,6 +19,20 @@ spec = importlib.util.spec_from_file_location(
 legacy = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = legacy
 spec.loader.exec_module(legacy)
+
+
+def nonnegative_int(value):
+    number = int(value)
+    if number < 0:
+        raise ArgumentTypeError("expected a nonnegative integer")
+    return number
+
+
+def positive_int(value):
+    number = nonnegative_int(value)
+    if number == 0:
+        raise ArgumentTypeError("expected a positive integer")
+    return number
 
 
 def save_manifest(path, data):
@@ -44,10 +58,9 @@ def load_manifest(path):
         raise ValueError("manifest charm or base settings differ from the benchmark helpers")
     uuid.UUID(data["id"])
     uuid.UUID(data["controller_uuid"])
-    if not 1 <= data["pairs_per_model"] <= 4 or not 1 <= len(data["models"]) <= 16:
+    if (type(data["pairs_per_model"]) is not int or data["pairs_per_model"] < 1
+            or not isinstance(data["models"], list) or not data["models"]):
         raise ValueError("invalid manifest shape")
-    if len(data["models"]) * data["pairs_per_model"] > 16:
-        raise ValueError("manifest exceeds the 16-pair limit")
     names = legacy.model_names(uuid.UUID(data["id"]), len(data["models"]))
     if [model["name"] for model in data["models"]] != names:
         raise ValueError("manifest model names do not match its ID")
@@ -67,8 +80,17 @@ def make_pilot(data, output):
 
 
 def shape(data):
-    args = Namespace(layout="paired", pairs_per_model=data["pairs_per_model"], sinks=None)
-    return legacy.workload_shape(args, len(data["models"]))
+    placements, relations = {}, {}
+    for i in range(data["pairs_per_model"]):
+        number = i + 1
+        suffix = ""
+        while number:
+            number, digit = divmod(number - 1, 26)
+            suffix = chr(ord("a") + digit) + suffix
+        source, sink = f"dummy-source-{suffix}", f"dummy-sink-{suffix}"
+        placements[source] = placements[sink] = (str(i), 1)
+        relations[sink] = source
+    return legacy.Workload(placements, relations, paired=True)
 
 
 def verify_controller(pilot, data):

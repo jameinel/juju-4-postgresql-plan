@@ -8,21 +8,48 @@ from pathlib import Path
 import tempfile
 import uuid
 
-from scale_common import ManifestWriter, fail_main, legacy, make_pilot, save_manifest, shape
+from scale_common import (
+    ManifestWriter, fail_main, legacy, make_pilot, positive_int, save_manifest, shape,
+)
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--juju", required=True, help="path to the matching Juju client")
-    parser.add_argument("--controller", required=True, help="existing disposable LXD controller")
-    parser.add_argument("--models", type=legacy.bounded(1, 16), required=True)
-    parser.add_argument("--pairs-per-model", type=legacy.bounded(1, 4), required=True)
-    parser.add_argument("--setup-workers", type=legacy.bounded(1, 4), default=4)
-    parser.add_argument("--manifest", type=Path, required=True, help="new manifest file")
-    parser.add_argument("--revision", help="source revision of the Juju build, for the record")
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""\
+Each source/sink pair gets its own Ubuntu 22.04 container. Capacity depends
+on the host and controller. Keep the manifest and printed setup directory
+for later runs and cleanup. Setup does not bootstrap or destroy the controller.
+
+Examples (from the repository root):
+  python3 scripts/scale-setup.py --controller my-controller \\
+    --models 4 --pairs-per-model 4 --manifest 4x4.json
+  python3 scripts/scale-setup.py --controller my-controller \\
+    --models 16 --pairs-per-model 1 --manifest 16x1.json
+
+For reproducibility, optionally add --revision followed by the controller
+agents' Juju source commit. Run "git rev-parse HEAD" in the source checkout
+used to build them. The script records this value; it does not verify the
+running build.
+
+Next: run scale-workload.py with the manifest, then scale-cleanup.py.
+See scripts/README.md for the full workflow and cleanup precautions.""",
+    )
+    parser.add_argument("--juju", default="juju",
+                        help="Juju client executable or name on PATH (default: juju)")
+    parser.add_argument("--controller", required=True,
+                        help="existing disposable LXD controller name (see juju controllers)")
+    parser.add_argument("--models", type=positive_int, required=True,
+                        help="number of models")
+    parser.add_argument("--pairs-per-model", type=positive_int, required=True,
+                        help="source/sink pairs per model")
+    parser.add_argument("--setup-workers", type=positive_int, default=4,
+                        help="parallel model setups (default: 4)")
+    parser.add_argument("--manifest", type=Path, required=True,
+                        help="new manifest file; must not already exist")
+    parser.add_argument("--revision", help="source revision of the Juju build, recorded as metadata")
     args = parser.parse_args()
-    if args.models * args.pairs_per_model > 16:
-        raise ValueError("at most 16 pairs are supported")
     path = args.manifest.absolute()
     if path.exists():
         raise ValueError(f"manifest already exists: {path}")
