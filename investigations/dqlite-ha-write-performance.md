@@ -1,7 +1,9 @@
 # Investigation plan: dqlite write throughput in Juju controller HA
 
-Status: source trace complete; write-throughput collapse reproduced on
-stock containers, 2026-12-14. Next: I1 and E3 on the retained deployment.
+Status: source trace and stock container reproduction complete;
+stock I1 retry sweep and E3 locality comparison complete, 2026-12-14.
+Reproduced the ZFS/ext4 Raft I/O path difference and completed the four
+paired 4x4 comparison cells. Next: E1 and a matched write-only curve.
 Stock Juju 4.1 investigation; not a PoC stage gate or an approved design
 change.
 Use only the stock `juju/juju` `4.1` branch and its go-dqlite; no PoC
@@ -102,10 +104,77 @@ controller. HA write p95 at 16 clients was 3.39–4.06 s, versus
 VM penalty or CLI failures. The isolated read phases did not show the
 same collapse.
 
-Retained all three voters and 16 models for the stock I1 retry-by-database
-sweep and E3. The CLI results cannot distinguish queue expiry from a
-stale snapshot or establish where the write cost occurs. VM confirmation
-is still required before final attribution.
+Retained all three voters and 16 models for stock I1 and E3. The CLI
+results cannot distinguish queue expiry from a stale snapshot or establish
+where the write cost occurs. VM confirmation is still required before
+final attribution.
+
+### I1 result: controller and workload databases both see retryable errors
+
+Replayed one HA sweep on the same 16 models. Scraped stock agent metrics
+from each voter in parallel immediately before and after each load phase,
+excluding convergence waits. Process start markers were stable across the
+sweep. The idle sample was 30 s, not the ten-minute E2 baseline.
+
+`juju_db_txn_retries_total` increments on the **first** attempt as well
+as retries (`internal/worker/dbaccessor/tracker.go:254-270`). It is not
+a retry count. Subtracting `txn_requests_total` is not exact either:
+no-retry callers increment only requests. Use
+`juju_db_errors_total{error="dqlite-retryable-error"}` as the count of
+retryable failures, not retries actually executed or exact SQLite codes.
+
+| Phase | Clients | Wall time (s) | Controller failures | All 16 workload DB failures | Workload DB min–max |
+|---|---:|---:|---:|---:|---:|
+| Idle | 0 | 30 | 0 | 0 | 0–0 |
+| Read | 1 | 51.10 | 8 | 0 | 0–0 |
+| Write | 1 | 50.52 | 13 | 327 | 14–29 |
+| Read | 4 | 12.24 | 184 | 0 | 0–0 |
+| Write | 4 | 24.15 | 386 | 622 | 18–61 |
+| Read | 16 | 6.21 | 1,668 | 0 | 0–0 |
+| Write | 16 | 62.93 | 3,776 | 1,449 | 75–104 |
+
+The additional non-workload model namespace had zero retryable failures.
+At 16 clients, writes fell to 7.63/s (4.16 s p95; no CLI errors).
+The controller database produced most retryable failures at 16 clients,
+including during CLI reads. Model failures, by contrast, appeared only
+during write phases and were spread across all 16 models. This
+identifies where failures occur, not which transactions hold locks or
+whether controller contention drives the throughput collapse.
+
+Across each write phase, all 480 `Application.SetConfigs` API calls
+landed on machines 0 and 1 (machine 0 took 48–55%); machine 2 served
+none. Normal routing on this host does not support a two-thirds
+follower-call assumption.
+
+### E3 result: pinning the API to the leader did not recover throughput
+
+Ran six 16-client write-only arms with the same 16 models, 30 config
+writes per model per arm, and convergence between arms. All arms used a
+fresh client cache per command so learned addresses could not carry
+over. The pinned arms selected machine 0 (leader) or machine 1
+(follower). The stock `Application.SetConfigs` API counters verified
+all 480 calls in each arm. All nodes reported machine 0 as Raft leader
+at every arm boundary, with stable process start markers. All write
+phases and settles passed; there were no CLI errors.
+
+| Arm | API route | Wall time (s) | Writes/s | CLI p95 (s) | API calls (0 / 1 / 2) | Controller retryable failures | Model retryable failures |
+|---:|---|---:|---:|---:|---|---:|---:|
+| 1 | Normal | 63.00 | 7.62 | 4.06 | 243 / 237 / 0 | 2,755 | 1,455 |
+| 2 | Leader | 61.76 | 7.77 | 3.57 | 480 / 0 / 0 | 1,309 | 1,365 |
+| 3 | Follower | 64.37 | 7.46 | 4.04 | 0 / 480 / 0 | 1,625 | 1,512 |
+| 4 | Normal | 58.91 | 8.15 | 4.10 | 244 / 236 / 0 | 2,814 | 1,289 |
+| 5 | Follower | 56.78 | 8.45 | 3.52 | 0 / 480 / 0 | 1,523 | 1,261 |
+| 6 | Leader | 58.48 | 8.21 | 3.45 | 480 / 0 / 0 | 1,300 | 1,298 |
+
+The leader was faster in the first pair and slower in the reversed pair
+(mean 7.99 vs 7.96 writes/s). Both pinned routes still showed the
+collapse despite fewer controller retryable failures than normal
+routing. This weakens API-to-leader locality as the dominant explanation
+on the local bridge; it does not rule out statement RTT at higher
+latency or isolate commit cost. The next comparison should vary RTT
+explicitly and use E1 to separate dqlite contention from Juju traffic.
+Raw metric snapshots and timings are under the private gate artifact
+directory; the disposable deployment remains available.
 
 ## Question
 
@@ -178,8 +247,8 @@ Ranked by fit with the evidence. Each experiment below targets one or more.
 
 1. **Remote interactive transactions inflate write-lock hold time.** On a
    single controller, a write transaction is local and commits with one
-   local fsync. In HA, two thirds of API calls arrive on followers:
-   every statement in the transaction adds a network round trip while
+   local fsync. In HA, an API call served by a follower sends each
+   statement to the Raft leader, adding network round trips while
    holding the database write lock, then a quorum commit is added. Lock
    hold time, not commit latency alone, bounds per-database write
    throughput. (Juju usage pattern, amplified by dqlite leader-only
@@ -199,11 +268,38 @@ Ranked by fit with the evidence. Each experiment below targets one or more.
    reads and writes terminate on one dqlite node. Its event loop or CPU
    may saturate, also explaining the slower concurrent reads. (dqlite
    architecture.)
-5. **Replication and disk cost.** Quorum fsync on three VMs sharing one
-   host disk, and Raft snapshots of all databases, add latency or periodic
-   stalls. (dqlite plus benchmark environment.) The 1.5x single-client
-   ratio suggests this is not the main factor, but it multiplies lock
-   hold time in hypothesis 1.
+5. **Raft append I/O path and storage cost.** The ZFS-backed controllers
+   select a libuv worker-pool path for Raft log writes, while ext4 on
+   this host supports submitting Linux AIO with `RWF_NOWAIT` from the
+   event loop. Worker dispatch or slower durable writes could lengthen
+   Raft apply time and write-lock holds at higher concurrency. ZFS and
+   ext4 also differ in allocation, caching, and sync behavior; a
+   filesystem A/B alone cannot attribute a difference to worker
+   dispatch. Shared-disk quorum I/O and snapshots are separate
+   possibilities.
+
+### Source and probe result: ZFS and ext4 select different Raft I/O paths
+
+The bundled libdqlite `1.18.8@09b5` checks the Raft directory at startup.
+[`UvFsProbeCapabilities`](https://github.com/canonical/dqlite/blob/09b5feb62e4d4b4f606e452fbcc212338f689a4b/src/raft/uv_fs.c#L1311-L1359)
+checks direct I/O and then submits a Linux AIO write with `RWF_NOWAIT`.
+[`UvWriterSubmit`](https://github.com/canonical/dqlite/blob/09b5feb62e4d4b4f606e452fbcc212338f689a4b/src/raft/uv_writer.c#L484-L536)
+tries event-loop submission when the probe succeeds, otherwise queues
+the write on libuv's worker pool. A successful probe still allows
+individual submissions or completions returning `EAGAIN` to fall back.
+This is the Raft log writer, not a switch for all SQLite I/O.
+
+Called the exact `UvFsProbeCapabilities` function from the stock archive,
+using scratch directories rather than live Raft data. On kernel
+`7.0.0-48-generic` and OpenZFS `2.4.1-1ubuntu5.1`, all three retained ZFS
+controllers returned `async_nowait=0` (five probes each). A separate
+Ubuntu 24.04 container on the same ZFS pool compared its ZFS root against
+a host ext4 bind mount: all five ZFS probes returned `0`, and all five
+ext4 probes returned `1`. Both reported 4,096-byte direct I/O and
+fallocate support. The ext4 host probe independently returned `1` five
+times. This reproduces the capability difference, not a difference in
+commit latency or throughput. The matched probe container was removed;
+the existing gate was not changed.
 
 ### Source result: busy timeout spans Raft apply
 
@@ -234,7 +330,7 @@ timestamps aligned (chrony-synced VMs), for the same workload windows.
 
 | Signal | Source | Answers |
 |---|---|---|
-| `juju_db_txn_requests_total`, `juju_db_txn_retries_total`, `juju_db_errors_total{error}`, `juju_db_duration_seconds{result}` per `namespace` | Agent introspection `/metrics` (`juju_metrics` on each controller), scraped every 5 s | Retry rate per database (controller vs each model): the direct contention indicator. Which databases are hot. |
+| `juju_db_txn_requests_total`, `juju_db_txn_retries_total`, `juju_db_errors_total{error}`, `juju_db_duration_seconds{result}` per `namespace` | Agent introspection `/metrics` on each controller, sampled across each phase | Retryable-failure deltas by database, not exact retry counts or SQLite error codes. |
 | Slow statements | `query-tracing-enabled` with a low `query-tracing-threshold` | Individual statements that are slow on the leader. |
 | Per-transaction spans (run, each statement, commit) | Agent `open-telemetry-*` settings, sample ratio 1.0 for short runs, exported to a local collector | Statements per transaction, per-statement round-trip time, commit time. Measure the tracing overhead by comparing throughput with and without it. |
 | Leader identity and changes | `juju_db_repl` then `.describe-cluster` on a controller, before and after each run | Which node serves all SQL; whether elections occur under load. |
@@ -351,10 +447,101 @@ proposed patches.
 
 ### E5. Leader capacity and storage
 
-Use E2 telemetry for leader thread CPU. Separately, rerun one HA point
-with each node's dqlite directory on independent storage, or on tmpfs only
-as a diagnostic bound. Record snapshot frequency and stalls during load
-(hypotheses 4-5).
+**E5a. ZFS vs. ext4.** Start with the E1 harness. Run the same stock
+binary in the same container shape with freshly initialized Raft
+directories on ZFS and ext4. Use the same physical device, node and
+client placement, limits, and transaction shapes. Run one- and
+three-voter sweeps at 1, 4 and 16 clients, reversing filesystem order
+across repetitions. Check each node's actual Raft-directory filesystem
+and probe result. Keep ext4 outside the ZFS volume; leave the retained
+Juju gate untouched. Compare committed writes/s, p95, busy codes, and
+Raft append/apply latency if observable. Capture actual NOWAIT and
+worker-pool submissions in separate short diagnostic windows so tracing
+does not perturb the timed runs.
+
+For the VM confirmation, record both the guest filesystem at the Raft
+directory and the host backing store. Guest ext4 may select NOWAIT even
+when the virtual disk is backed by ZFS, but ZFS can still affect durable
+write latency below the guest. Probe inside the guest; do not infer
+either layer from the other. Use the matched container comparison first
+to avoid changing virtualization and filesystems in the same A/B.
+
+#### Paired benchmark script validation (2026-12-14 UTC)
+
+The split commands in [`scripts/README.md`](../scripts/README.md) run
+the historical paired 4x4 shape, not the 16-model dense split gate.
+The comparable earlier stock HA reference is 7.61 +/- 0.22 reads/s
+with 16 readers at 30 reads each and 16 writers paced at one config
+call/s each, using stock `3925cd2e70` on VMs.
+
+On the retained ZFS controller, `scale-setup.py` recorded four new
+model UUIDs, provisioned all 16 machines and submitted deployment and
+integration for both charms. The units stayed at `agent initialising`;
+sampled unit logs stopped at the charm download from the API server.
+Setup hit its convergence deadline, so no ZFS timing comparison was
+made. The original 16 dense workload models were not changed.
+
+The [upstream breakout candidate](../UPSTREAM-PLAN.md#charm-downloads-stall-on-an-existing-ha-controller-2026-12-14)
+tracks the charm download stall separately.
+
+A separate `dqlite-ha-ext4-gate` controller bootstrapped at `463510a07e`
+on the `dqlite-gate-ext4` directory pool. Verified ext4 at the Raft
+directory, the stock agent hash, the same controller limits, and
+`async_nowait=1`. All four models converged using the new setup script
+before adding replicas. The one- and three-controller arms reuse these
+paired models; their workload containers remain on the default ZFS pool.
+
+After both arms finished, normally destroyed the 16 retired dense
+models by their two original receipts (4 and 12). Verified the exact
+UUIDs and all 16 workload instances are absent. Both controllers and
+their paired models remain; the ZFS paired setup was not repaired.
+
+#### Matched paired 4x4 comparison: controller ZFS vs. ext4
+
+A fresh `dqlite-ha-zfs-matched` controller on the image-backed
+`juju-zfs` pool completed model setup on one voter, then ran the same
+paired workload before and after adding two voters. Both deployments
+used stock `463510a07e`, matching controller agent hashes, Ubuntu 24.04
+LXD controller containers with 4 CPUs and 8 GiB each, and workload
+containers on the default ZFS pool. The probe returned
+`async_nowait=0` on the ZFS voters and `1` on the ext4 voters.
+
+Each trial ran 16 readers and 16 concurrent writers capped at one config
+call/s per writer, with 480 reads and 60 s between trials. Read throughput
+is the mean of completed trials; write throughput divides successful
+in-window writes by their total read-window time, excluding drain.
+
+| Controller filesystem | Voters | Completed trials | Reads/s +/- sample SD | Writes/s | Read p95 range (s) | Config p95 range (s) |
+|---|---:|---:|---:|---:|---:|---:|
+| ZFS | 1 | 5 of 5 | 27.79 +/- 1.34 | 16.08 | 0.82–0.92 | 0.73–0.81 |
+| ZFS | 3 | 5 of 5 | 9.33 +/- 0.21 | 9.45 | 3.30–3.69 | 3.59–3.92 |
+| ext4 | 1 | 5 of 5 | 22.22 +/- 0.51 | 16.14 | 0.99–1.06 | 0.88–0.96 |
+| ext4 | 3 | 4 of 5 | 7.42 +/- 0.10 | 7.19 | 4.33–4.70 | 5.66–6.28 |
+
+Ext4 HA trial 5 stopped on a `config-changed` hook error:
+`max duration exceeded ... database is locked` while updating relation
+settings. The hook subsequently reran successfully; the failed trial is
+excluded. No ZFS trials failed. Both filesystems showed about a 3x HA
+read slowdown, and ext4 did not avoid the lock failure. ZFS was faster
+in absolute HA rates in this comparison. These were sequential runs on
+different deployments, not repeated filesystem crossovers, so host
+conditions and deployment variation limit attribution of the absolute
+gap. The workload is mixed and paced; it does not measure peak
+write-only capacity or the dense write-only curve. Raw results are in
+the private gate artifacts `paired-zfs-matched/` and `paired-ext4/`.
+
+If ext4 materially changes the falling curve, confirm it with the stock
+16-model Juju split workload on a disposable deployment. Before
+attributing the result to worker dispatch, compare ext4 with NOWAIT
+enabled versus deliberately disabled in a separate diagnostic build;
+leave direct I/O and filesystem unchanged. If both filesystems show the
+same collapse, the probed path difference is not sufficient to explain
+it under those conditions.
+
+**E5b. Capacity and storage bounds.** Use E2 telemetry for leader thread
+CPU. If needed, rerun one HA point with independent storage, or with
+tmpfs only as a diagnostic bound. Record snapshot frequency and stalls
+during load.
 
 ## Output and decision
 
@@ -382,8 +569,10 @@ PoC comparison separately.
 
 1. Complete: trace busy handling in the bundled dqlite source.
 2. Complete: reproduce the collapse on stock `4.1` at `463510a07e`.
-3. Next, on the same HA deployment with stock binaries: I1 retry counts by
-   database during the gate sweep, then E3. This is the first handoff.
-4. E1 with its two transaction shapes, in parallel; it needs no Juju.
+3. Complete: stock I1 retryable-failure deltas by database and E3
+   leader/follower routing on the retained HA deployment.
+4. Next: E1 with its two transaction shapes and E5a's matched
+   ZFS/ext4 comparison. Run the controlled RTT comparison separately
+   on the stock HA deployment without changing storage.
 5. Build the I2 diagnostic branch only for questions steps 2-4 leave
-   open, then repeat E2. E4 and E5 follow only if still needed.
+   open, then repeat E2. E4 and E5b follow only if still needed.

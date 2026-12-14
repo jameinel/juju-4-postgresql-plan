@@ -1123,8 +1123,29 @@ split conflicts by operation and preserve retries, idempotency and errors.
 | Raw SQL to SQLair | Consider translating suitable raw queries, including test helpers, to SQLair instead of maintaining numbered placeholders. Inventory exceptions and agree scope and behavior before dispatch; keep this separate from the placeholder and ordering-checker work. |
 | [Relation-settings hash serialization](#relation-settings-hash-serialization-2026-11-30) | Distinct databags can hash identically because the input does not preserve key/value boundaries. Unclaimed; separate from #23908. |
 | [Empty cross-model application databags](#empty-cross-model-application-databags-2026-11-30) | Clearing the last application setting can leave stale keys on the receiving side. Unclaimed; separate from #23908. |
+| [Charm downloads stall on an existing HA controller](#charm-downloads-stall-on-an-existing-ha-controller-2026-12-14) | Unclaimed Juju investigation. Reproduce concurrent downloads of the same charm and verify waiting installs resume after the fetch succeeds or fails. |
 | Controller presence test flake | Claimed and published as [#23885](https://github.com/juju/juju/pull/23885); see the branch record and evidence below. |
 | Crossmodel-relation egress watcher test timeout | Jenkins build 40941 timed out in `TestWatchRelationEgressNetworks` while waiting for changestream idle after setup step 5. A local race run at `-count=20` passed; the cause and any relationship to #23805 remain unconfirmed. Investigate the watcher harness/transaction sequencing and establish reproducible stress evidence before dispatch. |
+
+### Charm downloads stall on an existing HA controller (2026-12-14)
+
+During the [paired 4x4 benchmark setup](investigations/dqlite-ha-write-performance.md#paired-benchmark-script-validation-2026-12-14-utc)
+on stock `4.1` at `463510a07e`, all 16 machines started on an existing
+three-voter controller. Units stayed at `agent initialising`, sampled
+logs stopped at `downloading ... from API server`, and setup timed out.
+The controller had served the same pinned source and sink revisions in
+earlier models, but that does not prove that the charm objects for the
+new models were locally available on every voter. This is a separate
+Juju bug investigation; there is no evidence tying the stall to ZFS.
+
+Start with one new model and one charm revision on an already-HA
+controller. Compare one install with concurrent installs of the same
+revision. Identify the serving API node, check per-model object
+availability on each voter, and trace the in-flight fetch and any
+waiters. Establish whether shared requests coalesce and whether waiters
+resume after success, retry, or failure. Stop at a minimal reproducer
+and a defined completion or error contract before proposing a fix.
+Unclaimed; no branch or implementation assigned.
 
 ### Relation-settings hash serialization (2026-11-30)
 
