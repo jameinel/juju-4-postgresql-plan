@@ -1,7 +1,9 @@
 # Investigation plan: dqlite write throughput in Juju controller HA
 
-Status: proposed, 2026-12-14. No experiment has run. Stock Juju 4.1
-investigation; not a PoC stage gate and not an approved design change.
+Status: source trace complete; write-throughput collapse reproduced on
+stock containers, 2026-12-14. Next: I1 and E3 on the retained deployment.
+Stock Juju 4.1 investigation; not a PoC stage gate or an approved design
+change.
 Use only the stock `juju/juju` `4.1` branch and its go-dqlite; no PoC
 branch or build is involved. The stock paired runs (`3925cd2e70`)
 showed the same HA collapse as the PoC.
@@ -39,6 +41,71 @@ host is a ZFS or btrfs image file on the same disk.
   minimal containers, which start in seconds.
 - Before final conclusions, confirm the key result once on the VM shape
   used in the Stage 10 runs.
+
+### Container gate record (2026-12-14 UTC)
+
+- Bootstrapped `dqlite-ha-write-gate` from clean stock `4.1` at
+  `463510a07e0eaae79badc8e53e0e97192316e0dc`, go-dqlite `v3.0.4`.
+  The new Ubuntu 24.04 container `juju-ec01b1-0` uses the image-backed
+  `default` ZFS pool and has `limits.cpu=4` and `limits.memory=8192MiB`.
+  Controller charm: `juju-controller` `4.1/stable`, revision 482.
+  The running machine agent matched the local stock SHA-256
+  `717fb38bb7c7d5e5a9ab55924aa9be8fe2cfb92f302b4a961e6ab3c6869d6268`.
+- The isolated client directory could not register an already existing
+  LXD certificate. Retried using the existing localhost credential and
+  `--no-switch`; no existing deployment was modified. Logs and UUID
+  receipts are private in the session's `files/dqlite-ha-gate/`.
+- Both four-model smoke runs passed (30 operations per model per phase).
+  The HA smoke used four of the 16 deployed models, so it is a health
+  check, not a matched performance comparison.
+- The matched gate reused all 16 model UUIDs (dense layout, one source
+  and three colocated sink units per model). Ran three trials per
+  topology, rotating the order of 1, 4 and 16 clients, with 60 s between
+  trials and 30 operations per model per phase. Every write phase settled.
+  The three active/idle HA units reported three voting members. All
+  controller agents matched the stock hash and all containers used the
+  same pool and limits. Machine 0 was the Raft leader at the start and end
+  of both topologies.
+- HA per-direction median ICMP RTT was 0.016–0.019 ms (rounded). Neither
+  full sweep showed sustained swap I/O: five-second host samples had no
+  swap-out and peak swap-in of 60 KiB/s single and 6 KiB/s HA. No config
+  changes, diagnostic builds, or induced delays were used.
+
+Each cell is phase wall time (s) / successful ops/s / CLI p95 (ms) /
+CLI errors. CLI errors do not measure internal retries.
+
+| Smoke phase | Clients | One controller | Three controllers |
+|---|---:|---:|---:|
+| Read | 1 | 9.10 / 13.19 / 94.7 / 0 | 11.67 / 10.29 / 153.0 / 0 |
+| Write | 1 | 7.66 / 15.67 / 85.7 / 0 | 11.50 / 10.43 / 156.7 / 0 |
+| Read | 4 | 2.05 / 58.52 / 80.2 / 0 | 3.17 / 37.80 / 141.8 / 0 |
+| Write | 4 | 1.96 / 61.08 / 79.6 / 0 | 5.13 / 23.40 / 290.9 / 0 |
+
+| Trial | Clients | Single read | Single write | HA read | HA write |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 1 | 33.36 / 14.39 / 87.7 / 0 | 30.43 / 15.77 / 81.2 / 0 | 50.22 / 9.56 / 160.0 / 0 | 48.82 / 9.83 / 160.0 / 0 |
+| 1 | 4 | 8.94 / 53.67 / 92.2 / 0 | 10.31 / 46.57 / 124.1 / 0 | 11.68 / 41.10 / 136.6 / 0 | 22.93 / 20.93 / 403.4 / 0 |
+| 1 | 16 | 6.87 / 69.90 / 319.5 / 0 | 8.57 / 55.98 / 461.3 / 0 | 5.29 / 90.78 / 265.4 / 0 | 53.88 / 8.91 / 3645.2 / 0 |
+| 2 | 1 | 31.11 / 15.43 / 77.4 / 0 | 28.47 / 16.86 / 73.4 / 0 | 46.41 / 10.34 / 152.1 / 0 | 46.29 / 10.37 / 148.5 / 0 |
+| 2 | 4 | 8.35 / 57.50 / 84.3 / 0 | 9.94 / 48.31 / 112.5 / 0 | 11.06 / 43.40 / 134.7 / 0 | 22.80 / 21.06 / 362.4 / 0 |
+| 2 | 16 | 5.59 / 85.90 / 248.3 / 0 | 8.23 / 58.31 / 433.0 / 0 | 5.60 / 85.69 / 310.3 / 0 | 51.27 / 9.36 / 3392.8 / 0 |
+| 3 | 1 | 30.95 / 15.51 / 77.8 / 0 | 27.59 / 17.40 / 68.3 / 0 | 45.22 / 10.61 / 147.2 / 0 | 47.58 / 10.09 / 148.7 / 0 |
+| 3 | 4 | 8.66 / 55.40 / 85.5 / 0 | 9.48 / 50.65 / 110.4 / 0 | 11.49 / 41.79 / 136.9 / 0 | 21.83 / 21.98 / 342.9 / 0 |
+| 3 | 16 | 5.53 / 86.79 / 243.3 / 0 | 7.81 / 61.43 / 410.6 / 0 | 5.46 / 87.94 / 287.8 / 0 | 53.71 / 8.94 / 4063.5 / 0 |
+
+**Gate passed.** Mean writes/s at 1, 4 and 16 clients were 16.68, 48.51
+and 58.58 on one controller versus 10.10, 21.32 and 9.07 on three.
+HA write throughput fell 57% from four to 16 clients in aggregate and
+fell in all three trials; at 16 clients it was 6.5x lower than on one
+controller. HA write p95 at 16 clients was 3.39–4.06 s, versus
+0.41–0.46 s single. This reproduces the falling curve, not the exact
+VM penalty or CLI failures. The isolated read phases did not show the
+same collapse.
+
+Retained all three voters and 16 models for the stock I1 retry-by-database
+sweep and E3. The CLI results cannot distinguish queue expiry from a
+stale snapshot or establish where the write cost occurs. VM confirmation
+is still required before final attribution.
 
 ## Question
 
@@ -95,9 +162,10 @@ Facts from stock `4.1` (`463510a07e`, go-dqlite `v3.0.4`):
 - SQLite allows one writer per database. A write transaction holds that
   lock from its first write until Raft commits it on a quorum.
 - dqlite busy timeout defaults to 1 s (`controller/config.go`,
-  `dqlite-busy-timeout`). After that, Juju retries the whole transaction
-  with jittered exponential backoff from 1 ms to 100 ms, for up to 250
-  attempts or 25 s. Retries have no ordering or fairness.
+  `dqlite-busy-timeout`). Juju retries the whole transaction on
+  retryable errors with jittered exponential backoff from 1 ms to
+  100 ms, for up to 250 attempts or 25 s. Juju retries have no ordering
+  or fairness; dqlite separately queues competing writes.
 - Each controller opens at most three connections per database
   (`internal/worker/dbaccessor/tracker.go`), so up to nine per database
   across an HA cluster, all on the leader.
@@ -119,10 +187,10 @@ Ranked by fit with the evidence. Each experiment below targets one or more.
 2. **Busy handling plus client-side polling collapses under contention.**
    Deferred `BEGIN` lets read-then-write transactions do work before
    failing to acquire the write lock; whole-transaction retries repeat
-   it. Unordered polling retries starve some callers until the 25 s cap.
-   More clients produce more wasted work, matching the falling curve.
-   (Mostly Juju usage; the absence of a server-side writer queue is a
-   dqlite property.)
+   it. A writer can time out in dqlite's server-side queue, or get
+   `SQLITE_BUSY_SNAPSHOT` when upgrading a stale read transaction.
+   Test whether queue expiry and Juju retries account for the falling
+   curve; retry counts alone do not distinguish these cases.
 3. **Background writes contend on hot databases.** Leases, presence,
    change-stream bookkeeping and other per-controller workers may triple
    in HA and share the controller database or model databases with the
@@ -137,9 +205,24 @@ Ranked by fit with the evidence. Each experiment below targets one or more.
    ratio suggests this is not the main factor, but it multiplies lock
    hold time in hypothesis 1.
 
-Open technical question to answer from dqlite C source, not assume:
-does the busy timeout make a writer wait across a pending Raft commit,
-or does contention during commit return `SQLITE_BUSY` immediately?
+### Source result: busy timeout spans Raft apply
+
+The local stock bundle identifies itself as `1.18.8@09b5`. At
+[`09b5feb62e4d`](https://github.com/canonical/dqlite/tree/09b5feb62e4d4b4f606e452fbcc212338f689a4b),
+`src/leader.c:464-491` queues a competing non-read-only statement and
+starts its busy timer. The active writer stays active across
+`EXEC_WAITING_APPLY`; the Raft callback resumes execution and completion
+releases the writer slot and dequeues eligible work (`src/leader.c:549-652`).
+Timer expiry returns `RAFT_BUSY`, mapped to `SQLITE_BUSY` by
+`src/gateway.c:216-223`. A pending commit does not itself produce an
+immediate busy response.
+
+The existing `busy_wait_transaction` and `busy_wait_timeout` cases in
+`test/unit/test_concurrency.c` cover dequeue after commit and timer
+expiry. `serialization_error` separately expects `SQLITE_BUSY_SNAPSHOT`
+when a read transaction tries to upgrade after a competing commit.
+Record the exact SQLite result code where available: both errors can
+say `database is locked`. This is source evidence, not a runtime test.
 
 ## Instrumentation
 
@@ -174,9 +257,9 @@ diagnostic branch in `internal/database/txn` (not for upstream as is):
   total time, attempts, statement count, time to the first write
   statement, time from the first write to commit (write-lock hold
   estimate), and commit time.
-- Retry cause split: `SQLITE_BUSY` at `BEGIN`, at a statement, or at
-  `COMMIT`; time spent inside the busy timeout before failing; retry
-  backoff time.
+- Retry cause split: exact SQLite result code (`SQLITE_BUSY` vs
+  `SQLITE_BUSY_SNAPSHOT`), failure at `BEGIN`, a statement, or `COMMIT`,
+  time spent waiting before the failure, and retry backoff time.
 - A structured log line for any transaction holding the write lock above
   a threshold (for example 250 ms), with caller, namespace, statements
   and node. This identifies the lock holder behind 25-second timeouts.
@@ -284,7 +367,7 @@ candidate levers:
 | Measured bottleneck | Juju-layer levers | dqlite/go-dqlite levers |
 |---|---|---|
 | Long write-lock hold from remote multi-statement transactions | Compute before `BEGIN`; fewer statements; single-statement upserts; run write transactions on the leader's controller (forward the API call or domain operation) | Execute a whole transaction or statement batch in one request; leader-side stored transaction shapes |
-| Retry thrash and starvation | `BEGIN IMMEDIATE` for writes; per-database write admission (one writer per controller); rely on longer server-side busy waits instead of client polling | Fair server-side writer queue; busy wait that spans Raft commit (depending on the open question) |
+| Retry thrash and starvation | `BEGIN IMMEDIATE` for writes; per-database write admission (one writer per controller); tune the existing server-side busy wait | Investigate queue admission and timeout behavior if measured waits warrant it |
 | Hot database from background writes | Reduce or batch lease, presence and status writes; move hot rows out of the shared controller database; avoid per-controller duplicate work | None specific |
 | Leader CPU or event loop saturation | Fewer round trips; cache read-mostly data; avoid polling queries | Follower or stale reads; multi-threaded leader execution |
 | Raft/fsync cost | Fewer, larger commits (batching) | Group commit across databases; snapshot tuning; disk-mode options |
@@ -297,10 +380,9 @@ PoC comparison separately.
 
 ## Suggested order
 
-1. Answer the busy-timeout question from the dqlite source (no
-   infrastructure).
-2. Pass the container reproduction gate.
-3. On the same HA deployment with stock binaries: I1 retry counts by
+1. Complete: trace busy handling in the bundled dqlite source.
+2. Complete: reproduce the collapse on stock `4.1` at `463510a07e`.
+3. Next, on the same HA deployment with stock binaries: I1 retry counts by
    database during the gate sweep, then E3. This is the first handoff.
 4. E1 with its two transaction shapes, in parallel; it needs no Juju.
 5. Build the I2 diagnostic branch only for questions steps 2-4 leave
