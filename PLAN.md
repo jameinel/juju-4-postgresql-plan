@@ -516,7 +516,7 @@ and integration tasks after coordination and any required design decisions.
 | 07 | [`db-backend` / `db-url` config plumbing](stages/07-config.md) | `pg-poc/07-config` | in review |
 | 08 | [PG dbaccessor worker and bootstrap](stages/08-dbaccessor.md) | `pg-poc/08-dbaccessor` | Runtime integration done; per-model pool limit added locally at `e61b01df84`, with live HA validation outstanding |
 | 09 | [Single-controller functionality and comparison](stages/09-bootstrap.md) | `pg-poc/09-bootstrap` | D54 checks passed on both backends; single-controller mixed benchmarks complete through 16 models; migration into PostgreSQL and cross-controller status remain open |
-| 10 | [Juju controller HA, shared PG primary](stages/10-ha.md) | `pg-poc/10-ha` | three-node pilots and eight-model dqlite run complete; 16-model split runs next |
+| 10 | [Juju controller HA, shared PG primary](stages/10-ha.md) | `pg-poc/10-ha` | three-node pilots and exploratory comparisons complete; full HA acceptance remains open |
 | 11 | [Future work](stages/11-future-work.md) | n/a | not planned |
 
 On 2026-12-10, local stages 08 and 09 both advanced to `e61b01df84`;
@@ -537,7 +537,10 @@ Next:
    approval before publication. Do not import the separately owned PostgreSQL
    harness or redistribute Stage 9 checkpoints as part of this task.
 3. Agree the workload, scale, repetitions and acceptance thresholds for the
-   [comparison contract](BENCHMARKS.md) before running performance work.
+   formal [comparison contract](BENCHMARKS.md). Exploratory single- and
+   three-controller runs are recorded in [Stage 10](stages/10-ha.md) and
+   the [public benchmark archive](benchmarks/README.md); they do not
+   establish the formal comparison or HA acceptance.
    [D54 run 6](stages/09-bootstrap.md#run-6-approved-remainder-of-d54-2026-11-18)
    passed scoped correctness on PostgreSQL and dqlite at `09=a1a9610167`
    on 2026-11-18/19, including persistence, multi-unit secrets, restart,
