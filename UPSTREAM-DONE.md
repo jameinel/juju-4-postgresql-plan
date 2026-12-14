@@ -54,6 +54,18 @@ separately demonstrated defect.
 
 ## Landed upstream fixes
 
+### Landing observed 2026-12-12
+
+[`4.1-x16-grouped-columns`](upstream/4.1-x16-grouped-columns/status.md),
+[#23784](https://github.com/juju/juju/pull/23784), merged on 2026-12-11
+at head `a18cbce1efc1f42a198a2995e41186d8a9879e9a`, merge
+`463510a07e0eaae79badc8e53e0e97192316e0dc`. Its grouped-column
+correction preserves multiple CA certificates in both consumers; compare
+the landed result with the PoC before claiming reconciliation. Recorded
+live multi-certificate QA predates the final head; automated end-to-end
+coverage remains separate. The owner-held record and reservation were
+not changed.
+
 ### Landings observed 2026-12-09
 
 These are upstream landings, not proof of functional QA or PoC integration.
@@ -174,6 +186,11 @@ status.
 
 ## Closed without merging
 
+- [`4.1-raw-sql-placeholders`](upstream/4.1-raw-sql-placeholders/status.md),
+  [#24051](https://github.com/juju/juju/pull/24051), closed on 2026-12-11
+  in favor of the separate 4.2 proposal
+  [#24054](https://github.com/juju/juju/pull/24054). The owner-held record
+  and reservation remain unchanged.
 - [`4.1-schema-dependency-order`](upstream/4.1-schema-dependency-order/status.md),
   [#23890](https://github.com/juju/juju/pull/23890), closed on 2026-12-04
   in favor of combined ordering and layout in

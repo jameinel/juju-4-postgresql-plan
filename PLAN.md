@@ -571,7 +571,9 @@ Next:
    user-requested merge hold pending attachment-invariant investigation and
    rework, not an instruction to merge the deterministic-row version.
    U21's integer-schema rework landed as #23769 and is reconciled locally;
-   grouped-column work includes CA-certificate preservation. Alongside
+   certificate-preserving grouped-column work landed as #23784 on
+   2026-12-11. Compare its final result with the PoC before claiming
+   reconciliation. Alongside
    these, audit the `0` / `1` seed
    rows written to `BOOLEAN` columns (UPSTREAM-PLAN.md D55 audit table).
    The landed CTE-membership, lease-pin, controller-export, U20 and sequence
