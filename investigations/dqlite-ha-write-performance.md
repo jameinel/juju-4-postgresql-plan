@@ -3,7 +3,8 @@
 Status: source trace and stock container reproduction complete;
 stock I1 retry sweep and E3 locality comparison complete, 2026-12-14.
 Reproduced the ZFS/ext4 Raft I/O path difference and completed the four
-paired 4x4 comparison cells. Next: E1 and a matched write-only curve.
+paired 4x4 comparison cells and the stock E2 HA profiling pilot.
+Next: E1 and a matched write-only curve.
 Stock Juju 4.1 investigation; not a PoC stage gate or an approved design
 change.
 Use only the stock `juju/juju` `4.1` branch and its go-dqlite; no PoC
@@ -417,6 +418,251 @@ background writes, the problem is Juju's write placement. If a model
 database is saturated by a few long transactions from followers,
 hypothesis 1 dominates.
 
+#### Stock HA profiling pilot (2026-12-14 UTC)
+
+Used the retained `dqlite-ha-zfs-matched` deployment at `463510a07e`,
+with machine 0 still Raft leader at every sampled boundary. This is the
+paired 4x4 mixed workload (16 readers, 16 writers capped at one call/s
+each), not the planned 16-model write-only sweep. All three trials
+completed 480 reads and passed final token convergence. In the middle
+trial, captured a 30 s Go CPU profile and execution trace on each voter
+starting at workload launch. All trials collected per-thread CPU,
+host I/O and swap, and before/after metrics.
+
+| Arm | Reads/s | In-window writes/s | CLI config p95 (s) | Controller DB retryable failures | Four workload DBs' retryable failures |
+|---|---:|---:|---:|---:|---:|
+| Before profiling | 9.30 | 8.97 | 4.10 | 8,893 | 9,109 |
+| Go profiles and trace | 8.93 | 9.32 | 3.87 | 8,702 | 10,051 |
+| After profiling | 8.70 | 9.57 | 3.80 | 9,752 | 9,848 |
+
+The profiled trial fell between the controls on all three performance
+measures. This does not isolate a small instrumentation effect. The
+metric windows were 63–65 s and included preflight, write drain and
+settling. Every measured successful `SetConfigs` call matched the
+per-node API counter total. Both database classes registered substantial
+retryable failures; the counters do not identify the SQLite result code.
+
+- A separate 600.4 s idle window with the same four models recorded
+  4,592 controller DB transaction requests (7.65/s) and 9,727 workload
+  DB requests (16.20/s across all four), with 1 and 17 retryable
+  failures, respectively, and zero `SetConfigs` calls. Those are all
+  transaction requests, not write counts. Under load the same request
+  rates were 237–241/s and 639–659/s, with 135–150 and 144–156
+  retryable failures/s, respectively. This shows contention rose with
+  load, not what held a lock or how much idle work a single voter does.
+- The Go traces show `SetConfigs` goroutines parked in the dqlite
+  protocol and also blocked in synchronization paths, including SQL
+  connection acquisition. Across the three nodes, `SetConfigs` stacks
+  accumulated 79.8 goroutine-seconds of waiting for dqlite replies:
+  64.5 under transaction `ExecContext` and 13.5 under `Commit`. They
+  also accumulated 42.3 goroutine-seconds of synchronization wait,
+  split between 24.1 at the retry timer and 18.2 in `database/sql`
+  connection acquisition (rounded). These are aggregate waits across
+  concurrent calls in the 30 s capture, not physical network latency
+  or a per-request time budget.
+- The busiest thread on the leader averaged 17–18% of one CPU during
+  load. The busiest thread on each follower averaged 67–68% and
+  83%, respectively, versus 1–2% idle. Go pprof did not resolve the
+  hot native addresses in the stripped stock binary. Host NVMe write
+  `await` had a 0.64–0.66 ms median across interval averages and peak device
+  utilization was 61–67%. Those are shared-device measurements, not
+  Raft append, apply or fsync timing. Host `perf` was unavailable under
+  existing permissions; no host settings were changed.
+
+Two more paired trials enabled stock OpenTelemetry through the
+controller's `workload-tracing-config` control socket (sample ratio 1,
+tail threshold 0). A local receiver accepted only the three voters and
+saved span IDs, timing, status and SQL verbs, not SQL text or values.
+All writes converged and the API counters matched the number of captured
+`SetConfigs` root spans. The original controller tracing settings were
+restored and verified, the receiver stopped, and all voters remained
+healthy.
+
+| Arm | Reads/s | In-window writes/s | CLI config p95 (s) | API `SetConfigs` p95 (s) | Failed / observed transaction attempts under `SetConfigs` |
+|---|---:|---:|---:|---:|---:|
+| OpenTelemetry 1 | 8.31 | 9.76 | 3.91 | 1.37 | 3,218 / 6,078 |
+| OpenTelemetry 2 | 9.11 | 9.13 | 4.00 | 2.10 | 3,101 / 5,551 |
+
+Across 1,062 successful API requests, over half of the 11,629 observed
+transaction attempts ended with errors (5.6–6.3 failed attempts per
+call on average by trial). Each call can make several distinct
+transactions; the counts do not identify the SQLite error code.
+Observed transaction-attempt spans covered 75–80% of aggregate API
+handler time. `Commit` spans covered 10–13%. For the successful
+attempts with a visible write statement and commit, commit p50 was
+48–49 ms and p95 was 59 ms in both trials. The p95s for CLI and server
+are measured over different intervals and cannot be subtracted to
+attribute client overhead. Tracing changed throughput in different
+directions across the two trials; this is not a controlled overhead
+estimate.
+
+Do not use the stock statement spans for a complete breakdown.
+720 traced commits lacked the corresponding `BEGIN` span. At
+`internal/database/txn/transaction.go:490-534`, the stock adapter
+returns a `dqliteSpan` wrapper to the pool before the driver calls
+`End`; another statement can reuse it while the first is still active.
+That is a plausible source of missing or prematurely ended statement
+spans. The independently collected Go runtime trace does not use this
+adapter and points first to non-commit dqlite execution waits, then
+retry delays and connection acquisition. It cannot say whether the
+server was queued on another writer, applying Raft entries, or doing
+something else. Fix statement-span ownership in the I2 diagnostic
+build, time pool acquisition and retry backoff explicitly, and record
+exact busy codes and server-side queue/apply intervals before estimating
+lock occupancy or assigning the HA penalty to storage.
+
+Raw profiles and measurements are in the private gate artifact
+`e2-stock/run/`. The one-voter and 16-model write-only E2 arms have
+not been run with this instrumentation.
+
+#### Optimized build with native symbols
+
+The stock agent was linked with `-s -w`, including under `go-install`.
+From the stock source checkout at `463510a07e`, build only the agent
+into an existing private absolute `GOBIN` directory:
+
+```bash
+make jujuagentd GOBIN="$SYMBOLS_DIR" \
+  'CGO_LINK_FLAGS="-linkmode external -extldflags -static $(link_flags_version)"'
+```
+
+This keeps the stock tags, optimization and static musl linking; unlike
+`DEBUG_JUJU`, it does not add the debug tag or disable Go optimization.
+The rebuilt artifact has native dqlite/SQLite/libuv symbols and DWARF,
+but a different build ID and nonidentical executable bytes. Use its
+matching symbols for new profiles; do not treat it as a drop-in symbol
+file for the old binary.
+
+A limited offline check mapped sampled PCs to rebuilt native functions
+only where the entire function's code matched at the same address in
+the original binary. Several hot functions on both followers were
+SQLite parser/tokenizer routines (`yy_find_shift_action`, `yy_reduce`,
+and `sqlite3GetToken`). That identifies real native CPU work, but not
+its calling path or whether it ran on the busiest thread.
+
+Upgraded only `dqlite-ha-zfs-matched` from local build `4.1.0.1` to
+`4.1.0.2` via `juju upgrade-controller --build-agent`, propagating
+the same Make linker override. The build number changed, not the
+source revision. All three running executables matched the unstripped
+artifact's SHA-256 before and after the benchmark. The three voters
+were healthy and machine 0 was the Raft leader at both boundaries.
+
+The same paired 4x4 workload completed at 9.39 reads/s and 8.78
+in-window writes/s, with 4.23 s CLI config p95 and successful token
+convergence. This is close to the earlier profiled run (8.93 reads/s,
+9.32 writes/s, 3.87 s CLI config p95), not an estimate of the build
+change's effect. The busiest threads used 17%, 67% and 83% of a CPU,
+respectively, again putting the heavier CPU work on both followers.
+
+Captured 30 s CPU profiles and Go execution traces on all three voters.
+Go pprof still grouped native leaf PCs under `[jujuagentd]` even with
+the matching ELF. Resolving those PCs offline with `addr2line` against
+the profile's exact build ID recovered names for all 2,690 previously
+unnamed locations, without changing sample counts or weights. On
+followers 1 and 2, six SQLite parser/tokenizer functions accounted for
+4.15 of 26.30 and 5.61 of 30.00 sampled CPU seconds, respectively.
+Memory copying and allocation were also prominent. The samples lack
+native caller stacks, so these are leaf costs, not time attributed to
+Raft. The pinned `src/fsm.c` opens and closes a SQLite connection for
+each follower frame application, and `src/vfs.c` runs SQLite setup on
+connection open. This is a candidate source of the parser work, not a
+confirmed attribution or evidence that it delays quorum. The raw and
+symbolized pprof files are in the private `e2-symbolized/profiled/`
+artifacts.
+
+#### Synchronous last-login write A/B/A
+
+Stock `Admin.Login` calls `UpdateLastModelLogin` synchronously from
+`apiserver/stateauthenticator/auth.go`, after authenticating the user.
+The controller DB transaction resolves the active user UUID, then
+upserts `model_last_login` for that `(model_uuid, user_uuid)`. This
+makes a fresh CLI `juju status` connection a write to the controller DB
+even though `FullStatus` itself is read-only. Competing connections for
+the same user and model can write the same record; the transaction can
+also compete with writers of other records in the controller DB.
+
+On the retained three-voter ZFS controller, compared the symbol-rich
+stock build (`4.1.0.2`), a temporary build that skipped only this
+timestamp update (`4.1.0.3`), and the identical stock executable
+restored under a new build number (`4.1.0.4`). All were based on
+`463510a07e`. Authentication, authorization and security logging were
+not changed. Each arm ran two read-only trials and two paired mixed
+trials on the same four models. Every trial ran 16 readers for 480
+status calls. The mixed trials added 16 writers capped at one call/s
+each. No pprof or OpenTelemetry was active.
+
+| Workload | Last-login write | CLI reads/s | CLI status p95 (s) | Mean `Admin.Login` (ms) | Mean `FullStatus` RPC (ms) | In-window writes/s | Controller DB retryable failures / transaction requests |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Read-only | Stock before | 59.37–63.83 | 0.46–0.50 | 113.2 | 35.1 | — | 5,211 / 19,858 |
+| Read-only | Skipped | 92.50–92.92 | 0.23–0.24 | 14.5 | 53.0 | — | 1 / 18,755 |
+| Read-only | Stock restored | 66.15–69.49 | 0.42–0.43 | 97.5 | 30.9 | — | 4,704 / 19,839 |
+| Mixed | Stock before | 8.92–9.15 | 3.57–4.05 | 963.6 | 451.4 | 9.17 | 19,684 / 30,598 |
+| Mixed | Skipped | 49.04–55.13 | 0.46–0.64 | 24.4 | 98.0 | 13.65 | 1 / 21,245 |
+| Mixed | Stock restored | 9.65–11.06 | 2.90–3.37 | 845.8 | 388.2 | 9.18 | 18,233 / 29,344 |
+
+CLI columns show ranges across two trials; write throughput is the
+mean of the two in-window rates and excludes drain. RPC means come
+from successful request counter/sum deltas pooled across all voters
+and trials, not only the CLI requests inside the timed interval. The
+metric windows include preflight and settling plus ongoing agent work;
+the login metric does not distinguish users from agents. Retryable
+failures are individual observed errors, not a percent of transactions
+that failed. Each arm kept one Raft leader at all trial boundaries, but
+the rolling upgrades moved leadership from machine 0 to 2 to 1, so
+the exact speedup is not a same-leader comparison.
+
+The timestamp write was a major contributor to contention in this
+workload. In the read-only run, the CLI sped up even though the
+`FullStatus` RPC itself slowed down: the improvement came from the
+login path, rather than faster status handling. In the mixed run,
+removing the timestamp write also made `FullStatus` faster and almost
+eliminated the measured controller DB retryable failures. All four
+workload models' last-login timestamps stayed unchanged in the
+diagnostic arm and advanced in both stock arms. All trials converged,
+the original binary was verified on all three voters after
+restoration, and `go test -race ./apiserver/stateauthenticator`
+passed on the temporary build. Logs and the one-file patch are in the
+private `last-login-ab/` artifacts. This does not test the original
+16-model write-only collapse or propose dropping the metadata.
+
+#### Fixed-duration paired trials (2026-12-14 UTC)
+
+The A/B/A above stopped each trial after 480 status calls (30 per
+reader), so faster reads shortened the write workload. At 55 reads/s
+the mixed trial lasted about 9 seconds, versus roughly 43–54 seconds
+at the stock rates. The table remains evidence for that fixed-count
+workload, not a comparison under equal-duration load.
+
+[`scale-workload.py`](../scripts/README.md#workload) now gives readers
+and writers the same `--duration` window (default: 60 seconds).
+Throughput counts only completions within the window; latency includes
+in-flight calls that finish during drain. Final write tokens must still
+converge. A six-second smoke test on the retained three-voter ZFS
+controller used four readers and four writers capped at one call/s
+each. It completed 186 reads and 24 writes in-window, plus four reads
+during drain, and all final tokens converged. A separate controlled
+test verified that writes completing after the deadline are excluded
+from throughput but included in drain and convergence.
+
+#### Pending: PostgreSQL last-login write A/B/A
+
+On the PostgreSQL PoC, compare the normal build, a build that skips
+only the same synchronous `UpdateLastModelLogin` call, and the normal
+build restored. Keep authentication, authorization, and audit behavior
+unchanged. Use the same paired 4x4 deployment and a 60-second window
+in every arm, with 16 readers for read-only trials and 16 readers plus
+16 writers capped at one call/s each for mixed trials. Keep the
+PostgreSQL and controller topology fixed across arms and record it.
+Verify that last-login rows stop advancing only in the diagnostic arm
+and that final config tokens converge.
+
+Record in-window read and write throughput, CLI status p95, and
+`Admin.Login` and `Client.FullStatus` latency. Check PostgreSQL lock
+waits and transaction retries where observable. Repeat the dqlite
+A/B/A with the same fixed window before comparing effect sizes across
+backends. The comparison tests whether the login write is also costly
+on PostgreSQL, not whether the two backends contend in the same way.
+
 ### E3. Leader locality A/B
 
 Stock binaries, I1 signals only, on the HA gate deployment at 16
@@ -571,8 +817,14 @@ PoC comparison separately.
 2. Complete: reproduce the collapse on stock `4.1` at `463510a07e`.
 3. Complete: stock I1 retryable-failure deltas by database and E3
    leader/follower routing on the retained HA deployment.
-4. Next: E1 with its two transaction shapes and E5a's matched
+4. Complete: stock E2 HA paired profiling pilot and 10-minute idle
+   baseline. Stock statement spans need an ownership fix before use
+   for full attribution.
+5. Next: E1 with its two transaction shapes and E5a's matched
    ZFS/ext4 comparison. Run the controlled RTT comparison separately
    on the stock HA deployment without changing storage.
-5. Build the I2 diagnostic branch only for questions steps 2-4 leave
+6. Build the I2 diagnostic branch only for questions steps 2-5 leave
    open, then repeat E2. E4 and E5b follow only if still needed.
+7. Pending cross-backend follow-up: run the
+   [PostgreSQL last-login write A/B/A](#pending-postgresql-last-login-write-aba)
+   and repeat the dqlite A/B/A with the same fixed-duration workload.
