@@ -45,15 +45,15 @@ Readers run juju status and are spread across models. Writers update source
 configuration and are spread across pairs; at most one writer uses each pair.
 Do not run overlapping workloads on the same models.
 
-Each trial ends after all readers finish. Writers stop, in-flight writes
-drain, and final tokens must converge. Read throughput excludes the drain
-and convergence; config latency includes drained writes. Results are saved
-in the printed directory.
+Readers and writers start new calls only during the shared trial window.
+In-flight calls drain afterward, and final tokens must converge. Throughput
+counts only completions within the window; latency includes drained calls.
+Results are saved in the printed directory.
 
 Example (from the repository root):
   python3 scripts/scale-workload.py --manifest 4x4.json \\
     --readers 16 --writers 16 --write-rate 1 \\
-    --reads-per-reader 30 --trials 5 --trial-delay 60
+    --duration 60 --trials 5 --trial-delay 60
 
 This example runs 16 status readers and 16 writers, each writer targeting
 one config call per second. To reduce read load, change --readers to 8;
@@ -72,8 +72,8 @@ See scripts/README.md for setup, cleanup and measurement details.""",
                         help="total config writers (at most one per pair)")
     parser.add_argument("--write-rate", type=rate, required=True, metavar="RATE|max",
                         help="max calls/s per writer, max for unpaced, or 0 with no writers")
-    parser.add_argument("--reads-per-reader", type=positive_int, default=30,
-                        help="status calls per reader per trial (default: 30)")
+    parser.add_argument("--duration", type=positive_int, default=60, metavar="SECONDS",
+                        help="measurement window in seconds per trial (default: 60)")
     parser.add_argument("--trials", type=positive_int, default=5,
                         help="number of trials on the same models (default: 5)")
     parser.add_argument("--trial-delay", type=nonnegative_int, default=60,
@@ -110,7 +110,7 @@ See scripts/README.md for setup, cleanup and measurement details.""",
         "readers": readers, "writers": [{"model": model, "source": source}
                                         for model, source in writers],
         "write_rate_per_writer": "max" if args.write_rate is None else args.write_rate,
-        "reads_per_reader": args.reads_per_reader, "trials": args.trials,
+        "duration_seconds": args.duration, "trials": args.trials,
         "trial_delay": args.trial_delay,
     }
     (output / "run.json").write_text(json.dumps(metadata, indent=2) + "\n")
@@ -133,70 +133,76 @@ See scripts/README.md for setup, cleanup and measurement details.""",
             time.sleep(args.trial_delay)
         phase = f"trial-{trial}"
         print(f"{phase}: readers={len(readers)} writers={len(writers)}", flush=True)
-        gate, done = threading.Event(), threading.Event()
+        gate, failed = threading.Event(), threading.Event()
         start = time.monotonic()
         stamp = legacy.utc()
-        read_end = None
         outcome = "error"
+
+        def finish_time(function, *args):
+            # Capture completion before measure writes the operation log.
+            function(*args)
+            return time.monotonic()
 
         def read(model, index):
             gate.wait()
-            for step in range(1, args.reads_per_reader + 1):
-                if done.is_set():
-                    raise RuntimeError("reader stopped after another worker failed")
-                pilot.measure(phase, model, "status", f"{index}-{step}",
-                              pilot.read_status, model, pilot.target(model), workload)
-            return time.monotonic()
+            step = completed = 0
+            while not failed.is_set() and time.monotonic() < deadline:
+                step += 1
+                finish = pilot.measure(phase, model, "status", f"{index}-{step}",
+                                       finish_time, pilot.read_status,
+                                       model, pilot.target(model), workload)
+                completed += finish <= deadline
+            return completed
 
         def write(model, source):
             gate.wait()
-            step = 0
+            step = completed = 0
             token = None
-            completed = []
-            while not done.is_set():
+            while not failed.is_set():
                 started = time.monotonic()
+                if started >= deadline:
+                    break
                 step += 1
                 token = f"{run_id}-{trial:x}-{step:x}"
                 if len(token) > 20:
                     raise RuntimeError("writer token exceeded the charm's 20-character limit")
-                pilot.measure(phase, model, "config", f"{source}={token}", pilot.cli,
-                              "config", "-m", pilot.target(model), source, f"token={token}")
-                completed.append(time.monotonic())
+                finish = pilot.measure(phase, model, "config", f"{source}={token}",
+                                       finish_time, pilot.cli, "config", "-m",
+                                       pilot.target(model), source, f"token={token}")
+                completed += finish <= deadline
                 if args.write_rate is not None:
-                    delay = max(0, 1 / args.write_rate - (time.monotonic() - started))
-                    done.wait(min(delay, threading.TIMEOUT_MAX))
-            if token is None:
+                    delay = min(started + 1 / args.write_rate, deadline) - time.monotonic()
+                    if delay > 0:
+                        failed.wait(min(delay, threading.TIMEOUT_MAX))
+            if token is None and not failed.is_set():
                 raise RuntimeError(f"{model}/{source}: writer did not issue a config change")
             return token, completed
 
-        write_completions = []
+        reads_in_window = writes_in_window = 0
         try:
             with ThreadPoolExecutor(max_workers=len(readers) + len(writers)) as pool:
                 try:
-                    reading = {pool.submit(read, model, i): model
+                    reading = {pool.submit(read, model, i)
                                for i, model in enumerate(readers, 1)}
                     writing = {pool.submit(write, model, source): (model, source)
                                for model, source in writers}
-                    start, stamp = time.monotonic(), legacy.utc()
+                    stamp, start = legacy.utc(), time.monotonic()
+                    deadline = start + args.duration
                     gate.set()
-                    remaining = len(reading)
-                    for future in as_completed(reading.keys() | writing.keys()):
+                    for future in as_completed(reading | writing.keys()):
                         result = future.result()
                         if future in reading:
-                            read_end = max(read_end or start, result)
-                            remaining -= 1
-                            if remaining == 0:
-                                done.set()
+                            reads_in_window += result
                         else:
                             model, source = writing[future]
                             tokens[model][source], completed = result
-                            write_completions.extend(completed)
+                            writes_in_window += completed
                 finally:
-                    done.set()
+                    failed.set()
                     gate.set()
             outcome = "ok"
         finally:
-            elapsed = (read_end if outcome == "ok" else time.monotonic()) - start
+            elapsed = args.duration if outcome == "ok" else time.monotonic() - start
             legacy.append_csv(output / "phases.csv",
                               ("phase", "readers", "writers", "start_utc", "seconds", "result"),
                               (phase, len(readers), len(writers), stamp, f"{elapsed:.6f}", outcome))
@@ -211,16 +217,17 @@ See scripts/README.md for setup, cleanup and measurement details.""",
         reads = [float(row["seconds"]) for row in rows if row["operation"] == "status"]
         writes = [float(row["seconds"]) for row in rows if row["operation"] == "config"]
         summary = {
-            "trial": trial, "read_seconds": elapsed, "reads": len(reads),
-            "reads_per_second": len(reads) / elapsed,
+            "trial": trial, "duration_seconds": elapsed,
+            "reads_in_window": reads_in_window, "reads_including_drain": len(reads),
+            "reads_per_second": reads_in_window / elapsed,
             "read_p50_seconds": percentile(reads, 0.5), "read_p95_seconds": percentile(reads, 0.95),
-            "writes_in_read_window": sum(completed <= read_end for completed in write_completions),
-            "writes_including_drain": len(writes),
+            "writes_in_window": writes_in_window, "writes_including_drain": len(writes),
+            "writes_per_second": writes_in_window / elapsed,
             "config_p50_seconds": percentile(writes, 0.5), "config_p95_seconds": percentile(writes, 0.95),
         }
         legacy.append_csv(output / "summary.csv", tuple(summary), tuple(summary.values()))
         print(f"{phase}: {summary['reads_per_second']:.2f} reads/s; "
-              f"{len(writes)} writes including drain; tokens converged", flush=True)
+              f"{summary['writes_per_second']:.2f} writes/s; tokens converged", flush=True)
 
 
 if __name__ == "__main__":

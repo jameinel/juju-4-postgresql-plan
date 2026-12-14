@@ -54,7 +54,7 @@ Run the same load against either manifest; for example:
 ```bash
 python3 scripts/scale-workload.py --manifest 4x4.json \
   --readers 16 --writers 16 --write-rate 1 \
-  --reads-per-reader 30 --trials 5 --trial-delay 60
+  --duration 60 --trials 5 --trial-delay 60
 ```
 
 Readers issue `juju status`; writers change source configuration. Both counts
@@ -65,21 +65,24 @@ The results record the exact allocation.
 
 `--write-rate` is a maximum calls/s **per writer**: use `1` for the
 previous 4x4 pacing, `max` for unpaced writes, or `--writers 0 --write-rate 0`
-for read-only load. Each trial ends after every reader completes its fixed
-number of reads. Writers then stop, in-flight writes drain, and all final
-tokens must converge. Read throughput excludes the drain and convergence;
-config latency includes drained writes.
+for read-only load. `--duration` sets a shared measurement window in seconds
+(default: 60). Both readers and writers stop starting new calls at the
+deadline, then in-flight calls drain and all final tokens must converge.
+A faster reader completes more calls without shortening the write workload.
 
 The printed results directory contains `run.json`, per-operation and phase
-CSVs, and per-trial `summary.csv`. Write counts distinguish completions within
-the read window from those including drain. Failures are not successful
-benchmark results. The results may contain environment details; review them
-before sharing.
+CSVs, and per-trial `summary.csv`. Read and write throughput divide in-window
+completions by the configured duration. The summary also reports counts and
+latency percentiles including drained calls. Neither throughput nor call
+latency includes token convergence. Failures are not successful benchmark
+results. The results may contain environment details; review them before
+sharing.
 
 The 16x1 paired workload is **not** the historical 16-model dense split test.
 It changes model count and model size together and does not isolate either
-effect. The 4x4 workload is similar to the earlier paired test, but these
-scripts have not yet been validated against a live controller.
+effect. Earlier paired results used a fixed number of reads per trial, so
+their write load ran for longer when reads were slower. Use the same
+duration for all arms of a new comparison.
 
 ## Cleanup
 
