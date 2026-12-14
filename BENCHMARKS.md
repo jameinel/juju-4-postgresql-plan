@@ -1,6 +1,9 @@
 # Comparative testing milestone
 
-Status: related-charm pilot harness prepared; no live comparison recorded.
+Status: exploratory single- and three-controller comparisons have been
+run; the formal D38 workload and acceptance thresholds remain open.
+See [Stage 10](stages/10-ha.md) and the
+[public CSV archive](benchmarks/README.md) for results and limitations.
 Read when planning or running Stage 9 comparisons. This is a PoC comparison
 of Juju implementations and deployments, not an isolated database-engine
 benchmark (D38).
@@ -58,6 +61,15 @@ asymmetries and uncertainty rather than attributing all differences to the
 engine.
 
 ## Related-charm pilot
+
+### Reproducible paired workload
+
+The [paired scale scripts](scripts/README.md) provide separate setup, workload
+and cleanup commands for 4x4 and 16x1 layouts. The paired 16x1 workload differs
+from the historical dense split test below. These scripts have not yet been
+validated against a live controller.
+
+### Historical harness
 
 [`scripts/juju-scale.py`](scripts/juju-scale.py) takes an already-bootstrapped
 disposable LXD controller and an explicit matching client. It does not
@@ -168,10 +180,11 @@ the VM, LXD image/storage, agent build and external PostgreSQL settings
 alongside the results. After a successful pilot, alternate backend and
 client-level order over at least three measured repetitions per shape to
 separate effects of warm-up and order. The official workload and acceptance
-thresholds are not yet fixed. After the single-controller comparison and
-Stage 10 HA acceptance, a three-controller comparison can reuse the same
-workload; measure per-controller activity instead of assuming models or
-client connections distribute evenly across the controllers.
+thresholds are not yet fixed. An exploratory three-controller comparison
+has also reused this workload before full Stage 10 HA acceptance. Measure
+per-controller activity instead of assuming models or client connections
+distribute evenly across the controllers, and report acceptance separately
+from performance.
 
 ## Contention on existing models
 
@@ -285,7 +298,7 @@ plain baseline. See the [Stage 10 TLS experiment](stages/10-ha.md#postgresql-tls
 for the workload, controls, and verification.
 
 These questions do not block documenting fixes or completing runtime
-integration. They must be settled before dispatching a benchmark task.
+integration. Settle them before dispatching the formal comparison.
 
 ## Deferred Juju 3.6 / MongoDB comparison
 
