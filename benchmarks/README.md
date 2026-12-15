@@ -8,6 +8,16 @@ allowlisted harness settings. Older runs without explicit workload and
 trial settings used one mixed sweep unless a trial count was recorded.
 Raw logs, status snapshots, bootstrap config, and URLs are not archived here.
 
+[`data/dummy-load-4x4-20261215.csv`](data/dummy-load-4x4-20261215.csv)
+records the first single-controller `dummy-load` pass, in execution order.
+The [investigation](../investigations/dummy-load-controller-scaling.md#first-single-controller-44-pass-2026-12-15)
+documents the matching and limitations. Hops and pooled p50/p95 are from
+each full 60-second run window. Completed RPCs and host swap pages are
+counter deltas between the first and last telemetry samples inside that
+window; `rpc_sample_s` is the denominator, not the full window. The
+incomplete PostgreSQL attempt has telemetry but no clean hop result.
+There is one successful trial per point, not a repeated sweep.
+
 | Comparison | Data | Interpretation |
 |---|---|---|
 | 16 models, one controller, mixed | [dqlite and PostgreSQL](data/bench-fixed-25819-16-20261209/) | [Stage 9](../stages/09-bootstrap.md#sixteen-model-repeated-sweep-2026-12-09); not a split baseline |

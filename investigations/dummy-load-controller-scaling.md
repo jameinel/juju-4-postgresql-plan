@@ -1,0 +1,287 @@
+# Investigation plan: Juju controller scaling with dummy-load
+
+Status: three-backend 4×4 pilot first pass complete 2026-12-15. The
+[dummy-load harness](../scripts/README.md#agent-driven-dummy-load-benchmark)
+is separate from the historical CLI workload. No repeated sweep yet.
+Next: bracket where dqlite throughput stops scaling, then repeat the
+points around that change. This is exploratory, not a
+[formal D38 acceptance gate](../BENCHMARKS.md#experiment-contract-to-agree-before-execution).
+
+## Questions
+
+- Where does adding active agent streams stop increasing controller throughput
+  proportionally? Does the first limit appear in a model, the controller, the
+  database, or the workload host?
+- At the same active load, what changes when traffic is concentrated in one
+  model, distributed across more models, or accompanied by more idle models?
+- How does stock 4.1 compare with stock 3.6, and how much of the PoC difference
+  comes from selecting PostgreSQL rather than dqlite on the same Juju build?
+
+The [`dummy-load` charm](../upstream/4.1-dummy-load-charm/status.md) runs
+bounded relation or secret traffic through already-connected unit agents.
+Unlike the [historical CLI workload](../BENCHMARKS.md#historical-harness),
+the timed path does not launch a CLI process or do a fresh `Admin.Login` for
+each operation. Agent reconnects are still possible; record them. This is
+not a replacement for the CLI benchmark or a general API capacity test.
+
+## First sweep
+
+Use four models with four independent two-unit ping-pong rings each, one
+ring per LXD container: 16 containers, 32 single-unit applications, and 32
+units. Wire each ring `a:out` to `b:in` and `b:out` to `a:in`. Use relation
+transport, `delay=0`, `jitter=0`, `payload-bytes=0`, and `status-updates=edges`.
+Keep the normal update-status cadence and record it.
+
+| Comparison | Hold fixed | Vary |
+|---|---|---|
+| Idle and 1, 2, 4, 8, 16 active rings | The same 4×4 deployment | Active rings, spread across models where possible |
+| Four active rings | The same 4×4 deployment and total active work | All four in one model versus one per model |
+| 4×4 versus 16×1, all rings active | 16 rings and containers, 32 apps and units | How many models share the work |
+| Quiet-model growth, if the distribution comparison warrants it | Hot models, active rings, and their placement | Batches of additional quiet, populated models; measure an idle baseline at each size |
+
+Run the first two comparisons before provisioning 16×1. For the distribution
+comparison, do not leave the other shape's models running on the measured
+controller: their idle cost would confound it. Measure the cost of adding
+quiet populated models separately; their agents, watchers, and periodic
+hooks are part of that cost.
+
+Each ring is a closed-loop client with one token in flight. The observed
+~300 ms/hop on 3.6 would imply ~53 hops/s across 16 rings **if** that latency
+held. That is neither a target nor an RPC rate. Slower hops reduce offered
+load. Compare unpaced throughput curves first; add a paced point with
+similar achieved hop rates if we need to compare latency below saturation.
+
+## Reuse and trial protocol
+
+Keep the benchmark controller and workload models between trials. Separate
+setup, workload, and cleanup. Record and verify controller and model UUIDs,
+machine placement, exact ring wiring, charm revision/base/architecture,
+build and running agent identity, backend, and model/charm config before
+reuse. Start only the selected rings and keep the rest quiescent. Do not
+overlap trials. Preserve the setup receipts for UUID-scoped cleanup; do not
+destroy the controller as part of workload cleanup.
+
+1. **Smoke test:** deploy the pinned `juju-qa-dummy-load` revision on the
+   intended base. Check readiness, hops in both directions, natural
+   completion, and halt/reset behavior. Verify the Charmhub artifact on
+   each tested Juju series; the [charm record](../upstream/4.1-dummy-load-charm/status.md#validation-evidence-2026-12-15)
+   does not yet establish Charmhub deployment on 3.6.
+2. **Measure:** give each ring a unique trial/run ID and a countdown and
+   timeout with headroom for seeding, warm-up, and the measurement window.
+   Confirm after collection that every selected ring reached both units
+   before the common window began and none completed or expired during it.
+   Start with a 30 s warm-up after seeding and a 60 s window. Use longer
+   idle windows spanning at least two update-status intervals when
+   measuring periodic background activity.
+3. **Drain and collect:** halt outside the timed window, verify quiescence,
+   then fetch the raw unit `events.tsv` files. No `juju status`, `report`,
+   or other benchmark CLI polling in the timed window. Count in-window
+   positive-countdown `received` events for the selected run IDs; exclude
+   seeding and completion-wave traffic. Use synchronized clocks for the
+   shared window and cross-unit timestamps.
+4. **Repeat:** rotate scale-point and backend order where practical. Aim
+   for five measured repetitions per comparison point after the pilot
+   (at least three). Preserve failures and retries separately from clean
+   trials. A selected ring that stalls, finishes early, or errors is a
+   diagnostic outcome, not silently omitted from the denominator.
+
+## Backend and host controls
+
+Start with one controller per deployment, at the same pinned PoC revision
+for dqlite and PostgreSQL. Include pinned stock Juju 3.6 (MongoDB) as the
+production-generation baseline for the same idle and 1/2/4/8/16 active-ring
+sweep and four-ring placement comparison. Match the production 3.6 patch
+version if available; otherwise record the exact version difference.
+Verify the pinned Charmhub charm on that build before timing. Include
+MongoDB's CPU and memory in the resource accounting, even though it runs
+on the controller.
+
+Run pinned stock 4.1 at the diagnostic points first. Stock 3.6 versus
+stock 4.1 measures the upgrade; stock 4.1 versus PoC dqlite helps
+distinguish shared code changes; PoC dqlite versus PoC PostgreSQL holds
+the Juju revision fixed. The single-controller 3.6 arm is a production
+software baseline, not a reproduction of the production HA topology.
+
+Match controller sizing and topology, workload placement and LXD storage,
+and network conditions as far as possible; record deviations, database
+settings, and the resources used by the external PostgreSQL server. Run
+one arm at a time. Retain another arm only if its idle services do not
+materially change host pressure. PostgreSQL needs exclusive use of the
+shared test server during runs ([N19](../DECISIONS.md)).
+
+Start at 4 vCPU and 8 GiB per Juju controller on both backends, with a
+separate 2 vCPU and 4 GiB per PostgreSQL node. The three-node PostgreSQL
+budget is additional, not an equal-total-resource baseline. Prefer Juju
+machine constraints for new database nodes; for retained nodes, verify
+effective LXD limits directly, including after replacement. Size the
+PostgreSQL memory profile for the cap before applying it. These ratios
+are starting points, not production sizing guidance: if PostgreSQL is
+constrained first, repeat the diagnostic points with a larger database
+budget at fixed Juju sizing. Report both tiers and shared disk pressure.
+
+For the PoC PostgreSQL arm, apply
+[schema-scoped `ANALYZE`](../PLAN.md#postgresql-model-planner-statistics-proposed)
+to the disposable workload model schemas after provisioning and before
+warm-up, including any newly added models. Record scope and timing and
+label the arm **pre-analyzed**; this does not measure PostgreSQL defaults
+or establish a production fix.
+
+Watch workload-host CPU, memory, active swap, and storage latency as well
+as controller and database pressure. Do not attribute a plateau to the
+backend if the workload host is saturated. A single ring cannot contend
+with itself while waiting for the next token, but colocated independent
+rings can. The observed hop latency includes commit, delivery, and hook
+scheduling, not just hook-lock wait. If container overhead limits the
+sweep, compare packed versus spread placement at one fixed model/ring
+count and check hook wait and tail latency before adopting denser layouts.
+After locating the first meaningful change in the curve, repeat the
+nearby points on matched HA topologies and report per-controller results.
+A single-host run is not a capacity estimate for controllers on
+independent 32 GB hosts.
+
+## Production calibration and results
+
+The reported production scale is about 350 models, 2,300 applications
+(many suspected monitoring subordinates), and 6,400 units. Five-minute
+update-status intervals would average about 21 hook starts/s across the
+fleet if spread evenly. That says nothing by itself about API calls or
+writes per hook. Do not shorten the interval or treat these relation rings
+as a simulation of monitoring subordinates just to hit a request target.
+
+Check the Grafana expressions behind the reported ~400 API replies/s
+and ~7 minutes of API time per second per controller. If they are rates
+of the API duration summary's `_count` and `_sum`, they imply about
+1.05 s per completed RPC on average; the sum is neither CPU time nor a
+direct count of outstanding requests. Break down both rates by facade
+and method. Long-lived watcher calls may dominate the duration while
+other methods drive database work. Use the observed mix to choose the
+next workload (for example, persistent API clients, secret traffic, or
+additional quiet model state), rather than targeting 400 RPC/s with
+relation traffic alone.
+
+For each measured point retain the shape, placement, active ring IDs,
+measurement bounds, and whole-trial result. Report aggregate and per-ring
+hops/s, pooled hop p50/p95 from raw samples (not averages of unit
+percentiles), actual hook counts by type, and time to quiescence. Compare
+RPC rates and duration by facade/method with the idle baseline to estimate
+incremental RPCs per hop. Correlate changes with controller CPU and memory,
+database waits/retries and connection pressure, and workload-host limits.
+Keep raw logs and manifests private; archive only reviewed outputs under
+the [benchmark data policy](../benchmarks/README.md).
+
+## PostgreSQL smoke record (2026-12-15)
+
+- Retained `lxd36-pgtest:bench-pg-ha-db` and added a fresh logical database
+  `juju_dummy_load` and separate credentials. Set the production charm
+  `profile-limit-memory=4096` before applying live LXD caps of two CPUs and
+  4 GiB per node. Verified effective cgroups on all three nodes, `1GB`
+  `shared_buffers`, `3GB` `effective_cache_size`, and `224` connections.
+  PostgreSQL 16.15 had one primary, a synchronous standby, and another
+  streaming replica; both had zero reported byte lag after the smoke.
+  No failover or capacity test was performed.
+- Retained `bench-pg-dummy-smoke` (UUID
+  `a6d73470-76f4-4e4c-8891-bb64a6242075`) on a 4 vCPU / 8 GiB LXD VM,
+  PoC `e61b01df84db9e67d97879c01e0ad5949842d1c5`. Use
+  `--agent-version 4.1-beta3.1` with the matched client and adjacent
+  binaries: the default selected the official beta3 agent. That first
+  controller used no PostgreSQL schemas, ran no workload, and was removed
+  normally. Verified the replacement's running agent hash and the new
+  database's expected controller namespaces.
+- Workload model `dummy-load-smoke` (UUID
+  `299f9986-7fc0-48e8-8a50-3822580b6f4b`) has two units on
+  `juju-0b6f4b-0`, pinned to Charmhub `latest/edge` revision 1
+  (amd64, Ubuntu 24.04). Ran `ANALYZE` on the 254 tables in only this
+  model's schema. Both directions relayed; the 24-step run completed on
+  both units. Raw events gave 23 positive-countdown hop samples
+  (p50 370 ms, p95 403 ms). Both units halted in a second run, with no
+  forwards logged after their halt, and completed a new 8-step run.
+  The units were idle afterward. These are smoke timings, not comparative
+  performance data.
+- No limits were set for database storage I/O.
+- Later on December 15, gracefully removed `bench-pg-ha-poc` and its four
+  historical workload models, removed its database integrator, and
+  dropped only the retired `juju` database after its old sessions were
+  checked and terminated. The `juju_dummy_load` database, three-node
+  cluster, and separate `lxd36-pgtest:pgtest` model remain.
+
+## Matched PoC harness validation (2026-12-15)
+
+- Retained `bench-dqlite-dummy` (UUID
+  `aee67b45-65f2-4d13-8db5-cd77740e6149`) and `bench-pg-dummy-smoke`,
+  each running the verified `e61b01df84` agent on a 4 vCPU / 8 GiB
+  controller VM. Each has two workload models with two rings per model.
+  PostgreSQL also retains the earlier, idle smoke model. The private
+  `dqlite-2x2-v2.json` and `pg-2x2.json` manifests record the workload
+  UUIDs and placements. Ran model-only `ANALYZE` on 254 tables per new
+  PostgreSQL workload model.
+- Both backends passed idle, one-ring, two-ring spread, two-ring
+  concentrated, and all-four-ring checks (one 12 s window per point).
+  Manifest cleanup was verified against an earlier disposable dqlite
+  deployment. Concurrent Juju action creation in one PostgreSQL model
+  initially rolled back during halt; the harness now serializes action
+  submission within each model and runs different models in parallel.
+  The failed attempt is not a clean result. All five points passed on
+  each backend with the serialized action submission.
+- This checked harness behavior, not relative backend throughput.
+  Active swap was observed during provisioning, and both controllers
+  and their fleets shared the host. Check swap I/O and idle deployment
+  cost before provisioning the full sweep or interpreting measurements.
+
+## First single-controller 4×4 pass (2026-12-15)
+
+[Archived trial CSV](../benchmarks/data/dummy-load-4x4-20261215.csv).
+The PoC fleets each provisioned four models with four rings. The previous
+small test fleets remained idle. Before the run, analyzed the four new
+PostgreSQL model schemas. Used one 60 s window per point (30 s warm-up
+for active points). These are descriptive samples, not means across trials.
+The short idle window only checks harness operation, not the full periodic
+background cost.
+
+| Rings and placement | PoC dqlite hops/s; p95 | PoC PostgreSQL hops/s; p95 | Stock 3.6.31 hops/s; p95 |
+|---|---:|---:|---:|
+| 1 | 2.60; 444 ms | 2.70; 394 ms | 3.77; 279 ms |
+| 2, spread | 5.22; 435 ms | 5.38; 385 ms | 7.52; 280 ms |
+| 4, spread | 10.73; 400 ms | 10.78; 385 ms | 14.67; 287 ms |
+| 4, concentrated | 8.70; 678 ms | 11.55; 377 ms | 14.82; 283 ms |
+| 8, spread | 22.37; 405 ms | 22.13; 387 ms | 29.50; 288 ms |
+| 16, spread | 41.70; 504 ms | 45.50; 385 ms | 41.92; 436 ms |
+
+All three backends completed the idle point. At 16 rings, in-window
+counter deltas measured about 503 completed RPC/s on dqlite, 550 on
+PostgreSQL, and 755 on 3.6.31. Treat the rates as version-specific RPC
+mixes, not equivalent work. There were no
+swap-outs between the first and last in-window telemetry samples at any
+of these points; that does not rule out interference from the other
+deployments. The PostgreSQL 16-ring measurement window elapsed, but one
+halt failed at action creation; the unit was halted separately and the
+receipt remains incomplete. The harness now retries only confirmed
+action-creation rollbacks, outside the measurement window. The separate
+PostgreSQL retry passed, including one such retry during drain. The
+subsequent samples were not interleaved with the original PoC points.
+
+The first stock 3.6.31 fleet stalled on two containers without IPv4
+addresses in its final model. The user removed that controller. The
+replacement (UUID `4ea484f3-c757-4270-8ad6-c0b59a257d43`) had one
+container in the same state. Its `systemd-networkd` log showed
+`Failed to connect to bus: Too many open files`. Reset and started
+networkd in that container only; it acquired IPv4 and registered.
+Verified all 16 rings before running the baseline. This did not require
+changing host-wide limits. All three running fleets were retained.
+
+## Next run: locate the dqlite saturation point
+
+Use the pinned PoC dqlite controller, not a three-backend matrix. First
+repeat the four-ring placement contrast and the 8/16 spread points.
+If the workload host has headroom, fix a larger four-model fleet at eight
+rings per model and run 8/12/16/20/24/28/32 active rings, spread across
+models. Recheck the overlapping 8/16 points on the larger fleet so extra
+idle agents are not mistaken for an active-load effect. Quiesce inactive
+benchmark fleets if needed before provisioning, and leave the same
+instances running for each measured point.
+
+Look for a reproducible drop in hops/s **per ring** accompanied by rising
+p95, controller CPU or database waits/retries. Bracket the change and
+repeat the points on either side instead of increasing until all rings
+fail. Treat host swap, disk pressure, or provisioning failures as a
+separate limit, not a dqlite saturation point. Keep HA as a separate
+topology experiment.

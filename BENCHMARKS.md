@@ -265,33 +265,19 @@ source, and the final check waits for each pair's own token. Config
 labels in `operations.csv` identify the source as `app=token`. Use the
 original setup results, not the attach results, for eventual cleanup.
 
-### Deferred: bounded hook-feedback workload
+<a id="deferred-bounded-hook-feedback-workload"></a>
 
-Broken out as the `dummy-load` test charm (`juju-qa-dummy-load`); see the
-[branch record](upstream/4.1-dummy-load-charm/status.md) for the agreed
-behavior and validation. The charm implements the ring, countdown,
-deadline and halt design below with relation or secret transport. The
-pool-limit comparison remains to be run.
+### Bounded hook-feedback workload
 
-Investigate reusing the earlier load charm or writing one charm with
-separate input and output endpoints. Deploy it as single-unit
-applications and wire output to input with explicit relations. A ring
-such as `A -> B -> C -> A` gives each update one intended consumer;
-additional links let a test vary fan-out or fan-in deliberately.
-A logical ring within one peer relation only limits which unit forwards
-the update: all other peers still receive hooks. Use that topology
-separately when peer broadcast load is what the test should measure.
-
-The charm stays idle by default. A start action on the first application
-would seed a run ID, a countdown, and a shared absolute deadline. An
-input hook would forward each valid step at most once, decrementing the
-countdown. A stop action should prevent further forwarding for that run
-once observed; it cannot cancel a hook already in flight. The countdown
-and deadline must stop the workload even if the stop signal is delayed.
-First verify automatic quiescence and manual stop on a disposable model.
-Count actual hook executions separately from forwarded steps, then
-compare controller load, hook throughput, and time to quiescence under
-different pool limits.
+The [dummy-load controller scaling investigation](investigations/dummy-load-controller-scaling.md)
+plans a relation-ring sweep to compare controller load without per-operation
+CLI overhead. It varies active rings and model distribution on retained
+deployments, with matched sweeps on PoC dqlite, PoC PostgreSQL, and stock
+Juju 3.6 (the production-generation baseline), plus diagnostic points on
+stock 4.1. See the
+[charm branch record](upstream/4.1-dummy-load-charm/status.md) for charm
+behavior and validation. Pool-limit and secret-transport comparisons are
+follow-ups, not part of the first sweep.
 
 ## Open questions for the formal comparison
 

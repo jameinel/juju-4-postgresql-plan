@@ -97,3 +97,51 @@ Setup records each UUID before deploying its model; an interrupted model
 creation can leave a model whose UUID was not recorded. Cleanup refuses to
 delete such a model by name: inspect it manually. Cleanup also checks the
 controller UUID and model UUID/name before normal destruction.
+
+## Agent-driven dummy-load benchmark
+
+[`dummy-load.py`](dummy-load.py) implements the relation-ring portion of
+the [controller scaling investigation](../investigations/dummy-load-controller-scaling.md).
+It uses one local LXD Ubuntu 24.04 container per two-unit ring and pins
+`juju-qa-dummy-load` to `latest/edge` revision 1. Use a disposable,
+already-bootstrapped controller and a matching client. `--backend` and
+`--revision` label results; verify the actual backend and running build
+before comparing controllers.
+
+```bash
+python3 scripts/dummy-load.py setup --juju "$JUJU_BIN" \
+  --controller "$CONTROLLER" --backend dqlite --revision "$REVISION" \
+  --models 4 --rings-per-model 4 --manifest "$RESULTS_PARENT/dqlite-4x4.json"
+```
+
+For the matched PostgreSQL deployment, use `--backend postgresql` and
+a separate manifest. Apply model-schema-only `ANALYZE` to the PostgreSQL
+workload models after setup and before warm-up. Keep manifests in a private
+directory. Do not run workloads concurrently on the shared host.
+
+```bash
+MANIFEST="$RESULTS_PARENT/dqlite-4x4.json"
+python3 scripts/dummy-load.py run --manifest "$MANIFEST" --rings 0 --duration 610
+python3 scripts/dummy-load.py run --manifest "$MANIFEST" --rings 4
+python3 scripts/dummy-load.py run --manifest "$MANIFEST" --rings 4 \
+  --placement concentrated
+```
+
+`--rings` selects the active rings, not the deployed total. By default the
+command spreads them across models before activating additional rings in
+the same model. `--placement concentrated` uses only one model, selected
+by `--model-index` (one-based, default 1). The default warm-up and window
+are 30 s and 60 s. Zero rings measures the idle fleet without seeding
+actions. Rotate point order and repeat the runs for a comparison.
+
+The results directory contains raw unit events and `run.json` with the
+exact window, active rings, hops/s, pooled hop p50/p95, and hook counts.
+An incomplete run is not a clean result. Collect controller RPC, database,
+and host metrics separately over the recorded window; the script does not
+issue any benchmark CLI calls during it. Keep raw results private.
+
+Clean up the workload models by manifest UUID; this retains the controller:
+
+```bash
+python3 scripts/dummy-load.py cleanup --manifest "$MANIFEST" --yes
+```
