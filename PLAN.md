@@ -758,6 +758,37 @@ remaining test repairs and the functional gate. Do not repeat the old
 bootstrap-query fixes. Broader portability findings still gate
 functionality rather than disappearing from scope.
 
+### PostgreSQL model planner statistics (proposed)
+
+Decide how PostgreSQL-backed models get useful planner statistics by
+default. In the [status investigation](investigations/dqlite-ha-write-performance.md#targeted-postgresql-analyze-corrects-the-status-plans),
+several small tables had never been analyzed. A schema-scoped `ANALYZE`
+corrected the row estimates and stopped both status queries from
+triggering JIT without disabling it. The
+[normal PoC workload](investigations/dqlite-ha-write-performance.md#normal-postgresql-poc-after-analyze)
+also improved with last-login recording enabled.
+
+- Establish when auto-analyze is sufficient. The observed default is
+  50 modifications plus 10% of estimated table rows, **per table**, not
+  per model. Compare a newly populated small model with a growing and
+  a steady-state larger model. Check that hot tables get refreshed as
+  expected and whether low-churn or empty join inputs still distort
+  plans. Do not choose a default based only on the small benchmark.
+- Evaluate a model setup or other lifecycle trigger for the initial
+  schema-scoped `ANALYZE`. Compare analyzing at schema creation with
+  waiting until initial model data is present; test whether the
+  resulting statistics stay useful as the model grows. Measure plan
+  estimates and JIT, status latency, setup cost, and impact on writes
+  and concurrent model creation under controller HA.
+- Consider a controller charm action as an explicit operator fallback
+  for existing models or recovery, not a substitute for good defaults.
+  Decide ownership and permissions, which schemas an operator may
+  target, how to report progress and errors, and how to avoid duplicate
+  maintenance across HA controllers.
+
+No automatic trigger, threshold change, or charm action is selected.
+Agree on the operational design before implementation.
+
 ## Stack workflow
 
 Every stage branch sits on the one below it in the table, in one line

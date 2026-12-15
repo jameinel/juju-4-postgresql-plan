@@ -332,7 +332,7 @@ timestamps aligned (chrony-synced VMs), for the same workload windows.
 | Signal | Source | Answers |
 |---|---|---|
 | `juju_db_txn_requests_total`, `juju_db_txn_retries_total`, `juju_db_errors_total{error}`, `juju_db_duration_seconds{result}` per `namespace` | Agent introspection `/metrics` on each controller, sampled across each phase | Retryable-failure deltas by database, not exact retry counts or SQLite error codes. |
-| Slow statements | `query-tracing-enabled` with a low `query-tracing-threshold` | Individual statements that are slow on the leader. |
+| Slow statements | `query-tracing-enabled` with a low `query-tracing-threshold` | Driver round trips to the dqlite leader, logged by the requesting controller; not time spent in SQLite alone. |
 | Per-transaction spans (run, each statement, commit) | Agent `open-telemetry-*` settings, sample ratio 1.0 for short runs, exported to a local collector | Statements per transaction, per-statement round-trip time, commit time. Measure the tracing overhead by comparing throughput with and without it. |
 | Leader identity and changes | `juju_db_repl` then `.describe-cluster` on a controller, before and after each run | Which node serves all SQL; whether elections occur under load. |
 | Go CPU profile and execution trace | `juju_cpu_profile`, `juju_flightrecorder_start`/`stop` on the leader and one follower | Go-side time between statements inside transactions, goroutines blocked in the dqlite client, retry sleeps. |
@@ -644,24 +644,269 @@ during drain, and all final tokens converged. A separate controlled
 test verified that writes completing after the deadline are excluded
 from throughput but included in drain and convergence.
 
-#### Pending: PostgreSQL last-login write A/B/A
+#### PostgreSQL last-login write A/B/A
 
-On the PostgreSQL PoC, compare the normal build, a build that skips
-only the same synchronous `UpdateLastModelLogin` call, and the normal
-build restored. Keep authentication, authorization, and audit behavior
-unchanged. Use the same paired 4x4 deployment and a 60-second window
-in every arm, with 16 readers for read-only trials and 16 readers plus
-16 writers capped at one call/s each for mixed trials. Keep the
-PostgreSQL and controller topology fixed across arms and record it.
-Verify that last-login rows stop advancing only in the diagnostic arm
-and that final config tokens converge.
+Used `bench-pg-ha-poc`: three Juju controller machines running PoC
+`e61b01df84` (`4.1-beta3.1`), backed by a three-member PostgreSQL
+16.15 cluster. The same writable PostgreSQL primary was observed at
+every trial boundary. The diagnostic agent used the same revision,
+Go 1.27.4 and build tags, with only the synchronous
+`UpdateLastModelLogin` call removed. Authentication, authorization,
+and audit behavior were unchanged. Swapped only the controller agents
+at the same tool version, then restored the original executable bytes.
+The current PoC branch had newer commits and was not changed.
 
-Record in-window read and write throughput, CLI status p95, and
-`Admin.Login` and `Client.FullStatus` latency. Check PostgreSQL lock
-waits and transaction retries where observable. Repeat the dqlite
-A/B/A with the same fixed window before comparing effect sizes across
-backends. The comparison tests whether the login write is also costly
-on PostgreSQL, not whether the two backends contend in the same way.
+Each arm ran two read-only trials and two mixed trials on the same
+4x4 deployment, using 60-second measurement windows and 16 readers.
+Mixed trials added 16 writers capped at one call/s each. No profiling
+or tracing was enabled.
+
+| Workload | Last-login write | CLI reads/s | CLI status p95 (s) | Mean `Admin.Login` (ms) | Mean `FullStatus` (ms) | In-window writes/s |
+|---|---|---:|---:|---:|---:|---:|
+| Read-only | Normal before | 61.05–61.95 | 0.317–0.324 | 34.1 | 127.0 | — |
+| Read-only | Skipped | 72.18–72.53 | 0.267–0.270 | 7.9 | 125.5 | — |
+| Read-only | Normal restored | 72.22–75.55 | 0.266–0.274 | 17.6 | 108.8 | — |
+| Mixed | Normal before | 41.73–41.98 | 0.544–0.552 | 67.2 | 157.8 | 16.00 |
+| Mixed | Skipped | 49.03–51.12 | 0.458–0.495 | 10.1 | 145.4 | 16.00 |
+| Mixed | Normal restored | 52.33–53.00 | 0.453–0.457 | 30.8 | 121.8 | 16.00 |
+
+CLI columns show ranges across two trials; RPC means pool successful
+requests across the three controllers and include activity outside the
+timed CLI window. All 12 trials converged, and successful `SetConfigs`
+RPC deltas matched write completions including drain. All four models'
+last-login timestamps advanced in both normal arms and stayed unchanged
+while the call was skipped. The exact original executable hash was
+verified on all three controllers after restoration. The diagnostic
+`go test -race ./apiserver/stateauthenticator` passed.
+
+Skipping the write reduced measured login latency on PostgreSQL, but
+did not establish an end-to-end status throughput gain: the restored
+arm matched or exceeded the skipped arm, and `FullStatus` itself was
+faster after restoration. All mixed trials sustained the configured
+write cap, so this does not measure maximum write capacity. PostgreSQL
+reported zero database deadlocks over these scrape windows; aggregate
+rollbacks do not distinguish lock waits or Juju retries. Lock waits
+were not sampled. An equal restart and warm-up before each arm would
+help control for the drift between normal arms.
+
+#### Dqlite last-login write A/B/A with 60-second windows
+
+Repeated the comparison on `dqlite-ha-zfs-matched` using the same
+60-second paired 4x4 workload as PostgreSQL: 16 readers and, in mixed
+trials, 16 writers capped at one call/s each. Ran one read-only and
+one mixed trial per arm for this quick rerun. Used the same archived
+diagnostic and normal binaries from the fixed-count dqlite experiment
+at `463510a07e`; swapped only controller agents without changing the
+tool version (`4.1.0.4`). All three voters reported machine 1 as Raft
+leader at every sampled trial boundary.
+
+| Workload | Last-login write | CLI reads/s | CLI status p95 (s) | Mean `Admin.Login` (ms) | Mean `FullStatus` (ms) | In-window writes/s | Controller DB retryable failures / transaction requests |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Read-only | Normal before | 72.28 | 0.428 | 113.7 | 31.4 | — | 28,342 / 83,769 |
+| Read-only | Skipped | 105.52 | 0.199 | 13.4 | 43.4 | — | 0 / 115,452 |
+| Read-only | Normal restored | 69.97 | 0.454 | 122.6 | 32.3 | — | 33,242 / 81,153 |
+| Mixed | Normal before | 11.13 | 2.962 | 918.9 | 394.7 | 9.50 | 16,876 / 20,173 |
+| Mixed | Skipped | 63.98 | 0.407 | 21.1 | 72.0 | 14.18 | 1 / 77,676 |
+| Mixed | Normal restored | 10.25 | 3.572 | 979.5 | 412.6 | 10.02 | 13,646 / 19,487 |
+
+All six trials converged, successful `SetConfigs` deltas matched write
+completions including drain, and timestamps advanced on all four
+models only in the normal arms. The original executable hash and voter
+health were verified after restoration. RPC means and counters span
+the scrapes before preflight and after convergence; retryable
+failures count error events rather than failed logical transactions.
+
+With the same 60-second window as PostgreSQL, the mixed dqlite run
+still improved about sixfold in status throughput, and both login and
+`FullStatus` sped up. PostgreSQL also showed faster login but no
+demonstrated end-to-end status gain. Matched workload settings remove
+the fixed-read-count timing difference; they do not make these
+different builds and database deployments a controlled backend switch.
+The dqlite rerun has one trial per cell and no matching non-HA
+last-login A/B/A.
+
+#### Stock dqlite slow-query capture (2026-12-15 UTC)
+
+Ran stock Juju `4.1.0.4` (`463510a07e`, go-dqlite `v3.0.4`) with
+last-login recording enabled on the retained three-voter ZFS HA
+controller. Enabled `query-tracing-enabled=true` and set
+`query-tracing-threshold=25ms`. Waited for the configuration-triggered
+agent restarts and verified the stock executable on all three voters.
+Captured a 30-second idle sample, then one 60-second paired 4x4 trial
+each with 16 status readers and with 16 status readers plus 16 config
+writers capped at one call/s each. Workload windows started at
+16:16:34 UTC (read-only) and 16:17:56 UTC (mixed). The byte ranges from
+each agent's `/var/log/juju/slow-query.log` bracket setup checks,
+load, drain, and token convergence; they are not strictly limited to
+the 60 seconds. Machine 0 was the Raft leader at all sampled
+boundaries.
+
+| Workload | Status/s | Config writes/s | CLI status p95 (s) | Mean `Admin.Login` (ms) | Mean `FullStatus` (ms) | Requests ≥25 ms | Slow p50 / p95 / p99 / max (ms) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Idle | — | — | — | — | — | 0 | — |
+| Read-only | 71.37 | — | 0.405 | 96.8 | 40.4 | 102 | 35 / 86 / 92 / 93 |
+| Mixed | 10.52 | 10.28 | 3.688 | 899.5 | 425.3 | 26,221 | 40 / 62 / 94 / 174 |
+
+| Mixed slow request family | Count | p50 (ms) | p95 (ms) | Max (ms) |
+|---|---:|---:|---:|---:|
+| `model_last_login` upsert | 9,386 | 40 | 57 | 156 |
+| `COMMIT` | 6,794 | 41 | 55 | 132 |
+| `unit_state` update | 4,573 | 40 | 72 | 141 |
+| `application_config` upsert | 2,279 | 40 | 79 | 142 |
+| `relation_unit_setting` upsert | 1,638 | 39 | 74 | 174 |
+
+Only nine mixed records came from the driver's query path; the other
+26,212 came from its exec path. Last-login upserts accounted for 36%
+of mixed records, and another 1,251 `COMMIT` records had
+`UpdateLastModelLogin` on the stack. The read-only CLI arm still
+generated last-login writes: 57 of its 102 records were those upserts,
+27 were `BEGIN`, 13 were `COMMIT`, and five were reads.
+
+These are individual dqlite protocol round trips, including network
+and server wait, timed before the driver checks the result. They can
+include failed attempts and retries, do not capture connection-pool
+or retry-backoff time, and cannot be summed into end-to-end latency.
+For example, the mixed login averaged 900 ms even though no logged
+round trip exceeded 174 ms. The mixed per-controller log counts were
+5,639, 6,333, and 14,249 (machines 0, 1, and 2); that is client-side
+logging, not evidence that the followers executed those statements
+locally. Any comparison needs the same threshold: p95 here is the
+p95 **of logged requests**, not of all requests. Stack collection
+and logging add overhead, though throughput was close to the prior
+untraced stock trials.
+
+Both trials converged, and all three healthy voters retained the
+verified stock binary after restoring `false` / `1s`. Private
+`stock-slow-queries/` artifacts contain the per-voter log slices,
+byte offsets, snapshots, and workload receipts. The raw mixed capture
+is about 251 MiB and contains SQL text and full stacks.
+
+#### Where `FullStatus` spends time with last-login writes disabled
+
+Reused the same diagnostic binaries, 4x4 deployments, and 60-second
+workloads. Captured 30-second execution traces and CPU profiles on all
+three Juju controllers in one read-only and one mixed trial per backend.
+Ran the backends serially. The dqlite controllers were containers and
+the PostgreSQL-backed controllers were VMs; the `FullStatus` facade
+implementation was identical at the two source revisions. No global
+PostgreSQL settings were changed.
+
+| Backend | Workload | Mean `FullStatus` RPC (ms) | Network wait per traced status goroutine (ms) | Go running time per traced status goroutine (ms) |
+|---|---|---:|---:|---:|
+| dqlite | Read-only | 46.5 | 38.5 | 4.5 |
+| dqlite | Mixed | 78.6 | 44.9 | 5.3 |
+| PostgreSQL | Read-only | 342.1 | 302.4 | 7.8 |
+| PostgreSQL | Mixed | 751.1 | 697.6 | 9.8 |
+
+The RPC means cover the full before/after scrape window. The trace
+means cover complete request goroutines that had a `FullStatus`
+stack in the capture; they measure goroutine state, not CPU samples
+or physical network RTT. The PostgreSQL trials were materially slower
+than the earlier unprofiled runs, including outside the trace window
+in the read-only trial. Treat these numbers as attribution of this
+capture, not a reconstruction of the earlier 43 versus 125–145 ms
+comparison.
+
+PostgreSQL spent 343 of 359 goroutine-seconds of socket wait in
+`GetApplicationAndUnitStatuses` in the read-only capture, and 345
+of 357 in mixed load. Most was in `getUnitsStatuses` (260 and 302
+goroutine-seconds); most of the rest was in `getApplicationsStatuses`
+(83 and 43). These were waits for query replies, not connection
+acquisition, `BEGIN`/`COMMIT`, or Go scheduling. Dqlite's waits were
+spread across the query and transaction calls, with more connection
+pool waiting under mixed load. In the two dqlite captures, the same
+status method accounted for 12 of 118 and 7 of 83 goroutine-seconds
+of socket wait.
+
+Read-only `EXPLAIN (ANALYZE, BUFFERS)` against one PostgreSQL workload
+schema confirmed a server-side cause: PostgreSQL JIT-compiled the
+join-heavy status queries despite the tiny model. Two executions of
+the **same prepared** unit-status statement took 342 and 306 ms, of
+which 330 and 306 ms were JIT compilation. The second execution had
+only 0.014 ms of planning time, so reusing the plan did not avoid
+JIT compilation. With only `SET LOCAL jit = off`, the same prepared
+statement executed in 0.186 ms. The application-status query
+executed in about 40 ms with JIT and 0.191 ms without it. These are
+server query times in a diagnostic session, not a measured JIT-off
+`juju status` result. A workload-level JIT A/B is still pending.
+
+All four workload trials converged. The exact normal binaries were
+restored and verified on all six controller agents. Profiles, traces,
+and PostgreSQL plans are in the private `status-profile-60s/` artifacts.
+
+#### Targeted PostgreSQL `ANALYZE` corrects the status plans
+
+Several inputs to the status joins had never been analyzed, including
+small populated tables and empty tables for features unused in the
+LXD model. The observed auto-analyze defaults were 50 changes plus
+10% of table size. Ran `ANALYZE` on the 254 tables in one disposable
+4x4 workload model schema, leaving the other models and global
+settings unchanged. Repeated the same query plans in fresh sessions
+with `jit=on` and `jit_above_cost=100000` both before and after.
+
+| Default plan | Estimated rows before → after | Actual rows | Total plan cost before → after | Server execution before → after |
+|---|---:|---:|---:|---:|
+| Unit status, second execution of prepared query | 3,224,222,718,750 → 8 | 8 | 3,547,384,570,163 → 30.36 | 306.012 → 0.121 ms |
+| Application status | 2,490 → 8 | 8 | 126,043.49 → 20.97 | 39.047 → 0.348 ms |
+
+Neither plan invoked JIT after `ANALYZE`; their estimated costs had
+fallen below the threshold without disabling it. This verifies the
+effect for the two SQL queries in one model, not end-to-end status
+throughput or a policy for when to refresh statistics. The before/after
+plans and command receipts are in `status-profile-60s/analyze-one-model/`.
+
+#### PostgreSQL workload rerun after analyzing all four models
+
+Ran `ANALYZE` on the 1,016 tables across the four disposable workload
+schemas (254 per model). Did not analyze the controller schema or
+change global settings; JIT remained enabled. Repeated the workload
+with the same timestamp-write-skipped agent, no profiling or tracing,
+and two 60-second trials of each workload.
+
+| PostgreSQL with last-login write skipped | Before `ANALYZE`: mean status/s | After `ANALYZE`: mean status/s | Mean `FullStatus` before → after (ms) | Config writes/s before → after |
+|---|---:|---:|---:|---:|
+| Read-only | 72.36 | 103.59 | 125.5 → 19.5 | — |
+| Mixed | 50.08 | 62.92 | 145.4 → 26.2 | 16.00 → 16.00 |
+
+Mean `Admin.Login` was similar before and after (7.9 → 8.1 ms
+read-only, 10.1 → 9.3 ms mixed). All four trials converged, every
+config write was accounted for, and the last-login timestamps stayed
+unchanged during the diagnostic arm. The original controller agent
+hash was then verified on all three machines. Raw results are in
+`pg-status-after-analyze/`.
+
+The after-`ANALYZE` PostgreSQL status rates are close to the matching
+60-second dqlite diagnostic rates (105.52 read-only, 63.98 mixed),
+while PostgreSQL held the full 16 config writes/s in the mixed run
+versus 14.18 on dqlite. These are sequential benchmark comparisons
+with different builds and deployments, not an isolated backend
+switch. The before rates are from the earlier unprofiled PostgreSQL
+A/B/A; the updated statistics remain in place.
+
+#### Normal PostgreSQL PoC after `ANALYZE`
+
+Reran two 60-second trials of each workload with the original agents
+and last-login recording enabled. The pre-`ANALYZE` normal reference
+is the restored arm of the earlier unprofiled A/B/A.
+
+| Workload | Model statistics | Last-login write | Status calls/s | CLI status p95 (s) | Mean `Admin.Login` (ms) | Mean `FullStatus` (ms) | Config writes/s |
+|---|---|---|---:|---:|---:|---:|---:|
+| Read-only | Before `ANALYZE` | Normal restored | 73.88 | 0.270 | 17.6 | 108.8 | — |
+| Read-only | After `ANALYZE` | Normal | 92.78 | 0.226 | 25.0 | 17.7 | — |
+| Read-only | After `ANALYZE` | Skipped | 103.59 | 0.200 | 8.1 | 19.5 | — |
+| Mixed | Before `ANALYZE` | Normal restored | 52.67 | 0.455 | 30.8 | 121.8 | 16.00 |
+| Mixed | After `ANALYZE` | Normal | 66.08 | 0.399 | 32.6 | 23.3 | 16.00 |
+| Mixed | After `ANALYZE` | Skipped | 62.92 | 0.430 | 9.3 | 26.2 | 16.00 |
+
+Throughput and CLI p95 are means of the two trial values; RPC means
+pool successful requests. All normal-agent trials converged, every
+config write was accounted for, all four model timestamps advanced,
+and the PostgreSQL primary was the same at all trial boundaries.
+With statistics in place, the normal build sustained the write cap
+and had lower `FullStatus` latency than before `ANALYZE`. Skipping the
+write lowered login latency but did not improve mixed status
+throughput in this sequential comparison. Receipts are in
+`pg-status-after-analyze/analyzed-normal/`.
 
 ### E3. Leader locality A/B
 
@@ -825,6 +1070,10 @@ PoC comparison separately.
    on the stock HA deployment without changing storage.
 6. Build the I2 diagnostic branch only for questions steps 2-5 leave
    open, then repeat E2. E4 and E5b follow only if still needed.
-7. Pending cross-backend follow-up: run the
-   [PostgreSQL last-login write A/B/A](#pending-postgresql-last-login-write-aba)
-   and repeat the dqlite A/B/A with the same fixed-duration workload.
+7. Complete: [PostgreSQL last-login write A/B/A](#postgresql-last-login-write-aba)
+   and [dqlite rerun](#dqlite-last-login-write-aba-with-60-second-windows)
+   with the same fixed-duration workload.
+8. Complete: [stock dqlite slow-query capture](#stock-dqlite-slow-query-capture-2026-12-15-utc)
+   and [normal PostgreSQL rerun after `ANALYZE`](#normal-postgresql-poc-after-analyze).
+   The [planner-statistics follow-up](../PLAN.md#postgresql-model-planner-statistics-proposed)
+   still needs an operational design.
