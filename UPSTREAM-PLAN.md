@@ -265,6 +265,7 @@ next actions belong in the branch record, not this table.
 | [`sqlair-dollar-placeholders`](upstream/sqlair-dollar-placeholders/status.md) | `7bbea3b5-54ae-4766-8d29-6c2f341eda69` (authorized takeover from `020f1b3f`, 2026-11-14) |
 | [`sqlair-placeholder-style`](upstream/sqlair-placeholder-style/status.md) | `7bbea3b5-54ae-4766-8d29-6c2f341eda69` (authorized takeover from `6e9894b2`, 2026-11-14) |
 | [`4.0-machine-provisioner-retry`](upstream/4.0-machine-provisioner-retry/status.md) | `7d23d956-96b9-4830-9089-2e51488b8f88` (user-directed breakout, 2026-12-08) |
+| [`4.1-dummy-load-charm`](upstream/4.1-dummy-load-charm/status.md) | `fb3f3783-02df-4eda-b407-59f007c5366c` (user-directed breakout, 2026-12-15) |
 
 Absence from this table does not establish that an existing branch is
 unowned. Historical records may omit assignments; confirm before takeover.

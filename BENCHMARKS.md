@@ -267,6 +267,12 @@ original setup results, not the attach results, for eventual cleanup.
 
 ### Deferred: bounded hook-feedback workload
 
+Broken out as the `dummy-load` test charm (`juju-qa-dummy-load`); see the
+[branch record](upstream/4.1-dummy-load-charm/status.md) for the agreed
+behavior and validation. The charm implements the ring, countdown,
+deadline and halt design below with relation or secret transport. The
+pool-limit comparison remains to be run.
+
 Investigate reusing the earlier load charm or writing one charm with
 separate input and output endpoints. Deploy it as single-unit
 applications and wire output to input with explicit relations. A ring
