@@ -169,6 +169,28 @@ database waits/retries and connection pressure, and workload-host limits.
 Keep raw logs and manifests private; archive only reviewed outputs under
 the [benchmark data policy](../benchmarks/README.md).
 
+### Secret-ring follow-up
+
+Production observations suggest a read-heavy background workload with
+substantial secret-content traffic. The stock 3.6 relation ring instead
+measured about 42/s each for `ReadRemoteSettings` and `CommitHookChanges`
+at 16 rings, with essentially no secret-content traffic. Those counters
+count RPCs, not hooks, changed databags, or secret revisions. Stock 3.6
+also measured about four `SetState` RPCs per dispatched hook in the ring,
+so don't estimate hook volume from `SetState / 2` without calibrating it.
+
+After the dqlite relation-only pass, smoke-test `transport=secret` on
+both ends of a disposable ring. Verify refresh, obsolete-revision
+pruning, and quiescence. Then compare relation and secret transport at
+the same ring counts, starting at one ring and a point below the
+relation saturation range. Keep placement, payload, and status updates
+fixed. Report measured `GetSecretContentInfo` calls per hop and per
+dispatched hook, secret revision writes and pruning hooks, throughput,
+and tail latency. The ring intentionally combines secret reads and
+revision churn; if production has more reads per revision, use a
+separate read-heavy profile rather than assuming this workload
+reproduces the production request mix.
+
 ## PostgreSQL smoke record (2026-12-15)
 
 - Retained `lxd36-pgtest:bench-pg-ha-db` and added a fresh logical database
@@ -285,3 +307,98 @@ repeat the points on either side instead of increasing until all rings
 fail. Treat host swap, disk pressure, or provisioning failures as a
 separate limit, not a dqlite saturation point. Keep HA as a separate
 topology experiment.
+
+### Dqlite bracket results (2026-12-15)
+
+Every 20-ring trial had higher p95 than every 16-ring trial. At 24
+rings, the two runs with 9.53–10.14% host full I/O pressure managed
+20.4–27.9 hops/s; the run at 4.37% reached 45.8 hops/s. No timed
+window had swap-outs. The first 24-ring run crossed the 10% host guard
+after draining, so 28 and 32 were not tested. This brackets the onset
+of tail-latency degradation on this deployment, not a dqlite-only
+throughput limit. Repeat the same points with storage contention
+controlled before increasing the load.
+
+### PostgreSQL and MongoDB comparison setup (2026-12-15)
+
+Reuse the PoC PostgreSQL and stock 3.6.31 controllers, with a fixed 4×8
+relation fleet per backend and only one benchmark fleet running at a
+time. Use the same 60-second windows, spread placement, 12/16/20/24
+bracket, and host guard as the dqlite runs. Pre-analyze only the four
+new PostgreSQL workload schemas.
+
+While provisioning PostgreSQL, the LXD `default` ZFS pool reached
+57.66 of 57.71 GiB usable. All three benchmark controller VMs became
+unreachable, and PostgreSQL logged `No space left on device`.
+Provisioning stopped before any timed trial. With approval, expanded
+the loop-backed pool from 60 to 100 GiB (96.46 GiB usable) and
+restarted only the three failed benchmark VMs. The PostgreSQL
+controller needed additional database recovery: after restarting
+Patroni on the two benchmark standby nodes one at a time, a standby
+became primary and both replicas were streaming at zero reported lag.
+The started PostgreSQL workload models were retained for resumption.
+The earlier dqlite bracket predates the storage expansion and controller
+restarts.
+
+### PostgreSQL bracket results (2026-12-15)
+
+The four new workload schemas were analyzed before warm-up (1,016
+tables total). All accepted windows used the live model pool limit of
+three. Two accepted 24-ring runs sustained 67.02–69.00 hops/s at 383–401 ms
+p95. The other reached 42.67 hops/s at 803 ms p95 with 9.93% host
+full I/O pressure. No timed window had swap-outs. As with dqlite,
+the slow 24-ring point coincided with higher host I/O pressure, but
+the clean repeats do not establish a PostgreSQL throughput ceiling.
+The agents used roughly 0.52–0.54 CPU cores at 16 rings compared to
+1.09–1.10 for embedded dqlite; that excludes the PostgreSQL servers
+and is not a whole-stack CPU comparison.
+
+A separate 24-ring attempt ran the full window but failed to insert
+one halt action afterward. The unit was halted and verified separately.
+Retain the failed attempt as telemetry only: 824.7 completed RPCs/s
+(68.2 `CommitHookChanges`/s), 7.31% host full I/O pressure, and no
+swap-outs. Do not mix it into the hop or latency results. A fresh
+24-ring trial replaced it in the bracket.
+
+### Stock 3.6.31 MongoDB bracket results (2026-12-15)
+
+The retained single-controller baseline completed all 14 windows on
+its own 4×8 fleet after stopping the PostgreSQL workload containers.
+The strongest 24-ring window reached 86.77 hops/s and 1,569 completed
+API RPCs/s on one controller. The slowest 24-ring window coincided
+with the highest observed host I/O pressure; neither the host guard
+nor any timed swap-outs occurred. This is a versioned production
+baseline, not a database-only comparison. The relation ring writes
+on nearly every hop and does not model production's background
+secret reads, leadership traffic, or reconnect bursts.
+
+After both sweeps completed, changed only the retained PostgreSQL
+benchmark controller's `model-db-max-connections` from three to two
+and verified the live value. No reported PostgreSQL window used the
+new setting. Secret mode was not part of this comparison.
+
+### Single-controller 4×8 comparison
+
+Each cell is completed **hops/s · p95 hop latency**. Ranges give the
+minimum and maximum across three separate 60-second trials, not pooled
+latencies or confidence intervals. Idle and 8 rings had one trial per
+backend. The [trial archive](../benchmarks/data/dummy-load-bracket-20261215.csv)
+includes the 4×4 dqlite repeats, plus per-window p50, completed API RPCs,
+agent CPU, and host memory, swap, and I/O pressure for both fleet sizes.
+
+| Active rings | PoC dqlite | PoC PostgreSQL | Stock 3.6.31 MongoDB |
+| ---: | ---: | ---: | ---: |
+| 8 | 18.60 · 570 ms | 21.60 · 391 ms | 29.38 · 293 ms |
+| 12 | 31.12–32.67 · 461–549 ms | 33.57–34.17 · 377–388 ms | 40.17–43.93 · 297–343 ms |
+| 16 | 36.53–40.70 · 537–640 ms | 44.55–45.18 · 385–393 ms | 54.08–59.15 · 290–340 ms |
+| 20 | 30.65–41.98 · 682–1,116 ms | 52.37–57.62 · 386–509 ms | 65.40–72.93 · 294–386 ms |
+| 24 | 20.42–45.77 · 762–1,992 ms | 42.67–69.00 · 383–803 ms | 64.45–86.77 · 296–446 ms |
+
+At 20 rings, all PostgreSQL trials had higher throughput and lower p95
+than all dqlite trials. MongoDB reached the highest observed throughput
+at each tested count, but uses an older Juju release. All three showed
+slower 24-ring trials at higher host I/O pressure. Dqlite ran before the
+ZFS expansion and controller recoveries, so this is not a
+storage-controlled comparison.
+None of these runs established a backend-only throughput ceiling or
+tested more than 24 active rings.

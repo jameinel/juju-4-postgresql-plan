@@ -18,6 +18,19 @@ window; `rpc_sample_s` is the denominator, not the full window. The
 incomplete PostgreSQL attempt has telemetry but no clean hop result.
 There is one successful trial per point, not a repeated sweep.
 
+[`data/dummy-load-bracket-20261215.csv`](data/dummy-load-bracket-20261215.csv)
+records the dqlite 4×4 repeats and the three single-controller 4×8
+relation brackets, in execution order within each backend. See the
+[comparison table](../investigations/dummy-load-controller-scaling.md#single-controller-48-comparison).
+Only `ok` rows have validated hop results. The incomplete PostgreSQL
+24-ring window retains RPC and host telemetry; its clean retry is
+the second attempt of the same trial.
+`agent_cpu_cores` measures the controller agent process, not its VM or
+external database nodes. RPC counts and process CPU are deltas over
+`rpc_sample_s`; host pressure is the share of the in-window host
+sample interval spent fully stalled. Available memory is host-wide,
+not per component.
+
 | Comparison | Data | Interpretation |
 |---|---|---|
 | 16 models, one controller, mixed | [dqlite and PostgreSQL](data/bench-fixed-25819-16-20261209/) | [Stage 9](../stages/09-bootstrap.md#sixteen-model-repeated-sweep-2026-12-09); not a split baseline |
