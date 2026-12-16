@@ -31,6 +31,51 @@ external database nodes. RPC counts and process CPU are deltas over
 sample interval spent fully stalled. Available memory is host-wide,
 not per component.
 
+## Dqlite HA dummy-load sweep (2026-12-16)
+
+[`data/dummy-load-dqlite-ha-20261216.csv`](data/dummy-load-dqlite-ha-20261216.csv)
+records two sequential passes on the retained 4×8 relation fleet, spread
+across four models. The same PoC revision (`e61b01df84`) ran on three
+4-vCPU, 8-GiB Juju controller VMs and three dqlite voters on one host.
+The PostgreSQL and MongoDB benchmark controller VMs and their workload
+fleets were stopped; the external PostgreSQL cluster remained running.
+Each successful point used 30 seconds of warm-up and a 60-second window.
+
+| Active rings | Initial: hops/s · hop p95 | Repeat: hops/s · hop p95 |
+|---:|---:|---:|
+| 1 | 2.33 · 527 ms | — |
+| 2 | 4.77 · 484 ms | — |
+| 4 | 7.43 · 834 ms | 7.68 · 673 ms |
+| 8 | 10.08 · 1,188 ms | 9.23 · 1,284 ms |
+| 12 | — | 9.37 · 3,253 ms |
+| 16 | 10.15 · 4,669 ms | 9.38 · 5,424 ms |
+
+Throughput flattened at roughly 9–10 hops/s above eight rings, while
+p95 increased. The previous single-controller 4×8 dqlite reference
+delivered 41.17–41.60 hops/s at 16 rings; host conditions and the idle
+controller footprint differed, so this is not an isolated backend
+comparison. These are individual sequential trials, not confidence
+intervals. Three voter members and the same Raft leader were verified
+at trial boundaries; that does not exclude transient elections.
+
+The repeat 20-ring attempt timed out waiting 30 seconds for a `begin`
+action before measurement began. Its receipt is incomplete; the
+harness attempted to halt all selected units, and every workload unit
+was subsequently observed halted or expired. No 24–32-ring points
+were attempted. Do not treat the timeout as proof that the action
+failed or as a timed throughput result.
+
+CSV hop latency is pooled within each window. Total and per-controller
+RPC rates and host swap/pressure use the first and last samples inside
+that window; `rpc_sample_s` is their approximate elapsed time. The
+three controller samples are collected sequentially within each sample,
+not at an identical instant. `drain_s` includes halt actions but excludes
+post-halt checks and collection. The 10% host full-I/O guard did not
+trip. Some windows had swap-outs below the 4,096-page guard, including
+the initial four-ring and repeat eight- and 16-ring points. Raw logs and
+receipts remain private. An earlier exploratory pass with the other
+controller VMs running is not included in this archive.
+
 | Comparison | Data | Interpretation |
 |---|---|---|
 | 16 models, one controller, mixed | [dqlite and PostgreSQL](data/bench-fixed-25819-16-20261209/) | [Stage 9](../stages/09-bootstrap.md#sixteen-model-repeated-sweep-2026-12-09); not a split baseline |
