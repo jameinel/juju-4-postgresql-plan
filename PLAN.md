@@ -181,6 +181,7 @@ before their corresponding execution tasks begin.
 | [Stage 6 task/results detail](stages/06-compatibility.md) | Selected compatibility task or validation run. |
 | [BENCHMARKS.md](BENCHMARKS.md) | Designing or executing the three-way comparison. |
 | [Cross-model secrets](investigations/crossmodel-secrets.md) | U11 design/fix task (done; cherry-picked under D43). |
+| [PostgreSQL controller startup](investigations/postgresql-controller-startup.md) | Deferred investigation of a failed HA join and possible shutdown/rejoin behavior. |
 | [ANALYSIS.md](ANALYSIS.md), [history/](history/), [handoffs/](handoffs/) | Exploration rationale or historical evidence only; not prerequisite reading unless a task cites a section. |
 
 ## Repositories
@@ -594,6 +595,13 @@ Next:
    plumbing are published on the fork; focused H2 PostgreSQL acceptance
    passed. Full-schema execution, CI and combined-fix integration remain
    unfinished. Keep these branches independent of PoC runtime acceptance.
+7. Later, investigate the
+   [PostgreSQL controller startup failure](investigations/postgresql-controller-startup.md)
+   observed during HA unit addition, and separately test shutdown/rejoin.
+   Controller 2 recovered after an agent restart, but the cause is not
+   established. This is deferred, not authorization to investigate or
+   implement now. Require per-controller authenticated API readiness
+   before further HA benchmarks; Stage 10 acceptance remains open.
 
 Stage 5 fixes are validated on PostgreSQL at the 09 tip, not at 05:
 `JUJU_POSTGRESQL_TEST_URL` has no effect before the Stage 6 harness.

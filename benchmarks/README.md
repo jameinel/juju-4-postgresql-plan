@@ -63,7 +63,15 @@ action before measurement began. Its receipt is incomplete; the
 harness attempted to halt all selected units, and every workload unit
 was subsequently observed halted or expired. No 24–32-ring points
 were attempted. Do not treat the timeout as proof that the action
-failed or as a timed throughput result.
+failed or as a timed throughput result. The flat throughput, rising
+latency, and timeout under increasing load are consistent with the HA
+deployment saturating; they do not establish the timeout's specific
+cause.
+
+The [fleet coordination design](../upstream/4.1-dummy-load-charm/status.md#fleet-coordination-design-2026-12-16)
+starts rings at a slow warm-up pace, so late schedules can arrive before
+the fleet generates full load. The worker changes are implemented
+locally; this result predates them and the coordinator remains proposed.
 
 CSV hop latency is pooled within each window. Total and per-controller
 RPC rates and host swap/pressure use the first and last samples inside
@@ -75,6 +83,166 @@ trip. Some windows had swap-outs below the 4,096-page guard, including
 the initial four-ring and repeat eight- and 16-ring points. Raw logs and
 receipts remain private. An earlier exploratory pass with the other
 controller VMs running is not included in this archive.
+
+## PostgreSQL dummy-load pilot with one API server missing (2026-12-16)
+
+Ran a matching 4×8 spread relation fleet and 30-second warm-up /
+60-second window with three PostgreSQL-backed Juju controller VMs at the
+same PoC revision. PostgreSQL 16.15 had a primary, one synchronous standby, and
+one streaming replica on the same host. Before each block, analyzed
+1,016 tables across the four workload model schemas. Used model pool
+limit 3, matching the prior single-controller PostgreSQL baseline, and
+restored the previous limit of 2 after each block.
+
+| Active rings | PostgreSQL HA hops/s | Hop p95 | Host full I/O pressure |
+|---:|---:|---:|---:|
+| 1 | 2.70 | 382 ms | 0.61% |
+| 2 | 5.40 | 381 ms | 0.93% |
+| 4 | 10.82 | 390 ms | 2.47% |
+| 8 | 22.17 | 388 ms | 2.91% |
+| 16 | 47.38 | 381 ms | 4.94% |
+
+Each row is one successful trial; the one-ring trial preceded the
+others. The first two-ring attempt completed but crossed the host
+swap-out guard (5,038 pages versus 4,096) and is diagnostic only.
+After the host settled, its retry and the 4–16-ring points had no
+swap-outs in the sampled windows. The four-ring window had 8,209
+swap-ins. Full I/O pressure remained below the 10% guard.
+
+At 16 rings the three controller API rates were approximately 286,
+287, and 0 completed RPCs/s, respectively. The third controller's agent
+and unit reported active, but its API server did not start or listen on
+port 17070. Another controller logged connection refusals to that port
+before and throughout the trials. The dependency engine reported
+`http-server-args` unavailable because `is-bootstrap-flag` was not
+set. The benchmark preflight checked unit and machine status, not API
+listener readiness, and missed this. These are two-serving-controller
+diagnostic results, not a
+healthy three-controller HA comparison or a failover test.
+
+After the trials, controller 2 repeatedly reported `missing APIPort not
+valid` from its bootstrap worker. At the running revision
+`e61b01df84`, bootstrap startup values capture the agent configuration
+when the dependency engine starts, and validation rejects a missing API
+port before checking whether bootstrap is required. The persisted
+configuration later contained port 17070. Controller 1's
+`machine-converter` bounced its agent during startup; controller 2's
+logs showed no equivalent bounce. This supports a stale startup
+configuration explanation, but does not establish why controller 2 did
+not bounce. The relevant startup and converter code was unchanged in
+the local PoC head `8458846083`.
+
+Restarting only controller 2's agent at 21:39 UTC restored its API
+listener. All three ports responded, controller 2 recorded successful
+login and authenticated `FullStatus` and `Ping` requests, and the
+PostgreSQL primary and two replicas remained healthy. This is a
+recovery, not a fix for the startup race. Before another HA benchmark,
+strengthen the preflight to require each API server to serve
+authenticated requests; active units and agents alone are insufficient.
+The earlier measurements remain two-server diagnostics.
+
+Dqlite HA delivered 9.38–10.15 hops/s in two 16-ring trials under the
+same fleet shape, but the backend deployments, additional PostgreSQL
+database nodes, API availability, and host conditions differ. Raw
+receipts and per-controller metrics remain private.
+
+### Three-serving-controller retry, stopped early (2026-12-16)
+
+Retried the same 4×8 spread fleet, PoC build, pool limit 3, 30-second
+warm-up and 60-second windows after controller 2 recovered. Before and
+after each completed point, all three API listeners and fresh
+authenticated ping traffic were verified, as were PostgreSQL replica
+roles. All three controllers recorded RPCs during each window.
+
+| Active rings | Hops/s | Hop p95 | Controller RPCs/s (0 / 1 / 2) |
+|---:|---:|---:|---:|
+| 1 | 2.70 | 387 ms | 34.51 / 3.20 / 0.07 |
+| 2 | 5.40 | 387 ms | 66.78 / 2.45 / 0.07 |
+| 4 | 10.82 | 390 ms | 132.23 / 2.62 / 0.07 |
+
+Each row is one trial; host pressure stayed below the existing guards.
+The two-ring window had 152 swap-out pages. Traffic was highly skewed
+toward controller 0; controller 2's rate is consistent with background
+pings, not a meaningful share of workload RPCs. These results establish
+neither balanced distribution nor full HA acceptance.
+
+At the user's request the eight-ring trial was interrupted and is not a
+result; 16 rings were not attempted. The workload units were verified
+halted, the original pool limit 2 was restored, and no benchmark process
+remained. Raw receipts and per-controller telemetry remain private.
+
+Afterward, restarted only controller 0's agent to redistribute clients.
+Before the restart, active `api` connection gauges were 46 / 60 / 2 on
+controllers 0 / 1 / 2. At 21:58–21:59 UTC, two samples 20 seconds apart
+both showed 16 / 69 / 23 (approximately 15% / 64% / 21%). All three
+API ports and controller units were healthy, PostgreSQL replicas were
+streaming, and workload units remained halted. Connection counts are
+not a measurement of workload RPC distribution under load.
+
+Restarted controller 1's agent next. Two samples at 22:00–22:01 UTC
+showed 32 / 32 / 44 active API connections (approximately 30% / 30% /
+41%). All controller units and API listeners were healthy, PostgreSQL
+replicas were streaming, and workload units remained halted. No
+benchmark was run after these restarts.
+
+This connection distribution is close enough for now. If targeted
+reconnection is needed later, one possible alternative to restarting an
+agent is to preview an exact established API socket by client address
+and port, then forcibly close it with `ss -K`. This is untested here,
+interrupts in-flight requests, and does not guarantee a different
+controller on reconnect.
+
+### Three-serving-controller sweep after redistribution (2026-12-16)
+
+Repeated the 1–16-ring sweep after the agent restarts, using the same
+4×8 fleet, PoC revision, 30-second warm-up, 60-second windows and
+PostgreSQL model pool limit 3 as the earlier pilot. Continued at 20, 24,
+28 and 32 rings in a separate block with the same settings. Analyzed
+1,016 tables across the workload schemas before each block and restored
+the original pool limit 2 after each. The unrelated dqlite and MongoDB
+controller VMs remained stopped; the replicated PostgreSQL cluster
+remained running.
+
+| Active rings | Hops/s | Hop p95 | Controller RPCs/s (0 / 1 / 2) |
+|---:|---:|---:|---:|
+| 1 | 2.95 | 384 ms | 19.02 / 19.11 / 1.98 |
+| 2 | 5.82 | 385 ms | 36.25 / 19.56 / 18.67 |
+| 4 | 12.68 | 376 ms | 57.84 / 40.04 / 58.62 |
+| 8 | 24.48 | 374 ms | 112.13 / 40.60 / 149.07 |
+| 16 | 46.87 | 382 ms | 194.01 / 110.62 / 262.30 |
+| 20 | 58.73 | 384 ms | 231.11 / 178.02 / 300.69 |
+| 24 | 70.45 | 382 ms | 284.29 / 212.58 / 353.76 |
+| 28 | 81.43 | 388 ms | 316.58 / 280.58 / 385.48 |
+| 32 | 91.17 | 419 ms | 351.74 / 333.18 / 439.87 |
+
+Each row is one successful trial, not a confidence interval. All three
+controllers had active listeners and fresh authenticated ping traffic
+at trial boundaries, and all served RPCs during every window. The
+primary, synchronous standby and streaming replica were healthy at
+those boundaries; controller agent hashes matched and no agent restarted
+during a measurement. These checks do not establish full HA
+lease/failover acceptance.
+
+Before each block, a 30-second host check showed no swap-outs, about
+28 GiB available memory and low full-I/O and full-memory pressure.
+There were 180 and 393 swap-ins in those checks, respectively. No
+1–16-ring window had swap-outs; the 24- and 28-ring windows had 454
+and 1 swap-out pages, below the 4,096-page guard. Full-I/O pressure
+peaked at 6.58%, below the 10% guard. The
+[sanitized CSV](data/dummy-load-postgresql-ha-20261216.csv) includes
+swap-ins, pressure and timing details. As with the dqlite archive,
+per-controller metrics were sampled sequentially and rates span the
+first and last samples inside each measurement window. Raw receipts
+remain private. All workload units were halted after the sweep.
+
+Throughput continued to increase through 32 rings; hop p95 increased
+from 388 ms at 28 rings to 419 ms at 32. One trial per point does not
+establish whether that increase is repeatable or where saturation lies.
+
+At 16 rings this trial delivered 46.87 hops/s versus 9.38–10.15
+hops/s in the two dqlite HA trials above. These are exploratory
+single trials with differing backend deployments and host conditions,
+not an isolated backend comparison.
 
 | Comparison | Data | Interpretation |
 |---|---|---|
