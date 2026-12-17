@@ -244,6 +244,82 @@ hops/s in the two dqlite HA trials above. These are exploratory
 single trials with differing backend deployments and host conditions,
 not an isolated backend comparison.
 
+### MongoDB HA redeployment preparation (2026-12-16)
+
+The retained Juju 3.6 controller restarted with a different DHCP address,
+preventing its API and MongoDB replica set from using their recorded
+address. Reserved its original address, `10.12.45.181`, on that VM's
+LXD NIC and confirmed the API recovered. An `enable-ha` attempt omitted
+`virt-type=virtual-machine`, so the two new members were containers,
+not the intended matched VMs. At the user's direction, deleted the
+old controller's three instances and its 48 recorded workload
+containers (the 4×4 and 4×8 fleets), then unregistered the controller.
+Juju's graceful controller destruction had stalled on stopped workload
+machines; LXD removed the verified instances directly.
+
+The superseded PostgreSQL and dqlite 4×4 models were separately
+restarted and destroyed through Juju. For each backend, verified the
+four 4×8 models and their 32 stopped containers remain. The dqlite
+voters were healthy afterward, and an immediate check found no
+matching stale-worker errors or retained workers for the deleted
+models. The PostgreSQL and dqlite controllers are now stopped; the
+external PostgreSQL cluster remains running.
+
+Bootstrapped a fresh Juju 3.6.31 MongoDB controller and expanded it to
+three 4-vCPU, 8-GiB VMs using explicit VM constraints. All three have
+votes, their API listeners are active, and MongoDB reports one primary
+and two secondaries with consistent membership. Provisioning one new
+4×8 workload fleet was interrupted by a Charmhub HTML error during the
+second model. The first model was intact, the second partially
+deployed, and an empty third model had been created before setup
+stopped. Resumed those same models and completed the fourth; all four
+models had eight healthy rings and unique containers before testing.
+
+### MongoDB HA sweep (2026-12-17 UTC)
+
+Ran one 30-second warm-up and 60-second window per point on the fresh
+Juju 3.6.31 controller and its reusable 4×8 fleet. Other benchmark
+controller VMs remained stopped; the external PostgreSQL cluster
+remained running.
+
+| Active rings | Hops/s | Hop p95 | Controller RPCs/s (0 / 1 / 2) |
+|---:|---:|---:|---:|
+| 1 | 3.25 | 351 ms | 2.96 / 60.64 / 2.20 |
+| 2 | 6.67 | 327 ms | 2.65 / 93.18 / 32.34 |
+| 4 | 13.50 | 323 ms | 64.04 / 123.78 / 61.98 |
+| 8 | 23.03 | 452 ms | 134.76 / 184.31 / 105.65 |
+| 16 | 47.62 | 409 ms | 242.49 / 428.41 / 187.49 |
+| 20 | 58.80 | 385 ms | 375.16 / 478.03 / 212.78 |
+| 24 | 66.83 | 497 ms | 431.28 / 531.38 / 252.81 |
+| 28 | 77.23 | 436 ms | 530.93 / 580.35 / 303.88 |
+| 32 | 87.42 | 408 ms | 593.83 / 617.52 / 370.39 |
+
+These are individual exploratory trials, not repeated comparisons.
+Throughput increased through 32 rings. At that point, the workload's
+`Uniter.CommitHookChanges` RPC rate was approximately 33 / 34 / 21 per
+second across the controllers, showing activity on all three. Total RPC
+rates also include background traffic.
+
+At trial boundaries all three controllers had votes, active listeners,
+fresh authenticated pings, and matching binaries; MongoDB reported one
+primary and two secondaries with consistent membership. The role check
+does not measure replication lag or prove failover acceptance. No
+controller agent restarted during a measurement.
+
+The initial 30-second host check had no swap-outs, 23.42 GiB available
+at its lower endpoint, and 0.80% full-I/O pressure. No window crossed
+the host guards; full-I/O pressure peaked at 8.30%, and the 4- and
+8-ring windows had 22 and 8 swap-out pages. All 64 workload units were
+halted afterward. The [sanitized CSV](data/dummy-load-mongodb-ha-20261217.csv)
+contains the host and RPC measurements. Rates use the first and last
+in-window samples, taken sequentially across controllers; raw receipts
+remain private.
+
+The 16-ring result was 47.62 hops/s, versus 46.87 for the PostgreSQL
+trial and 9.38–10.15 for the dqlite HA trials above. Different Juju
+versions, database deployments, RPC mixes and host conditions prevent
+an isolated backend comparison.
+
 | Comparison | Data | Interpretation |
 |---|---|---|
 | 16 models, one controller, mixed | [dqlite and PostgreSQL](data/bench-fixed-25819-16-20261209/) | [Stage 9](../stages/09-bootstrap.md#sixteen-model-repeated-sweep-2026-12-09); not a split baseline |

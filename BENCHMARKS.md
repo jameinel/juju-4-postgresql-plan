@@ -270,14 +270,75 @@ original setup results, not the attach results, for eventual cleanup.
 ### Bounded hook-feedback workload
 
 The [dummy-load controller scaling investigation](investigations/dummy-load-controller-scaling.md)
-plans a relation-ring sweep to compare controller load without per-operation
-CLI overhead. It varies active rings and model distribution on retained
-deployments, with matched sweeps on PoC dqlite, PoC PostgreSQL, and stock
-Juju 3.6 (the production-generation baseline), plus diagnostic points on
-stock 4.1. See the
+uses a relation-ring sweep to compare controller load without per-operation
+CLI overhead. It varies active rings and model distribution across
+dqlite, PostgreSQL, and stock Juju 3.6 with MongoDB. See the
 [charm branch record](upstream/4.1-dummy-load-charm/status.md) for charm
-behavior and validation. Pool-limit and secret-transport comparisons are
-follow-ups, not part of the first sweep.
+behavior and validation.
+
+#### Dummy-load results (2026-12-16)
+
+Each cell is **completed hops/s · p95 hop latency (ms)**. The header counts
+Juju controllers, not database members. The 4×8 fleet spread active
+two-unit relation rings across four models, one ring per LXD container.
+Loaded trials used 30 seconds of warm-up and a 60-second measurement
+window. For repeated points, the table shows the median throughput and
+the median of the per-trial p95 latencies, not a pooled p95.
+
+| Active rings | dqlite, 1 | dqlite, 3 | PostgreSQL, 3 | Juju 3.6.31, 1 | Juju 3.6.31, 3 |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 2.60 · 444* | 2.33 · 527 | 2.95 · 384 | 3.77 · 279* | 3.25 · 351 |
+| 2 | 5.22 · 435* | 4.77 · 484 | 5.82 · 385 | 7.52 · 280* | 6.67 · 327 |
+| 4 | 10.73 · 400* | 7.56 · 753 | 12.68 · 376 | 14.67 · 287* | 13.50 · 323 |
+| 8 | 21.72 · 422 | 9.66 · 1,236 | 24.48 · 374 | 29.38 · 293 | 23.03 · 452 |
+| 12 | 32.87 · 461 | 9.37 · 3,253 | — | 43.52 · 318 | — |
+| 16 | 41.22 · 522 | 9.77 · 5,046 | 46.87 · 382 | 59.32 · 291 | 47.62 · 409 |
+| 20 | 47.70 · 582 | Seed timed out | 58.73 · 384 | 70.17 · 381 | 58.80 · 385 |
+| 24 | 50.87 · 674 | — | 70.45 · 382 | 86.57 · 302 | 66.83 · 497 |
+| 28 | 44.37 · 941 | — | 81.43 · 388 | — | 77.23 · 436 |
+| 32 | 48.93 · 889 | — | 91.17 · 419 | 111.60 · 313 | 87.42 · 408 |
+
+`*` marks spread points from the [smaller 4×4 pilot][dummy-load-pilot];
+`—` means not run. The single-controller dqlite column uses the
+[default-libuv rerun][dummy-load-libuv]. Single-controller MongoDB uses
+the [latest rerun][dummy-load-single-rerun] at 16, 24, and 32 rings
+and the [earlier bracket][dummy-load-bracket] at 8, 12, and 20.
+Repeated single-controller points had three trials; repeated
+[three-controller dqlite][dummy-load-dqlite-ha] points had two. The
+20-ring dqlite HA `begin` wait timed out before measurement, and higher
+points were not attempted. The
+[three-controller MongoDB sweep][dummy-load-mongodb-ha] ran once per
+measured point and skipped 12 rings.
+
+Dqlite with three controllers flattened around 9–10 hops/s above eight
+rings; at 16 rings its median p95 was about five seconds, versus roughly
+half a second with one controller. At 32 rings, PostgreSQL reached 91 hops/s
+with three controllers. Juju 3.6 reached about 87 hops/s with three
+controllers and 112 with one. Those sweeps were still gaining
+throughput at the largest measured point, so they do not establish
+capacity limits.
+
+The [PostgreSQL sweep][dummy-load-pg-ha] used three serving Juju
+controllers and a pre-analyzed PostgreSQL 16.15 database with three
+members, including one synchronous standby. It ran once per point.
+The [separate single-controller run][dummy-load-single-rerun] also used
+three database members and is excluded from the table. A
+single-controller PostgreSQL comparison with one database member is
+future work.
+
+Dqlite and PostgreSQL used Juju revision `e61b01df84`. The backends ran
+in sequential blocks, host I/O pressure varied, and stock 3.6 differs
+in Juju code as well as in database. These are exploratory measurements
+of the deployed stacks, not isolated database comparisons or HA failover
+tests.
+
+[dummy-load-pilot]: investigations/dummy-load-controller-scaling.md#first-single-controller-44-pass-2026-12-15
+[dummy-load-libuv]: investigations/dummy-load-controller-scaling.md#single-controller-dqlite-libuv-comparison-2026-12-16
+[dummy-load-single-rerun]: investigations/dummy-load-controller-scaling.md#single-controller-postgresql-and-mongodb-rerun-2026-12-16
+[dummy-load-bracket]: investigations/dummy-load-controller-scaling.md#single-controller-48-comparison
+[dummy-load-dqlite-ha]: benchmarks/README.md#dqlite-ha-dummy-load-sweep-2026-12-16
+[dummy-load-pg-ha]: benchmarks/README.md#three-serving-controller-sweep-after-redistribution-2026-12-16
+[dummy-load-mongodb-ha]: benchmarks/README.md#mongodb-ha-sweep-2026-12-17-utc
 
 ## Open questions for the formal comparison
 

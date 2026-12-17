@@ -140,6 +140,26 @@ An incomplete run is not a clean result. Collect controller RPC, database,
 and host metrics separately over the recorded window; the script does not
 issue any benchmark CLI calls during it. Keep raw results private.
 
+### Sweep tooling gaps
+
+In practice we reuse one fleet for an ordered sequence of ring counts,
+then repeat or reverse points to investigate changes. `run` handles one
+point; ad hoc wrappers currently coordinate the sequence, check controller
+and backend health, sample per-controller RPCs and host pressure, enforce
+stop conditions between windows, and aggregate results. These wrappers
+are evidence that the benchmark tooling is incomplete, not part of the
+documented CLI. Total RPCs include background traffic and do not alone
+establish workload distribution.
+
+Consider a supported sweep workflow that records the requested point order
+and repetitions, validates the fleet and backend, collects synchronized
+window telemetry, stops safely on guard or trial failures, and retains
+per-point receipts. Setup also cannot extend an existing fleet or resume
+a partial deployment: after a Charmhub error, completing the MongoDB fleet
+required inspecting model identities and resuming it separately. Any
+recovery must preserve UUID checks and never duplicate or destroy an
+unidentified model. These are follow-up needs, not implemented behavior.
+
 Clean up the workload models by manifest UUID; this retains the controller:
 
 ```bash
