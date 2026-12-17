@@ -320,6 +320,57 @@ trial and 9.38–10.15 for the dqlite HA trials above. Different Juju
 versions, database deployments, RPC mixes and host conditions prevent
 an isolated backend comparison.
 
+### Standalone PostgreSQL, single Juju controller (2026-12-17 UTC)
+
+Ran a fresh four-model 4×8 fleet against one Juju controller VM and
+one standalone PostgreSQL container. Both used the same PoC agent
+revision and controller sizing as the replicated-database baseline.
+PostgreSQL was 16.15, charm revision 1261, with 2 CPUs and 4 GiB,
+`shared_buffers=1GB`, `effective_cache_size=3GB`, 224 connections,
+`synchronous_commit=on`, `fsync=on`, and `full_page_writes=on`.
+The controller's model pool limit was 3. Analyzed all 1,016 tables
+across the four workload schemas before the sweep.
+
+| Active rings | Hops/s | Hop p95 | Controller RPCs/s |
+|---:|---:|---:|---:|
+| 1 | 2.67 | 392 ms | 36.71 |
+| 2 | 5.52 | 387 ms | 70.11 |
+| 4 | 10.95 | 383 ms | 136.38 |
+| 8 | 22.25 | 386 ms | 272.12 |
+| 16 | 45.32 | 386 ms | 546.86 |
+| 20 | 56.87 | 386 ms | 685.48 |
+| 24 | 64.68 | 395 ms | 782.98 |
+| 28 | 80.08 | 386 ms | 969.42 |
+| 32 | 89.15 | 391 ms | 1,077.31 |
+
+Each point is one 60-second trial after 30 seconds of warm-up.
+Throughput rose through 32 rings; this does not establish a ceiling.
+The [sanitized CSV](data/dummy-load-postgresql-single-20261217.csv)
+includes pooled p50, timing and host telemetry. RPC and host rates use
+the first and last samples inside each measurement window.
+
+The database reported a single running primary at each trial boundary;
+the Juju agent hash matched the earlier benchmark and its process did
+not restart during the sweep. All 64 workload units were halted after
+the last point. The initial 30-second host check had no swap-outs,
+0.65% full-I/O pressure, and at least 32.40 GiB available at its
+endpoints. No window crossed a host guard or had sampled swap-outs;
+full-I/O pressure ranged from 0.54% to 2.59%. Other benchmark Juju
+controllers were stopped, but the separate replicated PostgreSQL
+cluster remained running.
+
+The earlier one-Juju, three-PostgreSQL-member rerun measured
+43.85–45.22 hops/s at 16 rings and 91.52–92.52 at 32 across three
+trials each, versus 45.32 and 89.15 here. Different fleets, host
+conditions and trial counts prevent attributing the difference to
+replication alone.
+
+On December 17, gracefully destroyed the single-node Juju controller,
+its four workload models and 32 containers, then the dedicated
+standalone PostgreSQL model and its storage. Verified those instances
+and models were absent; the replicated PostgreSQL and test-server
+models remain. The LXD default pool had approximately 29.95 GiB free.
+
 | Comparison | Data | Interpretation |
 |---|---|---|
 | 16 models, one controller, mixed | [dqlite and PostgreSQL](data/bench-fixed-25819-16-20261209/) | [Stage 9](../stages/09-bootstrap.md#sixteen-model-repeated-sweep-2026-12-09); not a split baseline |

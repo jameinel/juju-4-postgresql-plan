@@ -276,7 +276,7 @@ dqlite, PostgreSQL, and stock Juju 3.6 with MongoDB. See the
 [charm branch record](upstream/4.1-dummy-load-charm/status.md) for charm
 behavior and validation.
 
-#### Dummy-load results (2026-12-16)
+#### Dummy-load results (2026-12-16–17 UTC)
 
 Each cell is **completed hops/s · p95 hop latency (ms)**. The header counts
 Juju controllers, not database members. The 4×8 fleet spread active
@@ -285,18 +285,18 @@ Loaded trials used 30 seconds of warm-up and a 60-second measurement
 window. For repeated points, the table shows the median throughput and
 the median of the per-trial p95 latencies, not a pooled p95.
 
-| Active rings | dqlite, 1 | dqlite, 3 | PostgreSQL, 3 | Juju 3.6.31, 1 | Juju 3.6.31, 3 |
-|---:|---:|---:|---:|---:|---:|
-| 1 | 2.60 · 444* | 2.33 · 527 | 2.95 · 384 | 3.77 · 279* | 3.25 · 351 |
-| 2 | 5.22 · 435* | 4.77 · 484 | 5.82 · 385 | 7.52 · 280* | 6.67 · 327 |
-| 4 | 10.73 · 400* | 7.56 · 753 | 12.68 · 376 | 14.67 · 287* | 13.50 · 323 |
-| 8 | 21.72 · 422 | 9.66 · 1,236 | 24.48 · 374 | 29.38 · 293 | 23.03 · 452 |
-| 12 | 32.87 · 461 | 9.37 · 3,253 | — | 43.52 · 318 | — |
-| 16 | 41.22 · 522 | 9.77 · 5,046 | 46.87 · 382 | 59.32 · 291 | 47.62 · 409 |
-| 20 | 47.70 · 582 | Seed timed out | 58.73 · 384 | 70.17 · 381 | 58.80 · 385 |
-| 24 | 50.87 · 674 | — | 70.45 · 382 | 86.57 · 302 | 66.83 · 497 |
-| 28 | 44.37 · 941 | — | 81.43 · 388 | — | 77.23 · 436 |
-| 32 | 48.93 · 889 | — | 91.17 · 419 | 111.60 · 313 | 87.42 · 408 |
+| Active rings | dqlite, 1 | dqlite, 3 | PostgreSQL, 1 | PostgreSQL, 3 | Juju 3.6.31, 1 | Juju 3.6.31, 3 |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 2.60 · 444* | 2.33 · 527 | 2.67 · 392 | 2.95 · 384 | 3.77 · 279* | 3.25 · 351 |
+| 2 | 5.22 · 435* | 4.77 · 484 | 5.52 · 387 | 5.82 · 385 | 7.52 · 280* | 6.67 · 327 |
+| 4 | 10.73 · 400* | 7.56 · 753 | 10.95 · 383 | 12.68 · 376 | 14.67 · 287* | 13.50 · 323 |
+| 8 | 21.72 · 422 | 9.66 · 1,236 | 22.25 · 386 | 24.48 · 374 | 29.38 · 293 | 23.03 · 452 |
+| 12 | 32.87 · 461 | 9.37 · 3,253 | — | — | 43.52 · 318 | — |
+| 16 | 41.22 · 522 | 9.77 · 5,046 | 45.32 · 386 | 46.87 · 382 | 59.32 · 291 | 47.62 · 409 |
+| 20 | 47.70 · 582 | Seed timed out | 56.87 · 386 | 58.73 · 384 | 70.17 · 381 | 58.80 · 385 |
+| 24 | 50.87 · 674 | — | 64.68 · 395 | 70.45 · 382 | 86.57 · 302 | 66.83 · 497 |
+| 28 | 44.37 · 941 | — | 80.08 · 386 | 81.43 · 388 | — | 77.23 · 436 |
+| 32 | 48.93 · 889 | — | 89.15 · 391 | 91.17 · 419 | 111.60 · 313 | 87.42 · 408 |
 
 `*` marks spread points from the [smaller 4×4 pilot][dummy-load-pilot];
 `—` means not run. The single-controller dqlite column uses the
@@ -318,13 +318,12 @@ controllers and 112 with one. Those sweeps were still gaining
 throughput at the largest measured point, so they do not establish
 capacity limits.
 
-The [PostgreSQL sweep][dummy-load-pg-ha] used three serving Juju
-controllers and a pre-analyzed PostgreSQL 16.15 database with three
-members, including one synchronous standby. It ran once per point.
+The [single-controller PostgreSQL sweep][dummy-load-pg-single] used
+one standalone pre-analyzed PostgreSQL 16.15 member. The
+[three-controller sweep][dummy-load-pg-ha] used three PostgreSQL
+members, including one synchronous standby. Each ran once per point.
 The [separate single-controller run][dummy-load-single-rerun] also used
-three database members and is excluded from the table. A
-single-controller PostgreSQL comparison with one database member is
-future work.
+three database members and is excluded from the table.
 
 Dqlite and PostgreSQL used Juju revision `e61b01df84`. The backends ran
 in sequential blocks, host I/O pressure varied, and stock 3.6 differs
@@ -337,6 +336,7 @@ tests.
 [dummy-load-single-rerun]: investigations/dummy-load-controller-scaling.md#single-controller-postgresql-and-mongodb-rerun-2026-12-16
 [dummy-load-bracket]: investigations/dummy-load-controller-scaling.md#single-controller-48-comparison
 [dummy-load-dqlite-ha]: benchmarks/README.md#dqlite-ha-dummy-load-sweep-2026-12-16
+[dummy-load-pg-single]: benchmarks/README.md#standalone-postgresql-single-juju-controller-2026-12-17-utc
 [dummy-load-pg-ha]: benchmarks/README.md#three-serving-controller-sweep-after-redistribution-2026-12-16
 [dummy-load-mongodb-ha]: benchmarks/README.md#mongodb-ha-sweep-2026-12-17-utc
 
