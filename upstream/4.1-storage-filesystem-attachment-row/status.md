@@ -4,11 +4,61 @@
 
 ## Current state and next actions
 
+### 4.2 retarget (2026-12-17)
+
+The user directed this branch to 4.2 because 4.1.0 has shipped. The
+current session is continuing the existing reservation; no other owner's
+worktree or record was changed.
+
+- Local branch/worktree: `4.1-storage-filesystem-attachment-row` (name
+  retained for the existing PR).
+- Current session: `d413c79a-ed5b-4b7e-8e3a-db1c5b9c960f`
+  (user-directed continuation).
+- Refreshed `upstream/main` base: `9752b75a4acf56b0964b059126c3b1e198894944`.
+- Local head: `8a3b3120b2` (rebased, with 4.2 test adaptations).
+- PR [#23766](https://github.com/juju/juju/pull/23766) targets `main`
+  at published head `8a3b3120b2`. The user approved the force-with-lease
+  push and base change; both were performed and verified on 2026-12-17.
+- The merge hold remains: preserve sharing, verify reattachment and
+  supported non-destructive recovery, and complete storage and 3.6/4.0/4.1
+  migration QA. In particular, the new uniqueness index can reject
+  colocated shared attachments and duplicate source data.
+
+The rebase retains both original changes; the additional test commit uses
+the current export types and verifies rejection after 4.1-to-4.2 payload
+transformation. `make rebuild-export` generated no changes. The model
+schema's versioned post-patch mechanism applies within a major/minor
+release; 4.1-to-4.2 model transformation exists, but an end-to-end
+upgrade or migration was not verified here.
+
+Validation on the local head's tree passed on SQLite:
+
+```sh
+go test -race -p 2 -count=1 \
+  -run 'Test(ImportSuite|ValidateSuite|InstanceSuite|V8Suite|ModelSchemaSuite)' \
+  ./domain/modelimport ./domain/storage/service ./domain/storage/state \
+  ./apiserver/facades/controller/migrationtarget ./domain/schema
+```
+
+The affected package suites also passed on real dqlite:
+
+```sh
+timeout 900s make run-go-tests \
+  TEST_PACKAGES='./domain/modelimport ./domain/storage/service ./domain/storage/state ./apiserver/facades/controller/migrationtarget ./domain/schema' \
+  TEST_ARGS='-race -p 2 -count=1 -timeout 12m' TEST_FILTER=Test
+```
+
+Main uses the system dqlite library; `pkg-config` reported 1.18.8.
+Scoped `golangci-lint`, repository `txncheck`, `gci` and `git diff --check`
+passed. Full pre-check and functional QA were not run.
+
+### Prior recorded state
+
 Migrated from existing planning records on 2026-11-11; no new GitHub
 or validation check was performed for this migration. Evidence below
 retains its original dates and revisions; it does not validate later heads.
 
-- Owner/session: `fc0b395c-35d9-4277-ba1d-3bc4779db286`.
+- Previous owner/session: `fc0b395c-35d9-4277-ba1d-3bc4779db286`.
 - Branch: `4.1-storage-filesystem-attachment-row`.
 - Worktree: `.worktrees/4.1-storage-filesystem-attachment-row` under the primary checkout.
 - Base: `148e09f015fe59237f382b9df1a468c15ee7fa42`.
