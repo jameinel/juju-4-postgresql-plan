@@ -4,6 +4,45 @@
 
 ## Current state and next actions
 
+User-directed 4.2 retarget on 2026-12-17, session
+`c2d75808-b831-48bf-ad58-a2f2f644b4e5`. Local branch
+`4.1-lookup-key-not-null` in its existing worktree is rebased onto
+`upstream/main` at `9752b75a4acf56b0964b059126c3b1e198894944`; local
+head is `8b1d2ce29c`. All seven commits have verified signatures.
+The branch is pushed and #23724 targets `main` at that head.
+
+The released 4.1.0 model and controller export types match the release
+tag and remain unchanged. The non-null schema and scalar types apply to
+4.2; the 4.1-to-4.2 transform preserves valid IDs and rejects absent ones.
+The 4.0-to-4.1-to-4.2 path, 4.1-to-4.2 persistence, recovery preflight,
+decoder validation and recovery replay have regression coverage. The user
+approved including the 4.2-only `generation_tracking_mode` lookup alongside
+the original 65 keys. Its seeded IDs survive both 4.0 and 4.1 migration,
+and its decoder, schema and recovery paths are covered.
+
+At this tree, affected SQLite and real-dqlite suites passed with `-race`;
+the dqlite-tagged binary linked host libdqlite 1.18.8. The schema guard,
+recovery and migration stress runs completed 22, 15 and 17 iterations
+respectively without failures before their 31-second outer timeouts.
+`make go-build`, `make rebuild-export`, scoped golangci-lint and
+repository-wide txncheck passed; regeneration left the checkout clean.
+After the generation change, affected SQLite and dqlite race suites,
+build, scoped lint and txncheck passed again. Schema, recovery and import
+stress completed 23, 23 and 19 runs without failures before their
+31-second outer timeouts.
+`make pre-check` skipped static analysis. Full static analysis, live
+bootstrap and 4.0-to-4.2 and 4.1-to-4.2 migration QA remain unrun.
+The installed Juju CLI is 3.6.31, and the available controllers are
+existing shared controllers, not dedicated 4.0/4.1 QA sources. Earlier QA and
+approvals do not validate this new head. Preserve the exposure/lookup
+combined-guard obligation.
+
+The published 4.2 PR description and proposed functional QA instructions
+are in [pr-4.2.md](pr-4.2.md). Functional QA has not been run. Run
+current-head functional QA before merge.
+
+## Historical state
+
 Migrated from existing planning records on 2026-11-11; no new GitHub
 or validation check was performed for this migration. Evidence below
 retains its original dates and revisions; it does not validate later heads.
@@ -20,6 +59,7 @@ Compare against GitHub before preparing an update; publication needs
 explicit approval of the exact content and action.
 
 - [pr.md](pr.md)
+- [pr-4.2.md](pr-4.2.md) — published 4.2 replacement
 
 ## Recorded scope and evidence
 
