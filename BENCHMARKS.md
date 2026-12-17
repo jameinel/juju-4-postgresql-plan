@@ -325,6 +325,13 @@ members, including one synchronous standby. Each ran once per point.
 The [separate single-controller run][dummy-load-single-rerun] also used
 three database members and is excluded from the table.
 
+The [PostgreSQL 18 standalone sweep][dummy-load-pg18-single] also used
+one database member and one Juju controller. At 1, 16, 24 and 32 rings
+it measured 2.68, 42.85, 69.18 and 92.20 hops/s, versus 2.67, 45.32,
+64.68 and 89.15 for PostgreSQL 16. Each is one trial; the PostgreSQL 18
+snap ran without the PostgreSQL 16 charm or its login hook, so these
+results do not isolate the version change.
+
 Dqlite and PostgreSQL used Juju revision `e61b01df84`. The backends ran
 in sequential blocks, host I/O pressure varied, and stock 3.6 differs
 in Juju code as well as in database. These are exploratory measurements
@@ -337,6 +344,7 @@ tests.
 [dummy-load-bracket]: investigations/dummy-load-controller-scaling.md#single-controller-48-comparison
 [dummy-load-dqlite-ha]: benchmarks/README.md#dqlite-ha-dummy-load-sweep-2026-12-16
 [dummy-load-pg-single]: benchmarks/README.md#standalone-postgresql-single-juju-controller-2026-12-17-utc
+[dummy-load-pg18-single]: benchmarks/README.md#standalone-postgresql-18-single-juju-controller-2026-12-17-utc
 [dummy-load-pg-ha]: benchmarks/README.md#three-serving-controller-sweep-after-redistribution-2026-12-16
 [dummy-load-mongodb-ha]: benchmarks/README.md#mongodb-ha-sweep-2026-12-17-utc
 

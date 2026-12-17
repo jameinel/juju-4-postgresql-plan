@@ -504,6 +504,32 @@ second streaming replica. dqlite and MongoDB were single-node.
    Check bootstrap and a short workload smoke before taking timings.
    Do not compare standalone 18 with replicated 16 as a version test.
 
+   **2026-12-17 experiment:** The PostgreSQL VM charm has no `18` track.
+   A local repack of charm revision 1261, changing only its workload
+   version and snap revision to PostgreSQL 18.7 (amd64 snap revision 465
+   from `18/edge`), installed the expected snap in a separate model.
+   Patroni repeatedly failed to bootstrap: the charm configures
+   `session_preload_libraries=login_hook`, but the 18.7 snap lacks that
+   library and extension. The charm also creates the extension and uses
+   it for session role selection. The PostgreSQL 16 snap includes it.
+   The experimental container is stopped; no Juju benchmark controller,
+   workload fleet, or timing used that deployment. The retained
+   PostgreSQL 16 cluster was not modified.
+
+   The follow-up used one PostgreSQL member and one Juju controller:
+   PostgreSQL 18 ran from the snap with a separate standalone Patroni
+   configuration, without the incompatible charm or login hook. The
+   PostgreSQL 16 comparison has different charm and login-time role
+   behavior. PostgreSQL 18 HA remains untested; this is not evidence
+   that the repacked charm supports it.
+   The [standalone sweep](../benchmarks/README.md#standalone-postgresql-18-single-juju-controller-2026-12-17-utc)
+   completed through 32 rings, with a retry after an incomplete halt.
+   One workload container's cloud-init package update stalled after an
+   apt-cache storage error; its update and upgrade were completed
+   directly before timing. The workload fleet and Juju controller were
+   destroyed after the sweep. The standalone server is stopped and
+   retained; the failed charm container also remains stopped.
+
 For the three-controller HA comparison, keep the 30-second warm-up and
 60-second measured window, but run a first pass at 8, 16, 24, and 32
 rings rather than triplicating every point. Repeat 24 rings as a shared

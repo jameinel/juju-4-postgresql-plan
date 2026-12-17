@@ -371,6 +371,54 @@ standalone PostgreSQL model and its storage. Verified those instances
 and models were absent; the replicated PostgreSQL and test-server
 models remain. The LXD default pool had approximately 29.95 GiB free.
 
+### Standalone PostgreSQL 18, single Juju controller (2026-12-17 UTC)
+
+Ran a fresh four-model 4×8 fleet with one Juju controller and one
+PostgreSQL 18.7 server from `charmed-postgresql` snap revision 465
+(`18/edge`). The snap ran under a standalone Patroni configuration,
+not the PostgreSQL charm. The same PoC agent hash, 4-CPU/8-GiB
+controller, model pool limit of 3, 2-CPU/4-GiB database container,
+1-GiB `shared_buffers`, 3-GiB `effective_cache_size`, 224 connections,
+and `synchronous_commit`, `fsync`, and `full_page_writes` set to `on`
+were verified. Analyzed all 1,016 workload-model tables before the
+sweep and again before the 32-ring retry.
+
+| Active rings | PG 16 hops/s | PG 18 hops/s | PG 16 p95 | PG 18 p95 |
+|---:|---:|---:|---:|---:|
+| 1 | 2.67 | 2.68 | 392 ms | 393 ms |
+| 2 | 5.52 | 5.42 | 387 ms | 387 ms |
+| 4 | 10.95 | 10.93 | 383 ms | 384 ms |
+| 8 | 22.25 | 21.78 | 386 ms | 387 ms |
+| 16 | 45.32 | 42.85 | 386 ms | 396 ms |
+| 20 | 56.87 | 54.35 | 386 ms | 403 ms |
+| 24 | 64.68 | 69.18 | 395 ms | 379 ms |
+| 28 | 80.08 | 79.25 | 386 ms | 384 ms |
+| 32 | 89.15 | 92.20 | 391 ms | 374 ms |
+
+Each cell is one trial with a 30-second warm-up and a 60-second
+measurement. These unreplicated, sequential runs do not establish a
+version effect or a throughput ceiling. The PG 16 server was
+charm-managed and used `login_hook`; the PG 18 server did not. PG 18
+used `io_method=worker`, `io_workers=3`, and
+`effective_io_concurrency=16`. Other defaults and host conditions may
+also differ. This is not a PostgreSQL HA or failover test.
+
+The first 32-ring window finished, but a halt action could not be
+created, leaving its receipt incomplete. Its remaining unit was halted
+separately; the table uses the successful retry. All 64 units were
+halted afterward. No measured window crossed the host guards or had
+sampled swap-outs; full-I/O pressure ranged from 0.54% to 2.36%.
+The 24-ring window sampled 4,563 swap-in pages. The
+[sanitized CSV](data/dummy-load-postgresql18-single-20261217.csv)
+includes p50, controller RPC and host telemetry; raw receipts remain
+private.
+
+On December 17, destroyed the four workload models, their 32
+containers, and the Juju controller. Stopped and retained the standalone
+PG 18 server. The separate failed charm-test container remains stopped,
+and the PG 16 cluster and test-server model remain. The LXD default pool
+had approximately 28.53 GiB free afterward.
+
 | Comparison | Data | Interpretation |
 |---|---|---|
 | 16 models, one controller, mixed | [dqlite and PostgreSQL](data/bench-fixed-25819-16-20261209/) | [Stage 9](../stages/09-bootstrap.md#sixteen-model-repeated-sweep-2026-12-09); not a split baseline |
