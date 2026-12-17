@@ -4,6 +4,49 @@
 
 ## Current state and next actions
 
+### 4.2 retarget (2026-12-17)
+
+The user directed this work to 4.2 because 4.1.0 has shipped. The current
+session continues the existing work on a new branch.
+
+- Session: `f6934e55-e4a8-443d-84d8-6ee711332b6c`.
+- Branch: `4.2-crossmodel-secret-revisions`.
+- Worktree: `.worktrees/4.1-crossmodel-secret-revisions` under the Juju
+  checkout.
+- Merged `upstream/main` at `9752b75a4acf56b0964b059126c3b1e198894944`.
+- Published head: `568fa639fe6c6c435397255438e5bd4e72cc02b1`.
+- [PR #24161](https://github.com/juju/juju/pull/24161) is open against
+  `main`; [PR #23688](https://github.com/juju/juju/pull/23688) is closed
+  with a link to the replacement. Both states were verified on 2026-12-17.
+
+The released 4.1 export format is unchanged. The remote-consumer conversion
+and its existing warn-and-drop policy move to the 4.1.0-to-4.2.0 transform;
+4.0.12 payloads first pass through the unchanged 4.1 representation. The
+4.2 export type and generated transform include the connection field.
+The branch retains the schema, recovery and cleanup changes. The new
+transform and its migration impact require human review; no live
+cross-version migration was run.
+
+Validation at `568fa639fe`:
+
+- The 4.1 and 4.2 transform, model-import state and schema package tests
+  passed with `make run-go-tests`.
+- Cross-model relation state and watcher, removal state and secret state
+  package tests passed with `make run-go-tests` and `-race`.
+- The mixed-revision watcher stress run completed 22 iterations with no
+  failures before the intentional 31-second timeout.
+- Full `STATIC_ANALYSIS=1 make pre-check` did not complete: the first run
+  could not find `golangci-lint`; with `$HOME/go/bin` on `PATH`, the
+  installed `go-licenses` v1.6.0 failed while reporting Go standard-library
+  packages as lacking module information. The cause was not established.
+- Live-controller integration and PostgreSQL migration were not run.
+
+Next: obtain human review, complete the remaining applicable validation and
+reconcile the retained PoC cherry-pick `2f81195ea3` after the replacement
+PR lands. Per-connection watcher scoping remains separate.
+
+### Prior recorded state
+
 Migrated from existing planning records on 2026-11-11; no new GitHub
 or validation check was performed for this migration. Evidence below
 retains its original dates and revisions; it does not validate later heads.
@@ -20,6 +63,9 @@ Compare against GitHub before preparing an update; publication needs
 explicit approval of the exact content and action.
 
 - [pr.md](pr.md)
+- The published 4.2 description is on
+  [PR #24161](https://github.com/juju/juju/pull/24161); `pr.md` retains the
+  earlier 4.1 draft.
 
 ## Recorded scope and evidence
 
