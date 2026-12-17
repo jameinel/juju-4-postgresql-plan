@@ -82,9 +82,18 @@ Extract existing-backend correctness bugs separately.
 
 The PoC's PostgreSQL runtime, driver, generated DDL and harness remain in
 scope here; they are not requirements for upstream 4.1 breakouts. Those
-breakouts deliver SQL/schema correctness on SQLite and real dqlite under
+breakouts, including work now targeting 4.2, deliver SQL/schema correctness
+on SQLite and real dqlite under
 [the upstream acceptance contract](UPSTREAM-PLAN.md#purpose-and-sqlschema-acceptance)
 (D55), without PostgreSQL-specific SQL or support infrastructure.
+
+**Upstream targeting decision (2026-12-17):** Unmerged 4.1 branches with
+schema changes are to target `main` for 4.2; branches without schema changes
+remain possible 4.1.1 work. See the
+[upstream targeting decision](UPSTREAM-PLAN.md#unmerged-sql-and-schema-targeting-2026-12-17).
+This changes the expected upstream availability of exposure, lookup keys and
+remote-secret schema work; it does not change the PoC's 4.1 base or establish
+their integration. Any 4.1 backport requires a separate decision.
 
 For shared findings, determine the intended domain type and query semantics
 before choosing a fix. Correct an incorrect declaration or SQL construct

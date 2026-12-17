@@ -558,6 +558,14 @@ Historical heads and status were moved into branch records with their dates.
 Consult those records and GitHub before acting. D55's design assessment
 does not establish current CI, QA or PoC reconciliation.
 
+The controller-presence test synchronization follow-up
+[#23885](https://github.com/juju/juju/pull/23885) merged 2026-12-15 as
+`0ce1fd39c3760b84f3675e62009536e8635965e3`, head
+`66aef8c256bf5af9e7b29ac67aff0791bca75772`. It corrects a test ordering
+defect, not an established production-worker defect. See its
+[branch record](upstream/4.1-controller-presence-test/status.md); no PoC
+reconciliation is claimed.
+
 | Branch record | Findings | Recorded PR |
 |---|---|---|
 | [`4.1-sqlite-integers`](upstream/4.1-sqlite-integers/status.md) | U1, U2, U12 | [#23680](https://github.com/juju/juju/pull/23680) |

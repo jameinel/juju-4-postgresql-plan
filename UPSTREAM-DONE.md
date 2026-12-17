@@ -54,6 +54,16 @@ separately demonstrated defect.
 
 ## Landed upstream fixes
 
+### Landing observed 2026-12-17
+
+[`4.1-controller-presence-test`](upstream/4.1-controller-presence-test/status.md),
+[#23885](https://github.com/juju/juju/pull/23885), merged on 2026-12-15
+at head `66aef8c256bf5af9e7b29ac67aff0791bca75772`, merge
+`0ce1fd39c3760b84f3675e62009536e8635965e3`. The test-only fix uses a
+closed broken-connection channel and a worker-action barrier to synchronize
+the immediate-break assertion. The owner-held record and reservation remain
+unchanged; no PoC reconciliation is claimed.
+
 ### Landing observed 2026-12-12
 
 [`4.1-x16-grouped-columns`](upstream/4.1-x16-grouped-columns/status.md),
