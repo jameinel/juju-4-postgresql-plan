@@ -338,6 +338,77 @@ in Juju code as well as in database. These are exploratory measurements
 of the deployed stacks, not isolated database comparisons or HA failover
 tests.
 
+#### Dqlite 4.1 write-batching comparison (2026-12-18)
+
+Each cell is completed hops/s · p95 hop latency (ms). PoC values are
+the historical medians above; new values are individual successful trials.
+Repeated trials are shown separately, not averaged.
+
+| Rings | PoC 1 | Stock 1 | Batch 1 | PoC HA=3 | Stock HA=3 | Batch HA=3 |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 2.60 · 444 | — | 1.92 · 558 | 2.33 · 527 | 1.98 · 567 | 1.93 · 573 |
+| 2 | 5.22 · 435 | — | — | 4.77 · 484 | 3.57 · 631 | 3.83 · 556 |
+| 4 | 10.73 · 400 | — | — | 7.56 · 753 | 7.17 · 624 | 7.20 · 622 |
+| 8 | 21.72 · 422 | 16.18 · 549 | 15.18 · 579 | 9.66 · 1,236 | 7.87 · 1,702 | 10.37 · 893 |
+| | | | | | | 10.45 · 886 |
+| 12 | 32.87 · 461 | — | — | 9.37 · 3,253 | 9.45 · 3,166 | 10.57 · 1,394 |
+| 16 | 41.22 · 522 | 29.47 · 691 | 25.98 · 696 | 9.77 · 5,046 | 9.87 · 5,088 | 14.37 · 1,308 |
+| | | 30.33 · 651 | 31.08 · 563 | | | 11.77 · 1,839 |
+| 20 | 47.70 · 582 | — | — | Seed timed out | — | — |
+| 24 | 50.87 · 674 | — | 37.28 · 742 | — | — | — |
+| 32 | 48.93 · 889 | — | 43.87 · 822 | — | — | — |
+
+Stock is upstream `a70eb8a7c272`, and batch is that revision plus the
+uncommitted 4.1 port of Marco's spike (patch SHA-256 prefix `915da23b`).
+The controller agent SHA-256 prefixes are `d3bcf4d1` for stock and
+`04257c7b` for batch. The historical PoC used `e61b01df84`; none of
+these builds includes [juju/juju#24151](https://github.com/juju/juju/pull/24151).
+The new stock and batch trials reused the same disposable 4×8 spread
+fleet and the same 30-second warm-up and 60-second window. Workload
+agents remained on the batch build while the controller agents were
+switched to stock. The three-controller trials had three verified
+dqlite voters; all three controllers handled RPCs in the sampled
+16-ring windows. Node traffic was uneven and differed between trials.
+
+The workload machines were initially provisioned with OS refresh and
+upgrade disabled, although cloud-init still ran an update for required
+packages. One stuck update was terminated after verifying the required
+packages were installed. A transient Charmhub error interrupted setup;
+missing applications and relations were completed and the entire
+layout was validated. Controller and model defaults were subsequently
+set to enable refresh, disable upgrade and use an apt cache. These
+conditions and the shared host differ from the historical PoC runs.
+The historical single-controller PoC 1–4 points used a smaller fleet;
+the earlier table and linked records describe its other sample sizes.
+
+The first stock HA-16 attempt failed validation: one ring received no
+valid hops in the measured window after a duplicate message. It is not
+a throughput result; the table shows its successful retry. One batch
+HA-8 repeat failed while waiting for a halt action with `id not found`;
+all selected units were subsequently observed halted, and its successful
+retry appears in the table. These failures do not establish their causes.
+
+In the sampled single-controller 16-ring windows, stock had approximately
+6,762 retryable database failures over 56.7 seconds and batch had 2 over
+56.6 seconds. In the successful HA-16 stock retry, the three controllers
+recorded 7,495 over 54.2 seconds; the two batch HA-16 trials recorded
+686 over 54.3 seconds and 4 over 54.1 seconds. These are deltas of
+`juju_db_errors_total{error="dqlite-retryable-error"}`, not necessarily
+retries executed. The first and last samples fall inside the measurement
+window, and controller samples are sequential. Batching queues work
+internally, so the counter reduction alone does not establish that
+contention disappeared.
+
+The successful HA-16 stock and batch windows had approximately 3.34%,
+3.19% and 5.65% host full-I/O pressure, respectively, over those sampled
+intervals; no swap-out occurred in them. The other successful new HA
+windows also stayed below the 10% full-I/O and 4,096-page swap-out
+guards. Existing swap occupancy was substantial; no measured swap-out
+does not imply an unswapped host. Historical and new trials used
+different revisions and host conditions; these exploratory samples
+do not isolate batching or establish capacity or HA failover behavior.
+Raw receipts and telemetry remain private.
+
 [dummy-load-pilot]: investigations/dummy-load-controller-scaling.md#first-single-controller-44-pass-2026-12-15
 [dummy-load-libuv]: investigations/dummy-load-controller-scaling.md#single-controller-dqlite-libuv-comparison-2026-12-16
 [dummy-load-single-rerun]: investigations/dummy-load-controller-scaling.md#single-controller-postgresql-and-mongodb-rerun-2026-12-16
