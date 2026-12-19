@@ -1192,8 +1192,25 @@ split conflicts by operation and preserve retries, idempotency and errors.
 | [Relation-settings hash serialization](#relation-settings-hash-serialization-2026-11-30) | Distinct databags can hash identically because the input does not preserve key/value boundaries. Unclaimed; separate from #23908. |
 | [Empty cross-model application databags](#empty-cross-model-application-databags-2026-11-30) | Clearing the last application setting can leave stale keys on the receiving side. Unclaimed; separate from #23908. |
 | [Charm downloads stall on an existing HA controller](#charm-downloads-stall-on-an-existing-ha-controller-2026-12-14) | Unclaimed Juju investigation. Reproduce concurrent downloads of the same charm and verify waiting installs resume after the fetch succeeds or fails. |
+| [dqlite rollback during checkpoint](#dqlite-rollback-during-checkpoint-2026-12-19) | [canonical/dqlite#941](https://github.com/canonical/dqlite/issues/941): pre-existing rollback rejection can leave a transaction open on a reusable connection. Unclaimed; follow up separately from the follower-apply PR. |
 | Controller presence test flake | Claimed and published as [#23885](https://github.com/juju/juju/pull/23885); see the branch record and evidence below. |
 | Crossmodel-relation egress watcher test timeout | Jenkins build 40941 timed out in `TestWatchRelationEgressNetworks` while waiting for changestream idle after setup step 5. A local race run at `-count=20` passed; the cause and any relationship to #23805 remain unconfirmed. Investigate the watcher harness/transaction sequencing and establish reproducible stress evidence before dispatch. |
+
+### dqlite rollback during checkpoint (2026-12-19)
+
+The gateway can reject `ROLLBACK` while the checkpoint lock is held, leaving
+the SQLite write transaction open. A controlled Go reproduction showed
+`database/sql` reusing that connection with its transaction still active.
+The behavior predates the follower-apply change and is a separate follow-up,
+not a blocker for that PR. The reported Juju SIGSEGV remains unexplained;
+no causal link to the rollback behavior has been established.
+
+[canonical/dqlite#941](https://github.com/canonical/dqlite/issues/941)
+includes C tests for current behavior and an example desired rollback
+contract; the [local issue text](upstream/dqlite-follower-apply/issue-checkpoint-rollback.md)
+is retained. Determine the safe rollback and connection-lifetime contract
+across dqlite and its clients before implementing a fix. Unclaimed; no
+branch or implementation assigned.
 
 ### Charm downloads stall on an existing HA controller (2026-12-14)
 

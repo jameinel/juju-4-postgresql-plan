@@ -1,11 +1,10 @@
 # dqlite-follower-apply
 
-## Current state (2026-12-18)
+## Current state (2026-12-19 UTC)
 
-- Owner/session: `9140050b-3426-4935-a09a-547bdd82a72e` (user-directed
-  canonical/dqlite breakout). The fix continues in a new session by the
-  user; the claim stays with that work. See
-  [Implementation handoff](#implementation-handoff-2026-12-18).
+- Owner/session: `70849323-c253-4da2-ab1c-4bc3dd8d7378`, continuing the
+  user-directed canonical/dqlite breakout from session
+  `9140050b-3426-4935-a09a-547bdd82a72e`.
 - Target repository: canonical/dqlite (C library; Juju pins
   `TAG_DQLITE=v1.18.8` in `scripts/dqlite/scripts/env.sh:69`)
 - Branch: `follower-apply`, tracking `origin/main`
@@ -13,23 +12,51 @@
   `/home/jameinel/dev/go/src/github.com/juju/juju/.worktrees/dqlite-follower-apply`
   (worktree of `~/dev/go/src/github.com/canonical/dqlite`)
 - Base: `15a911c0c43cff9cf6c915d292243e08c3eeef95` (observed 2026-12-18)
-- Head: base; no code changes yet
+- Published and local head: `04e4416d71ceb487667af9335b483b115e5ce0e2`
+  (coverage tests; pushed 2026-12-19 UTC)
 - Issue: [canonical/dqlite#939](https://github.com/canonical/dqlite/issues/939),
   filed 2026-12-18T17:22Z by @jameinel with approval. Body is
   [issue.md](issue.md) from "## Summary" on, with paragraphs unwrapped
   for GitHub rendering; published body verified identical. No
   maintainer response yet.
-- PR: none. Pushing needs a fork (`jameinel/dqlite` does not exist) and
-  explicit approval.
-- Blockers: build needs autoconf, automake and libtool, which are not
-  installed on the host (libuv1-dev, liblz4-dev, libsqlite3-dev are)
-- Next actions:
-  1. Install the autotools (needs sudo; ask the user).
-  2. Implement the fix (preferred: connectionless follower apply).
-  3. Build, run unit/integration tests and add a regression test.
-  4. A/B benchmark with Juju when the user allows.
-  5. Optional follow-up offered in the issue: a go-dqlite
-     `dqlite-benchmark --schema-tables N` option.
+- PR: [canonical/dqlite#940](https://github.com/canonical/dqlite/pull/940);
+  the local [description](pr.md) matches the published body.
+- Coverage: Codecov reported 90.93% patch coverage and a missing base
+  report for `b9570f5`. The pushed follow-up adds tests for URI-alias
+  allocation failure and failed checkpoint opens; the new report is pending.
+  See the unpublished [reply-coverage.md](reply-coverage.md).
+- Crash: a single-voter Juju workload using the patched agent exited with
+  SIGSEGV on 2026-12-19 at 00:37:31 UTC. There was no traceback or
+  recoverable crash report in the checked locations. Checkpoint warnings
+  preceded the crash, but its cause and relationship to this patch are
+  unknown; the new tests do not reproduce or fix it.
+- Rollback investigation: a gateway test held the checkpoint lock and
+  reproduced the `checkpoint in progress` rollback
+  rejection. The SQLite write transaction remains open until rollback is
+  retried. The same test passed 20 iterations under AddressSanitizer on
+  both the patched tree and unpatched base `15a911c`, so this behavior
+  predates the PR. A separate Go reproduction with go-dqlite v3.0.4,
+  Go 1.27.5, and a one-connection `database/sql` pool confirms that the
+  failed rollback returns the connection to the pool with its transaction
+  open: the next `BEGIN` fails and a query sees the uncommitted row. This
+  passes with the installed dqlite 1.18.8 library and the patched library.
+  It forces the lock rather than running a real checkpoint; actual connection
+  reuse by Juju and any connection to the SIGSEGV remain unverified. A
+  proposed C regression test expecting rollback success after unlock fails
+  on unpatched base `15a911c` with `SQLITE_BUSY`. Neither test is in the PR
+  branch. Both C tests are in the separate published
+  [canonical/dqlite#941](https://github.com/canonical/dqlite/issues/941)
+  and its [local text](issue-checkpoint-rollback.md).
+- Validation: the isolated original unit suite passed 360 tests with four
+  skipped; both new tests passed, and all 57 VFS-extra tests passed with
+  AddressSanitizer and again in the normal build. The gateway test also
+  passed in the normal build; changed-line formatting, spelling and diff
+  whitespace checks passed. Full-suite rerun was deferred because another
+  benchmark was active on the shared host.
+- Next actions: check CI and coverage on `04e4416`, obtain human review, and
+  follow up on canonical/dqlite#941 separately. Investigate the crash with
+  an agreed capture strategy. Obtain separate approval before publishing
+  any response.
 
 ## Scope
 
