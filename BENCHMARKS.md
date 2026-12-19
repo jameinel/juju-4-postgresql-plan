@@ -66,8 +66,166 @@ engine.
 
 The [paired scale scripts](scripts/README.md) provide separate setup, workload
 and cleanup commands for 4x4 and 16x1 layouts. The paired 16x1 workload differs
-from the historical dense split test below. These scripts have not yet been
-validated against a live controller.
+from the historical dense split test below. An exploratory live 4x4 comparison
+is recorded below.
+
+### Follower-apply patch: 4x4 HA A/B/A (2026-12-18)
+
+On a disposable three-voter LXD controller, compared an unpatched dqlite
+control, the follower-apply patch, and the same control restored. Both agents
+used Juju `ef513572b1ccde46818971edbb5fecf06902232e`; control dqlite was
+`15a911c0c43cff9cf6c915d292243e08c3eeef95` and patched dqlite was
+`b9570f5187a7e5739e8850bf81b425c8b31bee17`. The control includes four
+upstream commits after Juju's pinned dqlite `v1.18.8`, so it isolates the
+three patch commits rather than comparing directly against the stock archive.
+
+Both agents were statically linked using the same copied musl cross-compiler,
+SQLite 3.47.0, libuv 1.51.0 and LZ4 1.9.4. The dqlite builds used GCC 9.4.0,
+optimization, bundled Raft and `--disable-backtrace`; their kernel headers
+did not include `linux/io_uring.h`. These differ from the stock archive's
+build. The shared `_deps` was not modified. The control agent SHA-256 was
+`de39fd833f4307f4bfd993b244fe698db36b82a15dbf93399203083a11bd178c`;
+the patched agent was
+`54fc7414858ecd27b9cbc469e9ae906a08124231368b7eef023f043ad627dfb6`.
+The running executables matched their arm's hash on all three voters before
+measurement; all were restored to the control after the patched arm.
+
+The controller containers each had four CPUs and 8 GiB limits on the same
+ZFS pool. The four workload models each had four source/sink pairs, on
+Ubuntu 22.04 containers, with source revision 6 and sink revision 7. Each
+60-second trial ran 16 `juju status` readers and 16 `juju config` writers,
+the latter capped at one call/s each. Two trials per arm used the same
+models, with a 30-second intertrial delay. All final tokens converged.
+Latencies include drained calls; throughput counts only completions in the
+measurement window. These are CLI workloads, not dummy-load relation rings.
+
+| Arm | Trial | Reads/s | Writes/s | Read p95 (s) | Config p95 (s) |
+|---|---:|---:|---:|---:|---:|
+| Control | 1 | 8.57 | 9.28 | 3.64 | 3.69 |
+| Control | 2 | 8.48 | 9.67 | 3.82 | 3.38 |
+| Patched | 1 | 33.98 | 15.73 | 0.84 | 0.95 |
+| Patched | 2 | 30.35 | 15.77 | 0.95 | 1.00 |
+| Control restored | 1 | 9.80 | 9.07 | 3.67 | 4.23 |
+| Control restored | 2 | 9.70 | 8.72 | 3.68 | 4.11 |
+
+Patched read throughput averaged 32.17/s, versus 8.53/s and 9.75/s in the
+control arms; mean write throughput was 15.75/s versus 9.48/s and 8.89/s.
+The patched writers approached their configured 16/s aggregate cap, so this
+does not establish maximum write capacity. Runs were sequential on one shared
+host, with rolling restarts between arms; Raft leadership was not recorded.
+Swap was nearly full, although sampled intervals showed no swap-out. This is
+an exploratory workload comparison, not a failover test or an isolated
+production capacity estimate. The one-voter follow-up below encountered a
+segmentation fault, which must be investigated before recommending the patch.
+The 4x8 dummy-load follow-up is recorded below.
+
+Private manifests, operation records and host samples are retained in the
+benchmark worktree's ignored `_deps/follower-apply-benchmark/` directory.
+The real-dqlite Juju transaction and migration suites passed against the
+patched archive. A static dqlite microbenchmark with 500 tables measured
+6.32–6.72 ms for legacy open/apply/close versus about 0.005 ms for the
+connectionless apply; it excludes checkpoints and does not measure HA.
+
+### Follower-apply patch: 4x4 one-voter follow-up (2026-12-18)
+
+The same controller was reduced to one Raft voter without redeploying the
+4x4 fleet. The same agents and trial protocol were used. The control trials
+completed around 17:00 local time; the patched trials began around 19:35,
+so changing host conditions over that gap limit the comparison.
+
+| Arm | Trial | Reads/s | Writes/s | Read p95 (s) | Config p95 (s) |
+|---|---:|---:|---:|---:|---:|
+| Control | 1 | 25.05 | 16.00 | 0.97 | 0.81 |
+| Control | 2 | 25.95 | 16.00 | 0.94 | 0.85 |
+| Patched | 1 | 26.63 | 16.00 | 0.93 | 0.81 |
+| Patched | 2 | failed | — | — | — |
+| Control restored | 1 | 27.60 | 16.00 | 0.89 | 0.81 |
+| Control restored | 2 | 28.30 | 16.00 | 0.90 | 0.80 |
+| Patched repeat | 1 | 26.25 | 16.00 | 0.93 | 0.85 |
+
+Both control arms and the two successful patched trials converged. During
+the second patched trial, the controller agent segfaulted and restarted;
+a config request failed with EOF after 42 seconds. The agent log recorded failed
+transaction rollbacks reporting `checkpoint in progress` shortly before the
+crash, but does not establish the cause. The running agent had the expected
+patched hash after restarting. After restoring the control, both trials
+converged without an agent restart. The patched agent was reinstalled and
+one further trial converged without an agent restart, about 23 minutes after
+the initial successful patched trial. The original patched arm remains
+incomplete; this repeat does not explain or negate the crash. The failed run
+and agent log are retained with the other private benchmark artifacts.
+
+The control's one-voter means were 25.50 and 27.95 reads/s, compared with
+8.53 and 9.75 reads/s in its three-voter arms. The two successful patched
+one-voter trials averaged 26.44 reads/s, compared with 32.17 reads/s for
+three voters. Interpret this comparison cautiously: the crash remains
+unexplained and the one-voter trials were separated by a control arm. All
+successful one-voter trials reached the configured 16/s aggregate writer cap.
+Before the patched run, the host had about 30 GiB available memory and
+7.5 GiB of 8 GiB swap in use; sampled intervals showed no active swap-out.
+
+### Follower-apply patch: 4x8 dummy-load pilot (2026-12-18)
+
+The same one-voter controller was reused after removing the 4x4 CLI fleet.
+A new fleet had four models with eight two-unit relation rings each. Trials
+used the control and patched agents identified above, 30 seconds of warm-up,
+and 60 seconds of measurement. Each cell is completed hops/s · pooled p95
+hop latency in milliseconds; repeated trials are listed separately.
+
+| Rings | Control, 1 voter | Patched, 1 voter |
+|---:|---:|---:|
+| 1 | 4.20 · 256 | 4.18 · 264 |
+| 4 | 16.83 · 263 | 16.87 · 259 |
+| 8 | 30.13 · 353 | 31.08 · 348 |
+| 16 | 41.23 · 536 | 40.82 · 533 |
+| 32 | 40.55 · 1,100; 39.18 · 1,142 | 47.82 · 886; 42.18 · 1,033 |
+
+These are exploratory, sequential trials on one shared host, not a complete
+repeated sweep. The control was faster at eight and 16 rings than the
+separately deployed earlier stock build in the dummy-load comparison below
+(16.18 and 29.47–30.33 hops/s). Different Juju revisions, native builds,
+deployments, and host conditions prevent attributing the difference to
+dqlite alone. Host swap was nearly full; one five-second sample during the
+control 16-ring window showed approximately 5,389 KiB/s swap-out.
+
+Adding controller units for the HA follow-up failed because the controller
+model's charm blob was absent from machine 0's object store despite its
+recorded placement. The locally cached archive matched the recorded hashes.
+No object-store data was modified. Logs, the manifest, run receipts, and
+host samples remain in the private benchmark artifact directory.
+
+#### Clean HA-first rebuild
+
+The controller and fleet were destroyed and recreated, with three verified
+Raft voters before deploying the 4x8 fleet. All voters used the same control
+or patched agent hashes as above. These HA trials used the same warm-up and
+measurement windows as the pilot. Each cell is an individual completed
+hops/s · pooled p95 hop latency in milliseconds.
+
+| Rings | Control, 3 voters | Patched, 3 voters |
+|---:|---:|---:|
+| 1 | 3.42 · 341 | 4.22 · 288 |
+| 4 | 10.28 · 462 | 16.42 · 300 |
+| 8 | 12.82 · 901; 13.15 · 866 | 24.98 · 432; 24.55 · 438 |
+| 16 | 12.08 · 5,475; 11.42 · 5,514 | 34.15 · 834; 29.90 · 1,072 |
+| 20 | Invalid trial | — |
+| 32 | — | 37.72 · 2,140; 30.68 · 2,730 |
+
+The 20-ring control trial failed validation because a selected unit lacked
+warm-up or in-window hops; it is not a throughput result. At eight and 16
+rings the control flattened while the patch sustained higher throughput and
+lower p95 latency. These are exploratory runs, not an isolated capacity
+estimate: the initial control and patched blocks were separated by an
+overnight gap. Restored-control repeats at eight and 16 rings bracketed the
+patched runs and reproduced the plateau. The earlier segmentation fault
+remains unexplained. Setup briefly produced sustained swap-out on the shared
+host; memory pressure subsided before measurement. Private receipts and
+samples are retained with the pilot.
+
+The planned same-fleet one-voter follow-up was blocked by a failed controller
+departure hook and stale Raft membership. The hook later succeeded after an
+agent restart, but the removed machine was still listed as a voter. See the
+[investigation](investigations/controller-departed-hook-socket.md).
 
 ### Historical harness
 
