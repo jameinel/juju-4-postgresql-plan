@@ -6,6 +6,52 @@
 
 ## Current state
 
+On 2026-12-29, the session coordinating the
+[4.2 move](../../MIGRATION-4.2.md) rebased the branch onto upstream `main` at
+`a6056f4a6910` with the user's approval. The rebase is **local and unpushed**.
+
+| | |
+|---|---|
+| Local head | `c4dc482eb9`, three commits, worktree clean |
+| Published head (juju/juju#23907) | `4bdc264081`, also kept locally as `4.1-schema-layout-before-20261229` |
+| Blockers | Push approval; eight unanswered Van Cleef suggestions (2026-12-04); no human reviewer requested |
+
+What changed in the rebase:
+
+- `main`'s edits to moved definitions were carried over: `IS NOT NULL` in
+  place of `IIF`, and no `'utc'` modifier in the timestamp defaults.
+- The controller files `main` added follow the existing ones, in `main`'s
+  order: `0330-openfga.sql`, `0340-user-macaroon.sql` and
+  `0350-openfga-model-v1.sql`. Their generator, test, workflow, lint-ignore,
+  package comment and migration manifest references were updated.
+- `0045-controller-k8s-service.sql`, `0175-charm-scriptlet.sql` and
+  `0400-generation.sql` are now numbered in the first commit. The published
+  first commit left them under their old numbers and failed its own ordering
+  test; each of the first two rebased commits passes the schema tests.
+- The merge-forward skill now removes stale DDL snapshots from both the old
+  and the `dqlite` directories. This is new content in the PR.
+
+Validation at `c4dc482eb9`:
+
+- Building both schemas from the SQL files in SQLite gives the same 213
+  controller and 521 model objects and the same seed rows as `main`. The
+  comparison ignores order, comments and whitespace; it does not cover
+  triggers added from Go.
+- `-race` passed for `domain/schema`, `domain/agentbinary`,
+  `domain/modelmigration`, `domain/access`, `domain/operation/state` and
+  `generate/{openfgamodelgen,recovery,export}`.
+- Real dqlite (`make run-go-tests`) passed for `domain/schema`,
+  `domain/agentbinary`, `domain/modelmigration`, `domain/operation/state` and
+  `internal/database`.
+- `go generate ./domain/schema/...` left no changes. SQLFluff 3.0.7, `gci`,
+  `go vet` and `git diff --check` passed.
+- Not run: `make pre-check`, live bootstrap, the full test suite.
+
+Reordering changes the 4.2 base-schema hash chains, so earlier 4.2
+prerelease databases cannot upgrade in place across the change.
+
+### Previous rebase, 2026-12-04
+
 On 2026-12-04, session `2917e35a-73f5-4313-af07-cb7ed080984c`
 rebased `4.1-schema-layout` onto upstream `main` at
 `9997103bac41fbfbd02518017cd1541ac77ced71`. The clean local head is

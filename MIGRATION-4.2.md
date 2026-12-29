@@ -36,8 +36,8 @@ patches instead. `main` is `4.2-beta1`, so its base files can still change.
 | 3. Record | Landings, retargets, landed-to-PoC mapping | done 2026-12-29 | 1 |
 | 4. Clean up | Simplify the shared planning documents | done 2026-12-29 | 3 |
 | 5. 4.1 review | User decides the target of the two remaining 4.1 PRs | #23838 decided; #24053 needs the user | 1 |
-| 6. Refresh open PRs | Rebase and revalidate the `main` branches | #23907 in progress | owner coordination |
-| 7. PoC rebase | New stack on `main` | not started | local #23907 refresh |
+| 6. Refresh open PRs | Rebase and revalidate the `main` branches | #23907 rebased and validated locally, not pushed; others not started | owner coordination |
+| 7. PoC rebase | New stack on `main` | in progress | |
 | 8. PostgreSQL tests on 4.2 | PoC harness first, then the independent harness | not started | 7 for the PoC harness; #23907 refresh for the independent one |
 | 9. Acceptance | Sweeps, bootstrap and register updates | not started | 7 and 8 |
 | dqlite track | Stop followers rereading the schema on every commit | in review | independent of 5–9 |
@@ -85,7 +85,7 @@ Order matters where branches share schema files.
 
 | Order | Branch / PR | Conflicts with `main` | Work |
 |---|---|---|---|
-| 1 | `4.1-schema-layout` juju/juju#23907 | 6 files | Order and move the schema files `main` added. Answer eight bot suggestions. The same conflicts recur in the independent harness and PoC Stage 2. |
+| 1 | `4.1-schema-layout` juju/juju#23907 | none at local `c4dc482eb9` | Rebased and validated 2026-12-29. Push it (needs approval) and answer eight bot suggestions. The independent harness and PoC Stage 2 take their layout from it. |
 | 2 | `4.2-raw-sql-placeholders` juju/juju#24054 | 7 files | Answer gfouillet's seven comments, then rebase. |
 | 3 | `4.2-crossmodel-secret-revisions` juju/juju#24161 | none | Evaluate the `offer_connection_uuid` finding. |
 | 4 | `4.1-application-exposure-scope` juju/juju#23723 | none | Repeat QA at the rebased head. |
