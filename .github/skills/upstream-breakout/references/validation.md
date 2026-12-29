@@ -36,13 +36,20 @@ environment setup or backend-selection commands. Include actual
 dqlite checks where required, and its prescribed race/stress,
 watcher-readiness, formatting and lint checks.
 
-For real dqlite, use the target checkout's `make run-go-tests`: it adds the
-`dqlite,libsqlite3` tags and configures the bundled `_deps` musl compiler,
-headers and static libraries. Do not infer missing dqlite from `pkg-config`
-or a `PATH`-only search for `musl-gcc`. Check the paths selected by that
-checkout's `scripts/dqlite/Makefile` first, because the target's
-`*-install-if-missing` prerequisites can provision dependencies. Reuse the
-shared `_deps` described in UPSTREAM-PLAN.md instead of redownloading it.
+For real dqlite, use the target checkout's `make run-go-tests`, which adds
+the `dqlite,libsqlite3` tags. The library differs by base:
+
+- **`main` (4.2)** links the host's `libdqlite` development package. Check it
+  with `pkg-config --modversion dqlite`; it must match the `source-commit`
+  version in `snaps/jujud/snapcraft.yaml`. `make install-dqlite-dependencies`
+  installs it with `sudo` from a PPA, so ask before running it.
+- **4.1 and 4.0** use the bundled `_deps` musl compiler, headers and static
+  libraries. Do not infer missing dqlite from `pkg-config` or a `PATH`-only
+  search for `musl-gcc`. Check the paths in that checkout's
+  `scripts/dqlite/Makefile` first, because its `*-install-if-missing`
+  prerequisites can provision dependencies. Reuse the shared `_deps`
+  described in UPSTREAM-PLAN.md instead of downloading it again.
+
 For example, adjust the package and selection for the change:
 
 ```bash

@@ -20,6 +20,8 @@ but retain separate acceptance and operating instructions.
   Correct the SQL/schema root cause, not just its Go conversion boundary.
   These fixes remain SQLite/dqlite-only; PostgreSQL is an optional diagnostic
   reference, not an upstream dependency.
+- Upstream findings that still need scoping:
+  [UPSTREAM-CANDIDATES.md](UPSTREAM-CANDIDATES.md).
 - Implemented upstream work, decisions and rationale: [UPSTREAM-DONE.md](UPSTREAM-DONE.md).
 - Evolving findings, provenance and landing status: [UPSTREAM-FIXES.md](UPSTREAM-FIXES.md).
 - Bringing landed changes into the PoC: [UPSTREAM-INTEGRATION.md](UPSTREAM-INTEGRATION.md).

@@ -61,6 +61,7 @@ The coordinator, or a session explicitly performing coordination, refreshes:
 
 - UPSTREAM-PLAN.md: priorities, reservations, dated short summaries and
   cross-branch dependencies. Consult branch records before dispatch.
+- UPSTREAM-CANDIDATES.md: findings that need scoping before dispatch.
 - UPSTREAM-FIXES.md: finding/provenance mappings, links to branch records,
   and verified PoC reconciliation evidence.
 - UPSTREAM-DONE.md: concise completed-work summaries linking to retained

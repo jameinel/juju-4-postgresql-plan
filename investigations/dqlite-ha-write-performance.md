@@ -972,7 +972,7 @@ sampled unit logs stopped at the charm download from the API server.
 Setup hit its convergence deadline, so no ZFS timing comparison was
 made. The original 16 dense workload models were not changed.
 
-The [upstream breakout candidate](../UPSTREAM-PLAN.md#charm-downloads-stall-on-an-existing-ha-controller-2026-12-14)
+The [upstream breakout candidate](../UPSTREAM-CANDIDATES.md#charm-downloads-stall-on-an-existing-ha-controller-2026-12-14)
 tracks the charm download stall separately.
 
 A separate `dqlite-ha-ext4-gate` controller bootstrapped at `463510a07e`

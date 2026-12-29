@@ -31,8 +31,10 @@ relation-key storage; not every Go numeric type implies an integer column.
 Design-alignment review against upstream `148e09f015` and the actual merged
 SQL/schema changes, with GitHub merge states checked on 2026-11-06.
 This did not rerun tests, functional QA or CI, and is not a full bug audit.
-Open-branch rework/merge holds and pending follow-ups belong in
-[UPSTREAM-PLAN.md](UPSTREAM-PLAN.md#d55-implementation-review-2026-11-06).
+Current merge holds and follow-ups are in
+[UPSTREAM-PLAN.md](UPSTREAM-PLAN.md#open-pull-requests); the
+[archived review](history/upstream-plan-2026-12-29.md#d55-implementation-review-2026-11-06)
+has the November assessment of the branches that were open then.
 
 | Merged branch / PR | D55 assessment / follow-up advice |
 |---|---|

@@ -329,7 +329,7 @@ present in H2. Paths in the first column are relative to the PoC's
 
 These are shared-fix dependencies, not new assignments or authorization to
 modify their source. Existing candidates are recorded in
-[the upstream dashboard](../../UPSTREAM-PLAN.md#candidates-needing-bounded-scope-before-dispatch).
+[the candidate list](../../UPSTREAM-CANDIDATES.md#schema).
 The nullable-Boolean correction also depends on the existing
 [dqlite branch record](../4.1-dqlite-nullable-boolean/status.md).
 `GetApplicationConstraints` explicitly documents insertion order and uses

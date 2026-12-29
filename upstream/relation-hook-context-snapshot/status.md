@@ -24,9 +24,10 @@ snapshot or make acknowledgments describe the actual read.
   that real hash-derived versions can be consecutive; no end-to-end
   reproduction. The coordinator agreed not to require a fix for this PR.
   The draft suggests documenting the limitation at the seed for diagnosis.
-- **Independent follow-ups:** [Unambiguous hash serialization](../../UPSTREAM-PLAN.md#relation-settings-hash-serialization-2026-11-30)
-  and [empty application bags across CMR](../../UPSTREAM-PLAN.md#empty-cross-model-application-databags-2026-11-30)
-  predate the PR and are unclaimed.
+- **Independent follow-ups:** [Unambiguous hash serialization](../../history/upstream-plan-2026-12-29.md#relation-settings-hash-serialization-2026-11-30)
+  and [empty application bags across CMR](../../history/upstream-plan-2026-12-29.md#empty-cross-model-application-databags-2026-11-30)
+  predate the PR. Both were fixed upstream in December by juju/juju#24012
+  and juju/juju#24014.
 - **Validation:** Targeted relation, commit-hook, migration, import/export,
   recovery, removal, schema, and sequence suites passed with `-race` against
   dqlite on the earlier head. No live QA was run in this review. The added

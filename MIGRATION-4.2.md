@@ -33,13 +33,14 @@ patches instead. `main` is `4.2-beta1`, so its base files can still change.
 |---|---|---|---|
 | 1. Review | Refresh PRs, CI, landed work and conflicts | done 2026-12-29 | none |
 | 2. Plan | This document | done 2026-12-29 | 1 |
-| 3. Record | Landings, retargets, landed-to-PoC mapping | in progress | 1 |
+| 3. Record | Landings, retargets, landed-to-PoC mapping | done 2026-12-29 | 1 |
 | 4. Clean up | Simplify the shared planning documents | in progress | 3 |
 | 5. 4.1 review | User decides the target of the two remaining 4.1 PRs | needs the user | 1 |
 | 6. Refresh open PRs | Rebase and revalidate the `main` branches | not started | owner coordination |
 | 7. PoC rebase | New stack on `main` | not started | decisions 2–4 |
 | 8. PostgreSQL tests on 4.2 | PoC harness first, then the independent harness | not started | 7 for the PoC harness; #23907 refresh for the independent one |
 | 9. Acceptance | Sweeps, bootstrap and register updates | not started | 7 and 8 |
+| dqlite track | Stop followers rereading the schema on every commit | in review | independent of 5–9 |
 
 Commit the planning repository at the end of each step. Pushing it, pushing
 code branches and changing anything on GitHub each need separate approval.
@@ -127,6 +128,33 @@ controller config and generated mocks). Stage 2 is next in difficulty: new
 OpenFGA, user-macaroon, charm-scriptlet and generation SQL must be placed in
 dependency order.
 
+#### The controller moved on `main`
+
+Conflict counts understate Stages 7–9. The PoC wires its database backend
+into the controller, and `main` has restructured the controller:
+
+| Area | 4.1 and the PoC | `main` |
+|---|---|---|
+| Binary with the database workers | `cmd/jujuagentd` | `cmd/jujud`. `cmd/jujuagentd` is only the machine agent, and a boundary test guards the split. |
+| Bootstrap and safe mode | `cmd/jujuagentd/agent/{bootstrap,safemode}.go` | `cmd/jujud/agent/`; the old files are gone |
+| Controller settings at startup | `agent.conf` | `runtime.conf`, defined in `internal/controllerruntimeconfig` |
+| Delivery | agent binary | controller snap, built from `snaps/jujud` |
+| dqlite library | bundled static build in `_deps` | host `libdqlite` package; the snap bundles its own |
+
+Consequences:
+
+- Port the wiring to `cmd/jujud`; do not resolve the conflicts inside
+  `cmd/jujuagentd`. That covers the backend selection at bootstrap, the
+  connection source for the database accessor, the pool-config worker and
+  safe mode.
+- Move the PostgreSQL connection settings (backend, URL, CA certificate) from
+  `agent.conf` to `runtime.conf`. The URL can contain a password; treat it
+  like the other sensitive fields there.
+- Bootstrapping a local build needs a controller snap: `juju bootstrap
+  --build-snap`, or `make jujud-snap-build` and `--controller-snap-path`.
+  Building the first one needs `snapcraft`, which is not installed on this
+  host.
+
 #### Commit dispositions
 
 Every landed fix is in `main`. These are the ones the PoC base lacks, plus
@@ -178,6 +206,11 @@ Two harnesses serve different purposes:
   suite yet: H3b translation, H3c full-schema acceptance and H4 suite
   enablement are incomplete.
 
+The dqlite side of testing works on `main` on this host. On 2026-12-29,
+`TestStateSuite/TestClaimLeaseSuccessAndLeaseQueries` in
+`domain/lease/state` passed with `-race` at `a6056f4a69`, linked to the
+host's libdqlite 1.18.8. That is one test, not a suite result.
+
 Refreshing the independent harness gives seven conflicts: the six from
 #23907, plus `go.sum`. Do it after the #23907 refresh.
 
@@ -185,11 +218,46 @@ Refreshing the independent harness gives seven conflicts: the six from
 
 - Stage ancestry verified and a full build at the new top.
 - Full sweeps on real dqlite and PostgreSQL, with skips recorded.
-- Functional bootstrap on both backends.
+- Functional bootstrap on both backends, from a locally built controller
+  snap.
 - Register, stage records and PLAN.md updated with the new revisions.
 
 Until then, describe the new base as unverified. Earlier sweep and bootstrap
 results apply only to their recorded 4.1 revisions.
+
+### dqlite track: follower schema rereads
+
+On every commit, each dqlite follower opens a new SQLite connection to apply
+the transaction. Opening it runs `PRAGMA synchronous=OFF`, which makes SQLite
+read and parse the whole schema, on the Raft loop. The cost grows with the
+schema, so Juju's model databases make HA writes slow. The source is
+`~/dev/go/src/github.com/canonical/dqlite`; the
+[branch record](upstream/dqlite-follower-apply/status.md) owns the work.
+
+A patch exists: canonical/dqlite#940 (`follower-apply`, `04e4416d71`) applies
+follower transactions directly to the VFS and opens a connection only to
+create or checkpoint a database. It is based on the current dqlite `main`. In
+an exploratory three-voter test, reads went from about 9/s to 32/s and capped
+writes from about 9/s to 16/s
+([evidence](BENCHMARKS.md#follower-apply-patch-4x4-ha-aba-2026-12-18)).
+
+| Order | Work | State |
+|---|---|---|
+| 1 | Explain the SIGSEGV in a one-voter run of the patched agent (2026-12-19 UTC) | Open. No traceback was captured, and one repeat did not crash. BENCHMARKS.md requires an explanation before recommending the patch. The PR description does not mention it. |
+| 2 | Clear CI on #940 | Rerun the failed job. The failure is not from this patch: `raft-uv-integration-test` compiles none of the changed files. Both runs of the PR failed at the same assertion (`test_uv_append.c:193`), once with GCC and once with clang. |
+| 3 | Human review of #940 | None yet, and no reviewer requested. canonical/dqlite#938 also edits `src/vfs.c`, but merges cleanly with it. |
+| 4 | dqlite release | Needed for Juju `main`: `make install-dqlite-dependencies` requires the PPA package version to match the snap's pin. The latest release is v1.18.8. |
+| 5 | Raise the pin in Juju `main` | `snaps/jujud/snapcraft.yaml` and `rockcraft.yaml`. |
+| 6 | Decide whether 4.1 takes it too | Decision 7. The pins are `scripts/dqlite/scripts/env.sh` and `snap/snapcraft.yaml`. No Juju schema change is involved. |
+
+canonical/dqlite#941 is a separate defect: a rollback rejected during a
+checkpoint leaves the write transaction open. It predates #940. The rollback
+errors were logged shortly before the crash, but no link is established. It
+needs an agreed contract before a patch; see
+[UPSTREAM-CANDIDATES.md](UPSTREAM-CANDIDATES.md#dqlite-rollback-during-checkpoint-2026-12-19).
+
+The PostgreSQL PoC does not depend on this track. HA comparisons between
+dqlite and PostgreSQL do: record whether the dqlite side includes the patch.
 
 ## Open decisions
 
@@ -200,3 +268,5 @@ results apply only to their recorded 4.1 revisions.
 | 3 | Schema layout source for PoC Stage 2 | Use the refreshed #23907 commits, so the PoC, the harness and the PR share one layout. Costs a wait for that refresh. |
 | 4 | When the PoC rebase starts | After the #23907 refresh, not after it lands. |
 | 5 | Who fixes the export-version drift on `main` | Ask upstream first; it blocks other authors too. |
+| 6 | Installing `snapcraft` on this host | Install it before live QA starts. The PoC bootstrap and the outstanding QA of the `main` PRs both need a local controller snap. |
+| 7 | Whether 4.1 takes the dqlite follower fix | Decide after it has landed, been released and run on `main`. HA write speed on 4.1 is the reason to take it; the unexplained crash is the reason to wait. |

@@ -1,6 +1,6 @@
 ---
 name: upstream-breakout
-description: Select, claim, and implement an independent Juju 4.1 upstream task in a dedicated worktree, then prepare its branch and PR for human review. Use for the next upstream breakout or to start a specific task from UPSTREAM-PLAN.md.
+description: Select, claim, and implement an independent Juju upstream task in a dedicated worktree, then prepare its branch and PR for human review. Use for the next upstream breakout or to start a specific task from UPSTREAM-PLAN.md.
 ---
 
 # Upstream breakout
@@ -37,14 +37,16 @@ the PostgreSQL PoC is evidence, not a required design or runtime dependency.
    directory and `status.md` if needed; record scope, prerequisites, approved
    behavior and acceptance there. A candidate needing design agreement is
    not a dispatchable task. Do not assign new work without that agreement.
-3. Check current upstream 4.1 code, GitHub PRs, branch and worktree names, and
+3. Choose the target branch by the plan's **Target branch** section: `main`
+   for anything with a schema change, and 4.1 only with the user's agreement.
+   Check that branch's current code, GitHub PRs, branch and worktree names, and
    the exact prerequisite state. Refresh and record the upstream base commit.
    If a conflict, duplicate, unavailable prerequisite, or unexpected
    dependency appears, mark the branch record blocked and ask the user; do not
    appropriate another owner's checkout.
 4. Create the dedicated worktree and branch from the verified base, except
-   for an explicitly documented stack. Use the existing shared `_deps` as
-   directed by the plan. Record the actual base and worktree in `status.md`.
+   for an explicitly documented stack. Set up dqlite as directed by the plan;
+   it differs between `main` and 4.1. Record the actual base and worktree in `status.md`.
    A claimed task is not permission to reset, switch, rebase, or otherwise
    alter another worktree.
 

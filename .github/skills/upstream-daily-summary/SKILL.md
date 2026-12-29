@@ -23,14 +23,14 @@ dated dashboard observation and report the discrepancy instead.
 Preserve the plan's SQL/schema root-cause acceptance contract when updating
 tasks. A boundary-only PoC workaround is not a completed upstream schema
 correction; report the distinction without making PostgreSQL support or
-execution a new requirement for stock 4.1 work.
+execution a new requirement for stock upstream work.
 
 ## Gather current state
 
 1. Read the dashboard and linked branch records; inventory every proposed
    branch, open PR, unstarted task,
-   dependency and reconciliation obligation, including candidates outside
-   the branch-summary table. Use current-state sections; historical open-PR
+   dependency and reconciliation obligation, including the candidates in
+   `UPSTREAM-CANDIDATES.md`. Use current-state sections; historical open-PR
    snapshots do not reopen landed tasks. Deduplicate entries.
    Classify linked PRs as user-owned work, external dependencies, or
    contextual references. Use the plan's assignments/claims and GitHub author

@@ -67,8 +67,8 @@ records dated PoC provenance, not live upstream review/CI. Prioritise concrete b
 schema-correctness fixes for release review; do not wait for all
 portability suites to be green.
 
-The [D55 implementation review](UPSTREAM-PLAN.md#d55-implementation-review-2026-11-06)
-owns current rework/merge holds. The
+[UPSTREAM-PLAN.md](UPSTREAM-PLAN.md#open-pull-requests) owns current merge
+holds. The
 [merged assessment](UPSTREAM-DONE.md#d55-merged-implementation-assessment-2026-11-06)
 records follow-up advice, including U4's remaining SQLite fixture expressions
 and U13's already-open driver follow-up. Neither is fresh runtime validation.
