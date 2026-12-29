@@ -54,6 +54,22 @@ separately demonstrated defect.
 
 ## Landed upstream fixes
 
+Every landing below is in upstream `main` at `a6056f4a69` (checked
+2026-12-29). The
+[4.2 move](MIGRATION-4.2.md) says which ones the PoC base lacks and what
+happens to the matching PoC commits.
+
+### Landings observed 2026-12-29
+
+Both merged to 4.1 after v4.1.0 was tagged and are in `main`. Neither
+changes the schema. Merging does not show that the live QA listed in the
+branch records was run.
+
+| Branch / PR | Landing and follow-up |
+|---|---|
+| [`4.1-ssh-host-key-conflict`](upstream/4.1-ssh-host-key-conflict/status.md), [juju/juju#23807](https://github.com/juju/juju/pull/23807) (U24) | 2026-12-18, head `b2c4c9198919195e76a90d38f0882c0c300beefb`, merge `c72bbc28a7853955b3a7cc65d2df45381a2b46e7`. Resolve the machine and unit host-key conflict in SQL and keep the first persisted key. Live QA, including Kubernetes, has no recorded run. |
+| [`4.1-controllerupgrader-stream-result`](upstream/4.1-controllerupgrader-stream-result/status.md), [juju/juju#23806](https://github.com/juju/juju/pull/23806) (U25) | 2026-12-18, head `23034abf0e303a197fd519e90327a1f66fc77d35`, merge `da050962b3d1da19a5b9241fd10fe79431ea211c`. Stop projecting the caller's stream into result rows; keep the model's same-transaction stream check. Live upgrade QA has no recorded run. |
+
 ### Landing observed 2026-12-17
 
 [`4.1-controller-presence-test`](upstream/4.1-controller-presence-test/status.md),
@@ -184,9 +200,11 @@ See the [branch record](upstream/dqlite-returning-errors/status.md#landed-depend
 
 ## Implemented upstream, still in review
 
+All three target `main`.
+
 | Branch / PR | Finding | Implemented scope and rationale |
 |---|---|---|
-| [`4.1-crossmodel-secret-revisions`](upstream/4.1-crossmodel-secret-revisions/status.md), #23688 | U11 | Any remote unit behind makes a secret reportable; return its latest revision once through indexed offer connections. Tracking uniqueness and upserts are scoped by `(offer_connection_uuid, secret_id, unit_name)`; synthetic-unit cleanup uses one CTE-backed DELETE. |
+| [`4.2-crossmodel-secret-revisions`](upstream/4.1-crossmodel-secret-revisions/status.md), [juju/juju#24161](https://github.com/juju/juju/pull/24161) | U11 | Any remote unit behind makes a secret reportable; return its latest revision once through indexed offer connections. Tracking uniqueness and upserts are scoped by `(offer_connection_uuid, secret_id, unit_name)`; synthetic-unit cleanup uses one CTE-backed DELETE. |
 | [`4.1-application-exposure-scope`](upstream/4.1-application-exposure-scope/status.md), #23723 | U15, exposure | Separate application-wide wildcard exposure from endpoint-specific rows and require endpoint IDs in endpoint tables. |
 | [`4.1-lookup-key-not-null`](upstream/4.1-lookup-key-not-null/status.md), #23724 | U17 | Explicitly require INT lookup keys and reject absent payload IDs rather than silently treating them as valid zero IDs. |
 
@@ -196,6 +214,11 @@ status.
 
 ## Closed without merging
 
+- [`4.1-crossmodel-secret-revisions`](upstream/4.1-crossmodel-secret-revisions/status.md),
+  [juju/juju#23688](https://github.com/juju/juju/pull/23688), closed on
+  2026-12-17 and replaced on `main` by
+  [juju/juju#24161](https://github.com/juju/juju/pull/24161), because the
+  change alters a schema that 4.1.0 has released.
 - [`4.1-raw-sql-placeholders`](upstream/4.1-raw-sql-placeholders/status.md),
   [#24051](https://github.com/juju/juju/pull/24051), closed on 2026-12-11
   in favor of the separate 4.2 proposal

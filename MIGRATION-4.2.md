@@ -151,11 +151,18 @@ PoC copies of fixes still in review.
 | `f11ba1f48f` filesystem attachment | juju/juju#23766 on hold | Keep the PoC version. |
 | `3c70549d9a`, `e72fce05f2`, `afc8133093` latest revision | U19, no PR | Keep. |
 | `5c692aa155` pending charm order | no PR | Keep; move its import delta to the 4.2 transform. |
+| `2e59ba00fe` gofmt-clean triggers | no PR | Keep the generator change and regenerate. `main`'s trigger files still fail `gofmt`. |
+| `d3fc8b6d1a` wrapped cancellation | no PR | Keep. `main` still discards the error chain in `internal/changestream/stream`. |
 
-Fixes already in the PoC base but never compared in detail remain open in
-the register: juju/juju#23683, #23693, #23710, #23769 and #23805. The rebase
-settles #23693 and #23805 through the rows above. Compare the other three
-during Stages 4 and 5.
+juju/juju#23683, #23710 and #23769 were already in the PoC base but had never
+been compared. A static comparison on 2026-12-29 found the landed schema in
+both PoC dialects and no competing PoC version:
+
+- #23683: `v_model_config` matches. `7d742a3669` now adds only a regression
+  test; keep it if `main`'s tests do not cover the same case.
+- #23710: `charm_container_mount` and `charm_manifest_base` match.
+- #23769: `unit_state_relation.key` is an integer in both dialects.
+  `8e97563318` only makes the type check run on PostgreSQL; keep it.
 
 ### 8. PostgreSQL tests on 4.2
 
