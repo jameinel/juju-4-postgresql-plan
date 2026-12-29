@@ -9,6 +9,8 @@ selection, credentials or test-server setup.
 
 ## Entry points and document ownership
 
+- Move to 4.2: [MIGRATION-4.2.md](MIGRATION-4.2.md) owns the order of work,
+  gates and open decisions until the move is complete.
 - PoC implementation: [PLAN.md](PLAN.md), the assigned stage, and only its
   named references. Keep the single PoC implementation/restack stream.
 - Stock-upstream work: [UPSTREAM-PLAN.md](UPSTREAM-PLAN.md), the assigned

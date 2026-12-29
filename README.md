@@ -9,8 +9,10 @@ Start with [AGENTS.md](AGENTS.md) for shared ownership and Git rules.
 This is one planning project: the PoC and upstream workflows share direction
 but retain separate acceptance and operating instructions.
 
+- Current priority, moving everything to 4.2 (`main`):
+  [MIGRATION-4.2.md](MIGRATION-4.2.md).
 - PoC implementation: start with [PLAN.md](PLAN.md).
-- Stock upstream 4.1 fixes: start with [UPSTREAM-PLAN.md](UPSTREAM-PLAN.md)
+- Stock upstream fixes: start with [UPSTREAM-PLAN.md](UPSTREAM-PLAN.md)
   and its linked `upstream/<branch>/status.md`, plus the target repository's
   instructions; no PoC setup or QA is required. Branch directories also hold
   `pr.md` and `reply-<topic>.md` when needed. Workers maintain those records;
