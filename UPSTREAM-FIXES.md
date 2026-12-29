@@ -144,7 +144,7 @@ candidates:
 Carry these into the independent harness's
 [shared-suite enablement](upstream/4.1-postgresql-tests/integration-plan.md)
 (H4), or propose them separately. None is an established runtime defect. The
-regression test from juju/juju#24051 tests SQLite's first-appearance binding
+regression test carried by juju/juju#24054 tests SQLite's first-appearance binding
 on purpose; keep both expectations when H4 adopts numbered placeholders.
 
 ### Reviewed and not a dqlite defect
@@ -218,7 +218,7 @@ GitHub before acting on an open row.
 | [`4.1-raw-sql-placeholders-indirect`](upstream/4.1-raw-sql-placeholders-indirect/status.md) | Removal lifecycle test rewrite | [#24052](https://github.com/juju/juju/pull/24052) merged 2026-12-09; patch-equivalent to the PoC commit; 4.2 rebase |
 | [`4.0-machine-provisioner-retry`](upstream/4.0-machine-provisioner-retry/status.md) | Duplicate machine starts | [#24084](https://github.com/juju/juju/pull/24084) merged on 4.0 2026-12-09 and is in `main`; patch-equivalent to the PoC commit; live QA unrun; 4.2 rebase |
 | [`4.1-controller-export-null`](upstream/4.1-controller-export-null/status.md) | Controller backup NULL fidelity | [#23765](https://github.com/juju/juju/pull/23765), merged 2026-11-14; reconciled locally onto `d380e5e4fb`, with Stage 6 fixture quoting; revisit markers with the dqlite fix |
-| [`4.1-install-dependencies`](upstream/4.1-install-dependencies/status.md) | U18 | [#23838](https://github.com/juju/juju/pull/23838), open against 4.1; target decision pending |
+| [`4.1-install-dependencies`](upstream/4.1-install-dependencies/status.md) | U18 | [#23838](https://github.com/juju/juju/pull/23838), open against 4.1, and stays there (user decision 2026-12-29) |
 | [`4.1-secret-latest-revision`](upstream/4.1-secret-latest-revision/status.md) | U19/X16 | not proposed |
 | [`4.1-unitstate-relation-key`](upstream/4.1-unitstate-relation-key/status.md) | U21/X23 | [#23769](https://github.com/juju/juju/pull/23769), merged 2026-11-30; matches the PoC (static comparison 2026-12-29) |
 | [`4.1-storage-filesystem-attachment-row`](upstream/4.1-storage-filesystem-attachment-row/status.md) | U22/X16 (latent bug) | [#23766](https://github.com/juju/juju/pull/23766), open against `main`, merge hold |

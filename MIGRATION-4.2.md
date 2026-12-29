@@ -35,9 +35,9 @@ patches instead. `main` is `4.2-beta1`, so its base files can still change.
 | 2. Plan | This document | done 2026-12-29 | 1 |
 | 3. Record | Landings, retargets, landed-to-PoC mapping | done 2026-12-29 | 1 |
 | 4. Clean up | Simplify the shared planning documents | done 2026-12-29 | 3 |
-| 5. 4.1 review | User decides the target of the two remaining 4.1 PRs | needs the user | 1 |
-| 6. Refresh open PRs | Rebase and revalidate the `main` branches | not started | owner coordination |
-| 7. PoC rebase | New stack on `main` | not started | decisions 2–4 |
+| 5. 4.1 review | User decides the target of the two remaining 4.1 PRs | #23838 decided; #24053 needs the user | 1 |
+| 6. Refresh open PRs | Rebase and revalidate the `main` branches | #23907 in progress | owner coordination |
+| 7. PoC rebase | New stack on `main` | not started | local #23907 refresh |
 | 8. PostgreSQL tests on 4.2 | PoC harness first, then the independent harness | not started | 7 for the PoC harness; #23907 refresh for the independent one |
 | 9. Acceptance | Sweeps, bootstrap and register updates | not started | 7 and 8 |
 | dqlite track | Stop followers rereading the schema on every commit | in review | independent of 5–9 |
@@ -66,10 +66,10 @@ code branches and changing anything on GitHub each need separate approval.
 
 ### 5. Review what still targets 4.1
 
-| Branch / PR | Schema change | Evidence | Recommendation |
+| Branch / PR | Schema change | Evidence | Outcome |
 |---|---|---|---|
-| `4.1-install-dependencies` juju/juju#23838 | none | Adds lint and license tools to `go.mod`. That raises application module versions (`google.golang.org/api`, `gax-go`, `flock`) and adds many indirect modules. Conflicts on 4.1 in `go.mod` and `go.sum`; onto `main` also in `Makefile`, where the target now depends on `install-dqlite-dependencies`. | Move to `main`. It changes a released branch's dependencies without fixing a 4.1 defect. |
-| `4.1-sqlair-query-pilot` juju/juju#24053 | none | Draft, test-only. Edits the same two files as juju/juju#24054. Merges cleanly with `main` today. | Do not land on 4.1. Close it, or redo it on `main` after #24054 if named bindings are wanted. |
+| `4.1-install-dependencies` juju/juju#23838 | none | Adds lint and license tools to `go.mod`. That raises application module versions (`google.golang.org/api`, `gax-go`, `flock`) and adds many indirect modules. Conflicts on 4.1 in `go.mod` and `go.sum`. | **Stays on 4.1** (user, 2026-12-29). When 4.1 merges into `main`, its `Makefile` conflicts: the target there depends on `install-dqlite-dependencies`. |
+| `4.1-sqlair-query-pilot` juju/juju#24053 | none | Draft, test-only. Rewrites two inserts and one lookup in the `domain/unitstate/state` tests with SQLair named bindings, to compare readability with numbered placeholders. It is not a preview of the SQLair patches: it uses the same SQLair version as 4.1 and `main`. juju/juju#24054 already numbers the same three queries. | **Open.** Close it (recommended), or redo it on `main` after #24054 if named bindings are wanted in fixtures. |
 
 Schema-free work without a PR, for the same decision when it is prepared:
 
@@ -260,14 +260,14 @@ needs an agreed contract before a patch; see
 The PostgreSQL PoC does not depend on this track. HA comparisons between
 dqlite and PostgreSQL do: record whether the dqlite side includes the patch.
 
-## Open decisions
+## Decisions
 
-| # | Decision | Recommendation |
+| # | Decision | Outcome or recommendation |
 |---|---|---|
-| 1 | Targets for #23838 and #24053 | `main` for #23838; close #24053 or redo it on `main`. |
-| 2 | Names for the new PoC branches | New prefix `pg-poc-4.2/NN-<stage>`. The existing `pg-poc/*` branches stay as the 4.1 reference for benchmarks and evidence. |
-| 3 | Schema layout source for PoC Stage 2 | Use the refreshed #23907 commits, so the PoC, the harness and the PR share one layout. Costs a wait for that refresh. |
-| 4 | When the PoC rebase starts | After the #23907 refresh, not after it lands. |
+| 1 | Targets for #23838 and #24053 | **#23838 decided 2026-12-29:** stays on 4.1. #24053 is open; close it (recommended) or redo it on `main`. |
+| 2 | Names for the new PoC branches | **Decided 2026-12-29:** new prefix `pg-poc-4.2/NN-<stage>`. The existing `pg-poc/*` branches stay as the 4.1 reference for benchmarks and evidence. |
+| 3 | Schema layout source for PoC Stage 2 | **Decided 2026-12-29:** the refreshed #23907 commits, so the PoC, the harness and the PR share one layout. |
+| 4 | When the PoC rebase starts | **Decided 2026-12-29:** after a local refresh of #23907, without waiting for it to land. |
 | 5 | Who fixes the export-version drift on `main` | Ask upstream first; it blocks other authors too. |
 | 6 | Installing `snapcraft` on this host | Install it before live QA starts. The PoC bootstrap and the outstanding QA of the `main` PRs both need a local controller snap. |
 | 7 | Whether 4.1 takes the dqlite follower fix | Decide after it has landed, been released and run on `main`. HA write speed on 4.1 is the reason to take it; the unexplained crash is the reason to wait. |

@@ -278,8 +278,8 @@ and the finding register, then reports what to reflect here.
 
 Every stage branch sits on the one below it in the table, in one line
 (N4, N8). The **top** is the highest stage branch that exists. The commands
-below use `pg-poc/`; the 4.2 stack's prefix is
-[decision 2](MIGRATION-4.2.md#open-decisions). Do not rewrite `pg-poc/*` onto
+below use `pg-poc/`; the 4.2 stack uses `pg-poc-4.2/`
+([decision 2](MIGRATION-4.2.md#decisions)). Do not rewrite `pg-poc/*` onto
 4.2: it stays as the 4.1 reference for recorded evidence.
 
 - **New stage**: create its branch from the top
