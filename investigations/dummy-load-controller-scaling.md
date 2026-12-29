@@ -120,7 +120,7 @@ constrained first, repeat the diagnostic points with a larger database
 budget at fixed Juju sizing. Report both tiers and shared disk pressure.
 
 For the PoC PostgreSQL arm, apply
-[schema-scoped `ANALYZE`](../PLAN.md#postgresql-model-planner-statistics-proposed)
+[schema-scoped `ANALYZE`](../stages/11-future-work.md#11-postgresql-planner-statistics)
 to the disposable workload model schemas after provisioning and before
 warm-up, including any newly added models. Record scope and timing and
 label the arm **pre-analyzed**; this does not measure PostgreSQL defaults

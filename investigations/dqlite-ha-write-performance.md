@@ -1075,5 +1075,5 @@ PoC comparison separately.
    with the same fixed-duration workload.
 8. Complete: [stock dqlite slow-query capture](#stock-dqlite-slow-query-capture-2026-12-15-utc)
    and [normal PostgreSQL rerun after `ANALYZE`](#normal-postgresql-poc-after-analyze).
-   The [planner-statistics follow-up](../PLAN.md#postgresql-model-planner-statistics-proposed)
+   The [planner-statistics follow-up](../stages/11-future-work.md#11-postgresql-planner-statistics)
    still needs an operational design.

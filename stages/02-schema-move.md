@@ -167,7 +167,7 @@ source-order, layout and PostgreSQL-generation commits.
   `3cec77ac4a`, top `a1a9610167`. Recheck all ten tips, working-tree
   changes and ownership before dispatch; preserve recovery refs and
   outstanding work before rewriting any history.
-- Read [PLAN.md](../PLAN.md#poc-schema-alignment-2026-11-20),
+- Read [the archived plan](../history/poc-plan-2026-12-29.md#poc-schema-alignment-2026-11-20),
   D10/D12/D13/D15/D43/D55 in [DECISIONS.md](../DECISIONS.md),
   [Stage 4](04-schemagen.md), and the stack, generation and validation
   sections of [OPERATIONS.md](../OPERATIONS.md). Follow the code
