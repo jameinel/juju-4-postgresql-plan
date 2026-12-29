@@ -34,7 +34,7 @@ patches instead. `main` is `4.2-beta1`, so its base files can still change.
 | 1. Review | Refresh PRs, CI, landed work and conflicts | done 2026-12-29 | none |
 | 2. Plan | This document | done 2026-12-29 | 1 |
 | 3. Record | Landings, retargets, landed-to-PoC mapping | done 2026-12-29 | 1 |
-| 4. Clean up | Simplify the shared planning documents | in progress | 3 |
+| 4. Clean up | Simplify the shared planning documents | done 2026-12-29 | 3 |
 | 5. 4.1 review | User decides the target of the two remaining 4.1 PRs | needs the user | 1 |
 | 6. Refresh open PRs | Rebase and revalidate the `main` branches | not started | owner coordination |
 | 7. PoC rebase | New stack on `main` | not started | decisions 2–4 |
@@ -179,6 +179,7 @@ PoC copies of fixes still in review.
 | `f11ba1f48f` filesystem attachment | juju/juju#23766 on hold | Keep the PoC version. |
 | `3c70549d9a`, `e72fce05f2`, `afc8133093` latest revision | U19, no PR | Keep. |
 | `5c692aa155` pending charm order | no PR | Keep; move its import delta to the 4.2 transform. |
+| `25335e4cb2` ignored constraint errors | no PR | Keep. `main` still has all four sites. |
 | `2e59ba00fe` gofmt-clean triggers | no PR | Keep the generator change and regenerate. `main`'s trigger files still fail `gofmt`. |
 | `d3fc8b6d1a` wrapped cancellation | no PR | Keep. `main` still discards the error chain in `internal/changestream/stream`. |
 

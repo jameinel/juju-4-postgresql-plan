@@ -1,6 +1,8 @@
 # Bringing landed upstream changes into the PoC
 
-Reusable procedure for the PoC integration agent. Read this file when
+Reusable procedure for the PoC integration agent. The next use is the 4.2
+rebase; [MIGRATION-4.2.md](MIGRATION-4.2.md#7-rebase-the-poc-onto-main) holds
+its inputs and per-commit dispositions. Read this file when
 reconciling a landed batch, together with PLAN.md, OPERATIONS.md and only
 the relevant entries in [UPSTREAM-FIXES.md](UPSTREAM-FIXES.md).
 That register owns all per-fix provenance, status and results; do not add
@@ -31,7 +33,8 @@ work.
    edits/restacks and check the working tree. Preserve the old stage tips
    and outstanding work before changing history. Do not move another
    owner's branch or checkout.
-2. **Verify the incoming batch.** Refresh and pin upstream 4.1. Check that
+2. **Verify the incoming batch.** Refresh and pin the base recorded in
+   PLAN.md, which is upstream `main` from the 4.2 rebase on. Check that
    the selected fixes really landed and compare their final semantics and
    tests with the PoC versions. A matching subject or patch ID is not
    enough after a split, squash or review-driven change.
@@ -41,8 +44,7 @@ work.
    do not drop a whole mixed commit just because one fix landed. A PoC
    boundary workaround is not equivalent to an upstream schema correction
    merely because both pass PostgreSQL tests. Follow D55's root-cause
-   contract; U21's decimal-text workaround must be reconciled with the
-   approved integer-schema design, not retained as a competing normal path.
+   contract, and do not keep a workaround beside the landed correction.
 4. **Reconcile the stack.** Use the current stack workflow in PLAN.md.
    Remove duplicate shared hunks while preserving needed residuals and
    stage references. Investigate conflicts, skipped commits and duplicated

@@ -84,7 +84,7 @@ shared sequence allocator, not the PoC's earlier aggregate/allocator.
 Mixed commits retain their unrelated PostgreSQL portability changes.
 Controller-export NULL handling also arrives through the new base.
 
-The [reconciliation record](../UPSTREAM-FIXES.md#poc-reconciliation-onto-d380e5e4fb-2026-11-18)
+The [reconciliation record](../history/upstream-fixes-2026-12-29.md#poc-reconciliation-onto-d380e5e4fb-2026-11-18)
 maps source commits and landed revisions. New sequence and export fixtures
 belong to Stage 6, with [final-tip evidence](06-compatibility.md#upstream-rebase-2026-11-18)
 at `09=68a0a25a99`; testing Stage 5 alone still does not select PostgreSQL.

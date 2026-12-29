@@ -170,7 +170,7 @@ as `5259edff4329ca4a1de80d77e0d614b832d4ad72`, at head `ee55bab5f4`.
 Both tasks are complete upstream and were reconciled into the PoC on
 2026-11-05 against base `5259edff43`, with default-backend validation only.
 PostgreSQL validation remains outstanding; see
-[the reconciliation record](UPSTREAM-FIXES.md#poc-reconciliation-onto-5259edff43-2026-11-05).
+[the reconciliation record](history/upstream-fixes-2026-12-29.md#poc-reconciliation-onto-5259edff43-2026-11-05).
 
 PR [#23728](https://github.com/juju/juju/pull/23728) merged on 2026-11-06
 as `32be283d029d39e83027487899add9b94c426f86`, at head `2618d146da`.

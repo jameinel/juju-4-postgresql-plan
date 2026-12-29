@@ -250,7 +250,7 @@ test-infrastructure records/current tree. This belongs to the existing
 H4 shared-suite enablement scope, not a new stock-backend correctness fix
 or a duplicate branch reservation. Port it with the independent branch's
 central backend-selection APIs; do not import PoC ancestry/runtime code.
-The [finding register](../UPSTREAM-FIXES.md#sequence-fixture-portability-follow-up-2026-11-18)
+The [finding register](upstream-fixes-2026-12-29.md#sequence-fixture-portability-follow-up-2026-11-18)
 owns the details. The active PostgreSQL owner's dirty record was preserved.
 No upstream extraction or publication was performed.
 
@@ -258,7 +258,7 @@ The broader re-sweep also found a newly landed juju/juju#23765 fixture
 using unquoted `user`. The portable `"user"` spelling retains all NULL
 fidelity assertions and belongs to the same enablement follow-up (or an
 independent shared test-SQL cleanup), not a new export-format change.
-See the [export fixture finding](../UPSTREAM-FIXES.md#controller-export-fixture-follow-up-2026-11-18)
+See the [export fixture finding](upstream-fixes-2026-12-29.md#controller-export-fixture-follow-up-2026-11-18)
 for provenance and revision-specific evidence.
 
 ## Breakout claims

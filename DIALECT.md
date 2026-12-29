@@ -197,7 +197,7 @@ returns NULL for the selected inserts/updates, rather than raising an
 exception and aborting the transaction. Both single and batch allocation
 must report zero affected rows and leave stored sequences unchanged.
 The complete sequence package passes on all three backends without skips;
-the [upstream follow-up](UPSTREAM-FIXES.md#sequence-fixture-portability-follow-up-2026-11-18)
+the [upstream follow-up](UPSTREAM-FIXES.md#test-changes-with-no-upstream-home)
 belongs to shared-suite enablement.
 
 ### Controller-export fixtures (X8, 2026-11-18)
@@ -205,5 +205,5 @@ belongs to shared-suite enablement.
 The newly landed nullable-column regression also needs `"user"` quoted in
 its INSERT fixture. Stage 6 `d9583e5686` retains every export assertion;
 the complete controller-export package passes on all three backends.
-The [upstream follow-up](UPSTREAM-FIXES.md#controller-export-fixture-follow-up-2026-11-18)
+The [upstream follow-up](UPSTREAM-FIXES.md#test-changes-with-no-upstream-home)
 is shared identifier portability, not a changed export representation.

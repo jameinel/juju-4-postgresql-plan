@@ -42,6 +42,7 @@ starting.
 | X5 scalar `MAX` | `SetLastLogTransferTime` in `domain/modelmigration/state/model/state.go`; use `CASE`, as in PoC `1e25d5bf39`. |
 | X2 empty `IN` | [Juju caller-level fix](upstream/sqlair-empty-in/status.md), planned as H3.1 of the PostgreSQL test work. Inventory empty `IN` and `NOT IN` inputs and keep each operation's contract. Not a SQLAir change. |
 | Pending charm order | `GetLatestPendingCharmhubCharm` takes the first row by `create_time DESC`, but `setCharmState` omits `create_time`, so charms created at the same instant order arbitrarily. Bind the domain clock's time in UTC and add a tiebreak. Independent of the `STRFTIME` decision. |
+| X18 ignored constraint errors | Four writes on `main` (checked at `a6056f4a69`) ignore a unique or primary key error and then commit the transaction: `RequireMachineReboot`, `EnsureExternalUser`, `AllowCloudType` and the future unit's net node insert. SQLite undoes only the failed statement, so this is correct on dqlite; PostgreSQL aborts the transaction. Use `ON CONFLICT DO NOTHING`, as in PoC `25335e4cb2`. |
 | X3/X4 other upserts | Sequence allocation landed in juju/juju#23731. Inventory what remains before scoping; keep unrelated conflict paths separate. |
 | X33 stored bytes | A stored-bytes metric such as `pg_column_size` needs backend-aware state code. juju/juju#23693 measures text size and does not provide it. |
 | Raw SQL to SQLAir | Translate suitable raw queries, including test helpers, instead of numbering their placeholders. Inventory exceptions and agree scope first. |
@@ -79,12 +80,15 @@ Identify the serving API node, check object availability on each voter, and
 trace the in-flight fetch and its waiters. Stop at a minimal reproducer and a
 defined completion or error contract before proposing a fix.
 
-### Egress watcher test timeout
+### Machine SSH handler test race
 
-Jenkins build 40941 timed out in `TestWatchRelationEgressNetworks` while
-waiting for the change stream to go idle after setup step 5. A local race run
-at `-count=20` passed. The cause, and any relationship to juju/juju#23805, is
-not established. Get reproducible stress evidence before scoping.
+CI for juju/juju#23805 reported a data race in
+`internal/worker/sshserver/handlers/machine` (2026-11-13): an SFTP handler was
+still logging while its test finished. `startSSHTestServer` closes its
+listener during cleanup but does not wait for handler goroutines; `main` at
+`a6056f4a69` still does this. Repeated local race runs passed. Make cleanup
+wait for the handlers instead of suppressing the report.
+[Original note](history/juju-4.1-followups.md#fix-the-machine-ssh-handler-test-teardown-race).
 
 ### dqlite 1.18.8 workarounds
 
@@ -116,5 +120,6 @@ has the full checklist and the November probe results.
 | Empty cross-model application databags | Fixed by juju/juju#24014, merged 2026-12-08. The field uses `omitzero`, and only a nil map means "no update". Older-peer behavior was not checked here. |
 | X7 `IIF` | juju/juju#23751 landed and is in `main`; no `IIF` remains in `domain/`. |
 | X24 membership shorthand | juju/juju#23750 landed. |
+| Egress watcher test timeout | juju/juju#23956 landed 2026-11-27 and is in 4.1 and `main`. It deletes both networks in one transaction, as our note suggested. |
 | Controller presence test flake | juju/juju#23885 landed. |
 | Schema definition order | Carried by juju/juju#23907. |

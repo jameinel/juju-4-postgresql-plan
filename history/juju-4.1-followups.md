@@ -1,5 +1,9 @@
 # Juju 4.1 follow-ups
 
+Archived on 2026-12-29. The egress watcher finding was fixed by
+juju/juju#23956. The SSH handler race is now tracked in
+[UPSTREAM-CANDIDATES.md](../UPSTREAM-CANDIDATES.md#machine-ssh-handler-test-race).
+
 These are general Juju 4.1 improvements, independent of the PostgreSQL PoC
 and its upstream breakout plans. They are not assigned or scheduled.
 

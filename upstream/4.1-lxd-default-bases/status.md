@@ -48,5 +48,5 @@ At the final head GitHub reported successful default-bases smoke, unit
 tests and aggregate, with five checks skipped. Repeated live LXD deploy QA
 was not recorded. The PoC rebase includes the merged keymanager fix, but
 its residual test work and validation are incomplete; see the
-[reconciliation record](../../UPSTREAM-FIXES.md#poc-reconciliation-onto-bd970f693c-2026-11-11).
+[reconciliation record](../../history/upstream-fixes-2026-12-29.md#poc-reconciliation-onto-bd970f693c-2026-11-11).
 Dependency-level driver fixes remain separate follow-up work.

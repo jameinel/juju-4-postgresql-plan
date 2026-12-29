@@ -4,7 +4,11 @@ Read the relevant section when building, testing, regenerating schemas or
 operating the PoC. PLAN.md keeps the always-needed safety and stack rules.
 Follow the code repository's AGENTS.md and nested guidance as well.
 
-This reference operates the PostgreSQL PoC, not stock upstream 4.1. Upstream
+The build, bootstrap and dqlite instructions describe the current 4.1-based
+stack. [Differences on `main`](#differences-on-main-42) lists what changes
+with the 4.2 rebase; update this file as each one is ported and verified.
+
+This reference operates the PostgreSQL PoC, not stock upstream. Upstream
 SQL/schema breakouts use
 [their own acceptance contract](UPSTREAM-PLAN.md#purpose-and-sqlschema-acceptance)
 and [validation guide](.github/skills/upstream-breakout/references/validation.md):
@@ -51,6 +55,31 @@ is diagnostic context, not a command to repeat blindly.
   Existing clones: `canonical/postgresql-operator` (16 charm on `16/edge`),
   `canonical/postgresql-single-kernel-library`, `canonical/data-integrator`.
   Go module sources are in the module cache.
+
+### Differences on `main` (4.2)
+
+Read from `main` at `a6056f4a69`. Only the dqlite test run below has been
+tried on this host.
+
+- **dqlite tests** link the host's `libdqlite` instead of a bundled static
+  build. There is no `scripts/dqlite`, `_deps` or `musl-gcc`. The
+  `make run-go-tests` command below is unchanged, and its lease example
+  passed with `-race` against host libdqlite 1.18.8.
+- **`make install-dqlite-dependencies`** uses `sudo` and `ppa:dqlite/dev`, and
+  requires the PPA version to equal the controller snap's dqlite pin. Ask
+  before running it.
+- **The controller is a separate binary and snap.** `cmd/jujud` runs the
+  controller and database workers; `cmd/jujuagentd` is only the machine
+  agent. `make jujud-snap-build` builds the snap and needs `snapcraft` and
+  LXD; `snapcraft` is not installed on this host. Later runs patch only the
+  `jujud` binary into the existing snap, so run `make jujud-snap-clean` first
+  when the bundled libraries change.
+- **Bootstrap** of a locally built controller uses `--build-snap`. Building
+  the client and agent alone, as described above, does not deliver a modified
+  controller.
+- **Controller startup settings** come from `runtime.conf`
+  (`internal/controllerruntimeconfig`), not `agent.conf`. The PoC's backend
+  settings have to move there.
 
 ### Real dqlite test runs
 
@@ -340,9 +369,9 @@ Changes to shared column types also require the applicable export/import
 regeneration and legacy-format regression tests (D30), even though running
 model import/export on PostgreSQL is deferred.
 
-Never silently recreate a live database after a schema mismatch. Current
-4.1 beta schema edits require explicit recreation of disposable PoC
-instances; inspect the target and get approval for destructive operations.
+Never silently recreate a live database after a schema mismatch. Edits to the
+base schema files require explicit recreation of disposable PoC instances;
+inspect the target and get approval for destructive operations.
 
 ## Server and credentials
 

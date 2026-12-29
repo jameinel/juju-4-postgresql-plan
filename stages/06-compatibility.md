@@ -136,7 +136,7 @@ pre-check. Logs: `/tmp/sweep-fix-lint-51a23-20261205.log` and
 The earlier 142-package sweeps remain evidence for `09=c86110d274`, not
 the new tip. Broader coverage, skip classification and functional bootstrap
 remain open. The upstream fixture and test-enablement candidates are
-recorded in [upstream follow-ups](../UPSTREAM-FIXES.md#sweep-fixture-portability-follow-up-2026-12-05);
+recorded in [upstream follow-ups](../UPSTREAM-FIXES.md#test-changes-with-no-upstream-home);
 no upstream change is claimed.
 
 ### Post-repair backend sweep (2026-12-05)
@@ -487,7 +487,7 @@ Nothing was pushed or published.
 All ten stage branches were rebased onto upstream `d380e5e4fb` and their
 adjacent ancestry verified. The rebase's validated tip was `09=68a0a25a99`;
 Stage 6 was `d9583e5686`. The
-[reconciliation record](../UPSTREAM-FIXES.md#poc-reconciliation-onto-d380e5e4fb-2026-11-18)
+[reconciliation record](../history/upstream-fixes-2026-12-29.md#poc-reconciliation-onto-d380e5e4fb-2026-11-18)
 maps the five landed fixes and removed duplicates. Generated PostgreSQL
 schema assets are unchanged. No branches were pushed, owner-held upstream
 branches modified, or live controller experiments performed.
@@ -508,7 +508,7 @@ controller-export fixture's unquoted `user`. Stage 6 `d9583e5686` quotes
 `"user"` on every backend without changing any export assertion. All four
 controller-export methods pass on SQLite, real dqlite and PostgreSQL.
 Both adaptations are recorded as
-[upstream fixture follow-ups](../UPSTREAM-FIXES.md#sequence-fixture-portability-follow-up-2026-11-18)
+[upstream fixture follow-ups](../UPSTREAM-FIXES.md#test-changes-with-no-upstream-home)
 for existing H4 shared-suite enablement; no equivalent adaptation was found
 in the current owner records/tree, and no new branch was claimed.
 
@@ -832,7 +832,7 @@ The clean W1 worktree and branch were removed after integration.
 
 W1 exposed two SSH X18 production failures and one intermittent stream
 shutdown failure; see
-[the upstream register](../UPSTREAM-FIXES.md#production-findings-from-parallel-repairs-2026-11-10).
+[the upstream register](../history/upstream-fixes-2026-12-29.md#production-findings-from-parallel-repairs-2026-11-10).
 No production fix is approved or included.
 
 W3's frozen six-file application working tree, based on `09=0bb336f089`,

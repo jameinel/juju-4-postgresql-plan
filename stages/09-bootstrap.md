@@ -1053,7 +1053,7 @@ bootstrap findings; no dqlite run has been made yet.
 
 Prerequisites: U15 (juju/juju#23710, #23723) and U16 (juju/juju#23728)
 cherry-picked onto Stage 5 under D43 on base `5259edff43`
-([record](../UPSTREAM-FIXES.md#poc-reconciliation-onto-5259edff43-2026-11-05));
+([record](../history/upstream-fixes-2026-12-29.md#poc-reconciliation-onto-5259edff43-2026-11-05));
 PostgreSQL server `lxd36-pgtest` provisioned with the Stage 1 script
 (disposable profile); network boolean fix (05-BOOT-FIXES) applied first.
 
