@@ -4,11 +4,103 @@
 
 ## Current state and next actions
 
-Migrated from existing planning records on 2026-11-11; no new GitHub
-or validation check was performed for this migration. Evidence below
-retains its original dates and revisions; it does not validate later heads.
+Observed 2026-12-30. Published with the user's approval as
+[juju/juju#24181](https://github.com/juju/juju/pull/24181), ready for review.
+Its head, base, title and body were verified; it was mergeable with CI
+pending.
 
-Ownership/worktree: not assigned by this migration; confirm before acting.
+- Owner: session `e1a9f932-9fea-41ef-85dd-999226721f89` (user-directed).
+- Branch: `4.2-secret-latest-revision`, targeting `main`. This record keeps
+  its older `4.1-` path.
+- Worktree: `.worktrees/4.2-secret-latest-revision` in the Juju checkout.
+- Base: `a6056f4a692fe1b51e7559741cb4a49fe32ff2a1` (`upstream/main`,
+  unchanged when re-fetched after validation).
+- Head: `a198b998b269a6b2ad13581ac17b152d4dca1912`.
+- PR description: [pr.md](pr.md), title
+  `fix(secret): select the latest revision explicitly`.
+- Blockers: none. The user waived the wait for juju/juju#24161, which edits
+  neither production file.
+
+Next actions:
+
+1. Get the user's decision on the local review in
+   [`../4.2-secret-latest-revision/feedback.md`](../4.2-secret-latest-revision/feedback.md).
+   It reviewed this head and asked for S1 before the PR, but was only seen
+   after publication. Assessment, with no code changed yet:
+   - S1 (two parallel owner lists in `listCharmSecrets`, plus new dynamic
+     SQL): valid. The PR text understates it by saying the existing structure
+     is kept.
+   - S2 (one owner per secret): no SQL change. Every writer found creates one
+     owner, and `getSecretBySecretID` already rejects several rows.
+   - Text: say `ORDER BY` keeps the *observed* order, and quote `"$uri"`.
+2. The coordinator commits the U19 reservation in `UPSTREAM-PLAN.md`, which
+   also holds other sessions' uncommitted claims.
+3. Follow review and CI. juju/juju#24054 also edits `commithook_test.go`, so
+   expect a possible test-file conflict.
+4. After landing, the coordinator reconciles the PoC: drop its correlated
+   subqueries (`5e70fcbc84`, `0ed13ff885`, `3a8f0090c2`) for this version.
+
+### Approved scope and decisions
+
+The user chose U19 on `main`: the five queries in `domain/secret/state` and
+`updateCharmSecret` in `domain/unitstate/state`, plus ordered revision
+listings. No schema change.
+
+- A CTE computes each secret's `MAX(revision)`, then joins back on the unique
+  `(secret_id, revision)` key. The PoC's correlated subqueries were not
+  copied because `domain/AGENTS.md` prefers CTEs.
+- The defect is latent. The new tests also pass on the original queries, so
+  they guard existing behavior rather than reproduce a visible bug.
+- Expiry changes keep reporting the latest revision *with an expiry*, limited
+  to the requested revisions if given.
+- `GROUP BY` ordered secret listings by ID implicitly. An explicit `ORDER BY`
+  keeps that.
+- `listCharmSecrets` limits the CTE to owned secrets. Without that, it
+  scanned every revision in the model.
+- Left alone: `getSecretsRotationChanges` also has `MAX` with `GROUP BY`, but
+  its bare column depends on the `secret_rotation` key.
+
+### Validation on 2026-12-30
+
+Run on the final code, before it was committed unchanged as the head above:
+
+| Check | Result |
+|---|---|
+| `make run-go-tests` with `-race -count=1` on `./domain/secret/... ./domain/unitstate/...` (tags `dqlite,libsqlite3`) | Passed |
+| `go test -count=1` on the same packages (SQLite) | Passed |
+| `golangci-lint run -c .golangci.yml` on the same packages | 0 issues |
+| `txncheck "$PWD"` | Passed |
+
+Run before the owned-secrets restriction was added:
+
+- New tests against the original queries: passed.
+- Both state suites with `MAX` changed to `MIN` in the latest-revision CTEs:
+  all six new tests failed, as they should.
+
+`sqlite3` comparison of a simplified charm-secret listing with 2,000 secrets
+and 100,000 revisions: the owned-only CTE took about 1 ms, the original about
+10 ms, and all variants returned the same rows. This is SQLite, not dqlite.
+
+Live QA on 2026-12-30, on local LXD with the controller snap and agent built
+from the head above (4.2-beta1): the secret steps in `pr.md` gave the
+expected owner, revision, order and expiry for both owner kinds. Both lists
+showed each secret once, and no warning or error mentioned secrets or the
+database. The controller was then destroyed.
+
+- The run used a private `JUJU_DATA` linked to the user's Juju LXD
+  certificate; `pr.md` does not need that.
+- The run also set the charm's `token` option. The start hook then left the
+  workload in maintenance, so that line was dropped from `pr.md` and the
+  steps wait for the agent instead. Deploying without it was not rerun.
+- On `main`, `make go-install` plus `bootstrap --build-snap` is enough.
+  Plain bootstrap installs the store's controller snap instead.
+
+Not run: stress runs, the full pre-check and PostgreSQL.
+
+## Earlier planning snapshot
+
+Migrated from existing planning records on 2026-11-11. The text below retains
+its original dates and revisions and does not describe the branch above.
 
 Fixed, Stage 5, `5e70fcbc84` (five secret sites, correlated `MAX` subquery, `latestrevision_test.go`), `0ed13ff885` (order revisions), `3a8f0090c2` (unitstate). Upstream: `4.1-secret-latest-revision`.
 
