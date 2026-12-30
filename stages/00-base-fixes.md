@@ -1,5 +1,10 @@
 # Stage 00: base fixes
 
+On 4.2: `pg-poc-4.2/00-base-fixes` at `812fd31271`, on `main` at
+`a6056f4a692f`. It has one commit, which makes the trigger generator write
+`gofmt`-clean code. The provisioner fix below is in `main` now. The rest of
+this record describes the 4.1 stack.
+
 Branch `pg-poc/00-base-fixes`, the bottom of the stack, on upstream `4.1`
 at `fe1be69516`. It fixes pre-existing problems unrelated to the PoC.
 Never commit stage work to it.

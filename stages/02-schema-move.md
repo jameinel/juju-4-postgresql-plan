@@ -1,5 +1,10 @@
 # Stage 02: source ordering and schema layout
 
+On 4.2: `pg-poc-4.2/02-schema-move` at `d13bafb278`, three commits. They are
+juju/juju#23907's local commits, so the PoC and that PR share one layout. If
+review changes the PR, refresh this stage and regenerate Stage 4. The rest of
+this record describes the 4.1 stack.
+
 Branch `pg-poc/02-schema-move`, on `pg-poc/01-provision`.
 
 Current result, 2026-11-20: source ordering, layout and strict PostgreSQL

@@ -1,5 +1,20 @@
 # Stage 05: shared SQL portability and correctness
 
+## On 4.2
+
+Branch `pg-poc-4.2/05-queries` at `06054a728c`, 15 commits on
+`pg-poc-4.2/04-schemagen`. Done locally on 2026-12-29; not pushed.
+
+- Copies of landed fixes are gone. The
+  [reconciliation table](../UPSTREAM-FIXES.md#onto-main-at-a6056f4a692f-2026-12-29)
+  lists what remains and what is still carried.
+- `7a7391979c` and `4d398c1f17` are squashes of juju/juju#24161 at
+  `568fa639fe` and juju/juju#23723 at `9f8fe0ac5a`. Refresh them when those
+  PRs change.
+- `06054a728c` fixes a test that assumed the order of secret expiry changes.
+
+The rest of this record describes the 4.1 stack.
+
 Branch `pg-poc/05-queries`, on `pg-poc/04-schemagen`.
 
 ## Status and scope

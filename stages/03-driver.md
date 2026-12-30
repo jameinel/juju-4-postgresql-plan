@@ -1,5 +1,10 @@
 # Stage 03: PG driver, positional bindings, errors
 
+On 4.2: `pg-poc-4.2/03-driver` at `bbb0828d91`, eight commits, with no design
+change. It still replaces SQLair with the `jameinel/sqlair` fork until
+canonical/sqlair#195 lands. The driver tests pass on PostgreSQL with `-race`.
+The rest of this record describes the 4.1 stack.
+
 Branch `pg-poc/03-driver`, on `pg-poc/02-schema-move`.
 
 - Goal: run sqlair and raw `database/sql` queries against PostgreSQL with

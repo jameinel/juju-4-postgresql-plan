@@ -1,5 +1,27 @@
 # Stage 09: functional single controller and first comparison
 
+## On 4.2
+
+Branch `pg-poc-4.2/09-bootstrap` at `90f89f0c7c`, one commit on
+`pg-poc-4.2/08-dbaccessor`. It sets the version to `4.2-beta99` so PoC builds
+are easy to recognize. Done locally on 2026-12-29; not pushed.
+
+No controller has been bootstrapped on 4.2, on either backend. Every
+functional and benchmark result below applies to its recorded 4.1 revision.
+
+`main` ships the controller as a snap, so a local bootstrap needs one built
+from this branch (`juju bootstrap --build-snap`, or `make jujud-snap-build`
+and `--controller-snap-path`). `snapcraft` is not installed on this host;
+installing it is
+[decision 6](../MIGRATION-4.2.md#decisions). Once a snap exists:
+
+1. Bootstrap on dqlite and on PostgreSQL from the same build.
+2. Confirm the PostgreSQL controller created its schemas in PostgreSQL and
+   has no local dqlite database.
+3. Repeat the scoped D54 scenario on both backends.
+
+## On 4.1 (historical)
+
 Branch `pg-poc/09-bootstrap`, on `pg-poc/08-dbaccessor`.
 The [16-model repeated sweep](#sixteen-model-repeated-sweep-2026-12-09)
 completed five trials per client level on each backend. PostgreSQL

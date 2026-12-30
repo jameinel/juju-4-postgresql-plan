@@ -1,5 +1,49 @@
 # Stage 06: compatibility harness and acceptance
 
+## On 4.2
+
+Branch `pg-poc-4.2/06-test-harness` at `30c5f071b6`, 92 commits on
+`pg-poc-4.2/05-queries`. Done locally on 2026-12-29; not pushed.
+
+Both backends pass a full sweep of the same 362 packages at the top of the
+stack, `09=90f89f0c7c` (2026-12-30 UTC):
+
+| Backend | Packages `ok` | Failed | No test files | Skipped tests |
+|---|---|---|---|---|
+| PostgreSQL 16.15 | 252 | 0 | 110 | 174 |
+| dqlite 1.18.8 (`dqlite`, `libsqlite3` tags) | 253 | 0 | 109 | 92 |
+
+The selection is `domain/...` without `domain/modelimport/...` and
+`domain/recovery/...`, plus the change stream, database, accessor, upgrade,
+bootstrap and controller command packages. The PostgreSQL run took about 12.5
+minutes with `-p 6` and a warm build cache. On dqlite, `-race` was used only
+for the database, accessor, upgrade, bootstrap and command packages (40).
+PostgreSQL ran without it.
+
+The eight `modelimport` and `recovery` packages, and `internal/migration`,
+pass on dqlite with `-race` at the same revision. Five of the eight also pass
+on PostgreSQL. The other three (`domain/modelimport`,
+`domain/modelimport/state/model` and `domain/recovery/state`) were not run
+there, because their SQL is out of scope (D40).
+
+Why tests were skipped:
+
+| Reason | PostgreSQL | dqlite |
+|---|---|---|
+| `domain/schema` tests of the dqlite DDL (06-schema-skip) | 108 | 0 |
+| Needs a dqlite server, or tests dqlite behavior | 54 | 0 |
+| Tests PostgreSQL behavior | 0 | 76 |
+| Existing `domain/schema` skips | 0 | 4 |
+| Unrelated to the backend (missing `zip`, broken or unwritten tests) | 12 | 12 |
+
+06-schema-skip is the main gap. On PostgreSQL, `domain/schema` compares
+tables, views, seed rows and foreign key columns with SQLite, but only counts
+indexes and triggers. It fires the change log, secret backend, sequence and
+constraint order triggers. It does not test each generated trigger on its own;
+some are covered only through the watcher tests in `domain`.
+
+The rest of this record describes the 4.1 stack.
+
 Branch `pg-poc/06-test-harness`, on `pg-poc/05-queries`.
 
 ## Status and purpose

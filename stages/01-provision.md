@@ -1,5 +1,10 @@
 # Stage 01: PostgreSQL provisioning script
 
+On 4.2: `pg-poc-4.2/01-provision` at `9d6d32d525`, seven commits, with no
+design change. The scripts have not been run from the new stack; the test
+sweeps used the PostgreSQL server that was already running. The rest of this
+record describes the 4.1 stack.
+
 Branch `pg-poc/01-provision`, on `pg-poc/00-base-fixes`.
 
 ## Machine readiness fix (2026-12-05)

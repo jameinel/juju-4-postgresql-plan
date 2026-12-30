@@ -216,8 +216,8 @@ Workers record source and merge revisions and integration obligations in
 their branch records. They do not restack the PoC. The integration owner
 follows [UPSTREAM-INTEGRATION.md](UPSTREAM-INTEGRATION.md) and records
 verified results in [UPSTREAM-FIXES.md](UPSTREAM-FIXES.md). The
-[commit dispositions](MIGRATION-4.2.md#commit-dispositions) list what each
-landed or open fix means for the rebase onto `main`.
+[reconciliation onto `main`](UPSTREAM-FIXES.md#onto-main-at-a6056f4a692f-2026-12-29)
+lists what the 4.2 PoC takes from upstream and what it still carries.
 
 ## Dispatch
 

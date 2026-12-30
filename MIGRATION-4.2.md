@@ -37,9 +37,9 @@ patches instead. `main` is `4.2-beta1`, so its base files can still change.
 | 4. Clean up | Simplify the shared planning documents | done 2026-12-29 | 3 |
 | 5. 4.1 review | User decides the target of the two remaining 4.1 PRs | #23838 decided; #24053 needs the user | 1 |
 | 6. Refresh open PRs | Rebase and revalidate the `main` branches | #23907 rebased and validated locally, not pushed; others not started | owner coordination |
-| 7. PoC rebase | New stack on `main` | Stages 0–7 built and tested on SQLite; 8–9 to do | |
-| 8. PostgreSQL tests on 4.2 | PoC harness first, then the independent harness | PoC harness runs on 4.2; first full sweep not complete | 7 for the PoC harness; #23907 refresh for the independent one |
-| 9. Acceptance | Sweeps, bootstrap and register updates | not started | 7 and 8 |
+| 7. PoC rebase | New stack on `main` | done locally 2026-12-29: Stages 0–9 built, not pushed | |
+| 8. PostgreSQL tests on 4.2 | PoC harness first, then the independent harness | PoC harness done; independent harness not refreshed | 7 for the PoC harness; #23907 refresh for the independent one |
+| 9. Acceptance | Sweeps, bootstrap and register updates | sweeps and register done; bootstrap waits for a controller snap (decision 6) | 7 and 8 |
 | dqlite track | Stop followers rereading the schema on every commit | in review | independent of 5–9 |
 
 Commit the planning repository at the end of each step. Pushing it, pushing
@@ -104,9 +104,9 @@ types, regenerate the export transforms and implement any new deltas.
 
 ### 7. Rebase the PoC onto `main`
 
-Old base `fe1be69516` (4.1, 2026-12-04); proposed base `a6056f4a69`
-(`main`, 2026-12-18), 791 commits ahead. Refresh the pin when the work
-starts. Follow [UPSTREAM-INTEGRATION.md](UPSTREAM-INTEGRATION.md).
+Done locally on 2026-12-29. Old base `fe1be69516` (4.1, 2026-12-04); new
+base `a6056f4a692f` (`main`, 2026-12-18), 791 commits ahead. How it was done,
+for the next base change ([procedure](UPSTREAM-INTEGRATION.md)):
 
 1. Tag all ten stage tips as `pg-poc-before-4.2/NN-<stage>`.
 2. Create the new branches and rebase one stage at a time from the bottom.
@@ -116,17 +116,6 @@ starts. Follow [UPSTREAM-INTEGRATION.md](UPSTREAM-INTEGRATION.md).
    Do not resolve generated files by choosing a side.
 5. Move PoC changes made to the 4.1 export and import code into the 4.1 to
    4.2 transforms. The released 4.1 export format must not change.
-
-Conflicting files when each stage tip is merged into `main` (cumulative):
-
-| Stage | 00 | 01 | 02 | 03 | 04 | 05 | 06 | 07 | 08 | 09 |
-|---|---|---|---|---|---|---|---|---|---|---|
-| Files | 0 | 0 | 10 | 19 | 26 | 34 | 36 | 49 | 57 | 58 |
-
-The largest single increase is Stage 7 (13 files: `agent/`, bootstrap,
-controller config and generated mocks). Stage 2 is next in difficulty: new
-OpenFGA, user-macaroon, charm-scriptlet and generation SQL must be placed in
-dependency order.
 
 #### The new stack
 
@@ -140,13 +129,20 @@ only; nothing is pushed. The old tips are tagged
 | 01-provision | `9d6d32d525` | with Stage 3 |
 | 02-schema-move | `d13bafb278` | with Stage 3; layout is #23907's |
 | 03-driver | `bbb0828d91` | 247 SQLite packages; driver suite on PostgreSQL with `-race` |
-| 04-schemagen | `e25bf99559` | Schema suites on PostgreSQL with `-race`; controller has 101 tables, 20 views and 94 indexes, as on SQLite |
-| 05-queries | `0af05c719d` | 244 SQLite packages, before its last commit; regeneration leaves no diff |
-| 06-test-harness | `9943bf1411` | 253 SQLite packages; six small packages on PostgreSQL |
-| 07-config | `b04116a079` | 23 affected SQLite packages |
+| 04-schemagen | `04bb546b4c` | Schema suites on PostgreSQL with `-race`; controller has 101 tables, 20 views and 94 indexes, as on SQLite |
+| 05-queries | `06054a728c` | 244 SQLite packages, before its last commit; regeneration leaves no diff |
+| 06-test-harness | `30c5f071b6` | 253 SQLite packages; PostgreSQL sweep |
+| 07-config | `83617c745b` | 23 affected SQLite packages |
+| 08-dbaccessor | `6c1e2b42c9` | Affected SQLite packages with `-race`; with Stage 9 |
+| 09-bootstrap | `90f89f0c7c` | Full sweeps on PostgreSQL and real dqlite; see [Stage 6](stages/06-test-harness.md#on-42) |
 
-Not run on any of these: real dqlite, the full linter, the PostgreSQL schema
-suites after Stage 4, and a complete PostgreSQL domain sweep.
+Not run on 4.2: a live bootstrap on either backend, and `make pre-check`.
+`golangci-lint` reported one issue in the changed packages, since fixed.
+
+Some stage checks ran on earlier versions of these commits. Since then only
+two test files have changed: a lock wait in the PostgreSQL driver suite and a
+lint fix in `domain/schema`. The local tag `pg-poc-4.2-swept-20261229`
+(`14ba388fec`) keeps the earlier version.
 
 Changes from the disposition table below, found while building:
 
@@ -155,16 +151,16 @@ Changes from the disposition table below, found while building:
 - Stage 6 also drops `606e39fced`, `cfe911a7f0`, `7d742a3669`, `2d54ebd078`,
   `1989363fac` and three nullable-Boolean tests (machine, provisioner and
   status), because `main` covers or removed each of them.
-- `9943bf1411` ports trigger and aggregate fixtures that `main` added.
+- `30c5f071b6` ports trigger and aggregate fixtures that `main` added.
 - The placeholder checker from #24054 does not see SQL held in struct fields.
   Search for those by hand.
 
 #### The controller moved on `main`
 
-Conflict counts understate Stages 7–9. The PoC wires its database backend
-into the controller, and `main` has restructured the controller:
+The PoC wires its database backend into the controller, and `main` has
+restructured the controller:
 
-| Area | 4.1 and the PoC | `main` |
+| Area | 4.1 and the old stack | `main` and the new stack |
 |---|---|---|
 | Binary with the database workers | `cmd/jujuagentd` | `cmd/jujud`. `cmd/jujuagentd` is only the machine agent, and a boundary test guards the split. |
 | Bootstrap and safe mode | `cmd/jujuagentd/agent/{bootstrap,safemode}.go` | `cmd/jujud/agent/`; the old files are gone |
@@ -174,13 +170,13 @@ into the controller, and `main` has restructured the controller:
 
 Consequences:
 
-- Port the wiring to `cmd/jujud`; do not resolve the conflicts inside
-  `cmd/jujuagentd`. That covers the backend selection at bootstrap, the
+- The wiring is now in `cmd/jujud`: the backend selection at bootstrap, the
   connection source for the database accessor, the pool-config worker and
-  safe mode.
-- Move the PostgreSQL connection settings (backend, URL, CA certificate) from
-  `agent.conf` to `runtime.conf`. The URL can contain a password; treat it
-  like the other sensitive fields there. Done in Stage 7.
+  safe mode. `cmd/jujuagentd` has no PoC changes. Done in Stage 8, which also
+  lists the [known gaps](stages/08-dbaccessor.md#on-42).
+- PostgreSQL connection settings (backend, URL, CA certificate) are in
+  `runtime.conf` instead of `agent.conf`. The URL can contain a password;
+  treat it like the other sensitive fields there. Done in Stage 7.
 - Controller HA uses `juju add-unit` on the controller application, as it has
   since 4.0. The `EnableHA` facade call returning "not supported" is expected.
   On `main`, though, scale-out does not work yet for the snap controller:
@@ -196,8 +192,9 @@ Consequences:
 
 #### Commit dispositions
 
-Every landed fix is in `main`. These are the ones the PoC base lacks, plus
-PoC copies of fixes still in review.
+These were applied to the 4.1 stack's commits. The
+[reconciliation](UPSTREAM-FIXES.md#onto-main-at-a6056f4a692f-2026-12-29) has
+the result, with the new commits.
 
 | PoC commits | Upstream | Disposition |
 |---|---|---|
@@ -236,12 +233,10 @@ both PoC dialects and no competing PoC version:
 
 Two harnesses serve different purposes:
 
-- **PoC harness (Stage 6).** Ran full PostgreSQL sweeps on the 4.1 base, and
-  runs on 4.2 at `9943bf1411`. An unreachable URL fails with connection
-  refused, so the tests do select PostgreSQL. `domain/lease/state`,
-  `domain/sequence/state`, `domain/schema/testing`, `domain/macaroon/state`
-  and `internal/database/postgresql` with its `testing` package pass. The
-  full domain sweep is the next result to record.
+- **PoC harness (Stage 6).** Works on 4.2. It is how to test PostgreSQL there
+  today: set `JUJU_POSTGRESQL_TEST_URL` and run `go test` from the top of the
+  stack ([procedure](OPERATIONS.md#postgresql-test-runs),
+  [results](stages/06-test-harness.md#on-42)).
 - **Independent harness**
   ([`4.2-postgresql-tests`](upstream/4.2-postgresql-tests/status.md)). The
   one intended for upstream. It is already based on `main` (`28aeff9d70`,
@@ -249,24 +244,20 @@ Two harnesses serve different purposes:
   suite yet: H3b translation, H3c full-schema acceptance and H4 suite
   enablement are incomplete.
 
-The dqlite side of testing works on `main` on this host. On 2026-12-29,
-`TestStateSuite/TestClaimLeaseSuccessAndLeaseQueries` in
-`domain/lease/state` passed with `-race` at `a6056f4a69`, linked to the
-host's libdqlite 1.18.8. That is one test, not a suite result.
-
 Refreshing the independent harness gives seven conflicts: the six from
 #23907, plus `go.sum`. Do it after the #23907 refresh.
 
 ### 9. Acceptance
 
-- Stage ancestry verified and a full build at the new top.
-- Full sweeps on real dqlite and PostgreSQL, with skips recorded.
-- Functional bootstrap on both backends, from a locally built controller
-  snap.
-- Register, stage records and PLAN.md updated with the new revisions.
+- [x] Stage ancestry verified and a full build at the new top.
+- [x] Full sweeps on real dqlite and PostgreSQL, with skips recorded.
+- [ ] Functional bootstrap on both backends, from a locally built controller
+  snap ([steps](stages/09-bootstrap.md#on-42)).
+- [x] Register, stage records and PLAN.md updated with the new revisions.
 
-Until then, describe the new base as unverified. Earlier sweep and bootstrap
-results apply only to their recorded 4.1 revisions.
+Until the bootstrap passes, describe the new base as tested but not
+functionally verified. Earlier bootstrap and benchmark results apply only to
+their recorded 4.1 revisions.
 
 ### dqlite track: follower schema rereads
 

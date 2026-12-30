@@ -1,5 +1,24 @@
 # Stage 04: PG schema generation
 
+## On 4.2
+
+Branch `pg-poc-4.2/04-schemagen` at `04bb546b4c`, three commits on
+`pg-poc-4.2/03-driver`. Done locally on 2026-12-29; not pushed.
+
+- The PostgreSQL schema was generated from `main`'s SQL in #23907's layout,
+  not merged from the old output. Regenerating at the Stage 9 tip leaves no
+  diff.
+- The seven overrides in the inventory below are still needed, under the same
+  names.
+- `1263753ba9` adds `charm.insertion_order`. Released 4.1 export types are
+  unchanged; the column is in the 4.2 types and the 4.1-to-4.2 transform.
+- Later stages add the schema changes from juju/juju#24161 and juju/juju#23723.
+- Apart from those three changes, the assembled SQLite schema differs from
+  `main` only in the timestamp defaults that D56 changes. `main` has eight of
+  them, not seven: `openfga_tuple.inserted_at` is new since 4.1.
+
+The rest of this record describes the 4.1 stack.
+
 Branch `pg-poc/04-schemagen`, on `pg-poc/03-driver`.
 
 ## Source-order alignment target (2026-11-20)

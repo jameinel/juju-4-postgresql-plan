@@ -1,8 +1,9 @@
 # Bringing landed upstream changes into the PoC
 
-Reusable procedure for the PoC integration agent. The next use is the 4.2
-rebase; [MIGRATION-4.2.md](MIGRATION-4.2.md#7-rebase-the-poc-onto-main) holds
-its inputs and per-commit dispositions. Read this file when
+Reusable procedure for the PoC integration agent. It was last used for the
+move to `main` on 2026-12-29;
+[UPSTREAM-FIXES.md](UPSTREAM-FIXES.md#onto-main-at-a6056f4a692f-2026-12-29) has
+the result. Read this file when
 reconciling a landed batch, together with PLAN.md, OPERATIONS.md and only
 the relevant entries in [UPSTREAM-FIXES.md](UPSTREAM-FIXES.md).
 That register owns all per-fix provenance, status and results; do not add
@@ -34,7 +35,7 @@ work.
    and outstanding work before changing history. Do not move another
    owner's branch or checkout.
 2. **Verify the incoming batch.** Refresh and pin the base recorded in
-   PLAN.md, which is upstream `main` from the 4.2 rebase on. Check that
+   PLAN.md, which is upstream `main`. Check that
    the selected fixes really landed and compare their final semantics and
    tests with the PoC versions. A matching subject or patch ID is not
    enough after a split, squash or review-driven change.

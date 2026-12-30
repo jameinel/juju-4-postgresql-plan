@@ -2,7 +2,7 @@
 
 ## On 4.2
 
-Branch `pg-poc-4.2/07-config` at `b04116a079`, one commit on
+Branch `pg-poc-4.2/07-config` at `83617c745b`, one commit on
 `pg-poc-4.2/06-test-harness`. Done locally on 2026-12-29; not pushed.
 
 - The controller config keys `db-backend`, `db-url` and `db-ca-cert`, and

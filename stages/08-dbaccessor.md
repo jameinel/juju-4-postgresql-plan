@@ -1,8 +1,48 @@
 # Stage 08: PostgreSQL runtime integration
 
-Branch `pg-poc/08-dbaccessor`, on `pg-poc/07-config`.
+## On 4.2
+
+Branch `pg-poc-4.2/08-dbaccessor` at `6c1e2b42c9`, 17 commits on
+`pg-poc-4.2/07-config`. Done locally on 2026-12-29; not pushed. The approved
+lifecycle contract below still applies. Only the wiring moved.
+
+- The wiring is in `cmd/jujud`, which runs the database workers on `main`.
+  `cmd/jujuagentd` has no differences from `main`.
+- Bootstrap, safe mode, the database accessor and the upgrade worker all read
+  the backend from `runtime.conf` through
+  `connsource.NewRuntimeConfigSource`, which reads the file on every call.
+- The new `model-db-pool-config` worker applies `model-db-max-connections`
+  (default 2) to running pools. It starts after the database upgrade gate.
+- `connsource` adds the error context for reading the file, so the manifolds
+  no longer add their own.
+- `6c1e2b42c9` is new. Test processes share one schema change lock for
+  production-path deletes, so three lock tests failed when packages ran in
+  parallel. Only tests that check the timeout now use a short one. With four
+  copies of the suite running at once, the last of the three failed in 18 of
+  24 runs before the fix and in none of 24 after it.
+
+Tested at the Stage 9 tip, which adds only the version string: the database,
+accessor, upgrade and bootstrap packages pass on real dqlite with `-race` and
+on PostgreSQL, as part of the [full sweeps](06-test-harness.md#on-42). The
+bootstrap tests seed a complete controller database
+on PostgreSQL for both machine and Kubernetes controllers. No live controller
+has been bootstrapped on 4.2.
+
+Known gaps:
+
+| Gap | Effect on a PostgreSQL controller |
+|---|---|
+| `main` disables the `upgradedatabase` worker (`disabledManifold`) | None today. The backend selection is wired, so it applies when `main` enables the worker. |
+| `main`'s `dqlite-config-updater` runs on every controller | From reading the code: changing `query-tracing-*` or `dqlite-busy-timeout` restarts the controller with no useful effect. Not tested. |
+| `cmd/jujud/agent/recover.go` (`recover-state`) always restores into dqlite | It does not check the backend, so running it would restore into the wrong database. Out of scope (D40), but unguarded. |
+| Controllers added later do not receive the backend settings | A missing backend means dqlite, so a joining controller would start its own dqlite database. [Stage 10](10-ha.md#joining-on-42-main) must fix this before any HA run. |
+
+Everything below was written for the 4.1 stack. Paths under `cmd/jujuagentd`
+are now under `cmd/jujud`, and `agent.conf` is now `runtime.conf`.
 
 ## Status and prerequisites
+
+Branch `pg-poc/08-dbaccessor`, on `pg-poc/07-config`.
 
 On 2026-12-10, commit `e61b01df84` added the controller-wide
 `model-db-max-connections` setting on Stage 08. Stage 09 had no commits

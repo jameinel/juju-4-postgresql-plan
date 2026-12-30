@@ -57,8 +57,8 @@ For each proposed upstream change:
 
 PoC commits in the Status column are as recorded at the time; many have been
 restacked since. The
-[4.2 disposition table](MIGRATION-4.2.md#commit-dispositions) uses current
-commits.
+[4.2 reconciliation](#onto-main-at-a6056f4a692f-2026-12-29) uses the commits
+in the new stack.
 
 | ID | Class | Location | Defect on dqlite | Status |
 |---|---|---|---|---|
@@ -83,10 +83,10 @@ commits.
 | U19 | latent | `domain/secret/state/state.go` (`updateSecret`, `GetRotationExpiryInfo`, `fetchSecrets`, `listCharmSecrets`, `getSecretsRevisionExpiryChanges`); `domain/unitstate/state/commithook.go` `updateCharmSecret` | Bare columns beside `MAX(revision)` (DIALECT.md X16). They rely on SQLite's single-`MAX` rule to read the latest revision's row; with other aggregates or several join rows, the bare columns (policy, expiry, owner) may come from any row. The revision listing also had no `ORDER BY` (X17). **Found in Stage 9 run 3 (2026-11-05):** the controller unit's uniter failed with 42803. | Stage 5 `5e70fcbc84`, `0ed13ff885`, `3a8f0090c2`. Branch records: [4.1-secret-latest-revision](upstream/4.1-secret-latest-revision/status.md). |
 | U20 | portability | `domain/network/state` `GetMachineAppBindings` (`subordinate = 0`), `GetUnitAPIAddresses` (`is_caas = 1`); `domain/agentpassword/state/modelstate.go` `MatchesMachinePasswordHashWithNonce` (bare `mci.instance_id` beside `COUNT`) | Correct on dqlite: booleans are integers, and a machine has at most one cloud instance row. PostgreSQL rejects both (X12/42883, X16/42803). **Found 2026-11-05:** network by package validation before bootstrap run 2 (controller API address path); agentpassword by run 2, where every machine agent login failed. | Stage 5 `30e2bca25a`, `ada2a852ee`; Stage 6 test SQL `fa75871904`. Branch records: [4.1-boolean-and-aggregate-literals](upstream/4.1-boolean-and-aggregate-literals/status.md). |
 | U21 | latent | `domain/unitstate/state/state.go` `setUnitStateRelation`; `types.go` `unitRelationStateKeyVal` | Binds Go `int` relation IDs into `unit_state_relation.key`, declared `TEXT`. SQLite stores them by affinity, so the schema and Go type disagree unnoticed (DIALECT.md X23). pgx refuses to encode `int` as text, so every uniter relation-state commit fails on PostgreSQL. **Found 2026-11-05** in the `domain/unitstate/state` re-run once U19 no longer masked it. | Integer-schema correction [#23769](https://github.com/juju/juju/pull/23769) merged 2026-11-30 and is in `main`. The text-binding workaround `1afd3b9434` is no longer in the stack. Compared statically 2026-12-29: the key is an integer in both PoC dialects. [Branch record](upstream/4.1-unitstate-relation-key/status.md). |
-| U22 | latent | `domain/secretbackend/state/state.go` (`ListSecretBackends`, `ListSecretBackendsForModel`, `getK8sSecretBackendForModel`); `domain/removal/state/controller/secret.go` `getK8sSecretBackendForModel`; `domain/storage/state/instance.go` `GetStorageInstanceInfo` | Bare columns with `GROUP BY` (DIALECT.md X16); storage can return an arbitrary mount point when the schema-permitted duplicate attachments share a filesystem and node. **Found 2026-11-05** by PostgreSQL sweep 2 (secretbackend, 13 failures) and by reading. | Stage 5 `52a0eea6ee`, `367f754dd6`, `640d3bcabf`; certificate-preserving [#23784](https://github.com/juju/juju/pull/23784) merged 2026-12-11. The PoC version differs (it keeps one CA certificate); take `main` in the 4.2 rebase. Storage [#23766](https://github.com/juju/juju/pull/23766) is open against `main` and on hold. Branch records: [grouped columns](upstream/4.1-x16-grouped-columns/status.md); [storage](upstream/4.1-storage-filesystem-attachment-row/status.md). |
+| U22 | latent | `domain/secretbackend/state/state.go` (`ListSecretBackends`, `ListSecretBackendsForModel`, `getK8sSecretBackendForModel`); `domain/removal/state/controller/secret.go` `getK8sSecretBackendForModel`; `domain/storage/state/instance.go` `GetStorageInstanceInfo` | Bare columns with `GROUP BY` (DIALECT.md X16); storage can return an arbitrary mount point when the schema-permitted duplicate attachments share a filesystem and node. **Found 2026-11-05** by PostgreSQL sweep 2 (secretbackend, 13 failures) and by reading. | Stage 5 `52a0eea6ee`, `367f754dd6`, `640d3bcabf`; certificate-preserving [#23784](https://github.com/juju/juju/pull/23784) merged 2026-12-11. The 4.2 PoC uses `main`'s version, which keeps every CA certificate. Storage [#23766](https://github.com/juju/juju/pull/23766) is open against `main` and on hold. Branch records: [grouped columns](upstream/4.1-x16-grouped-columns/status.md); [storage](upstream/4.1-storage-filesystem-attachment-row/status.md). |
 | U23 | portability (PoC bug) | `domain/lease/state/state.go` claim/extend; `internal/worker/leaseexpiry/store.go` | Stock dqlite evaluates `datetime('now', ...)` on the database leader. PoC `8930466847` instead used each controller's clock, allowing skew to expire leases too early or too late; this regression is not a stock-upstream bug. | Fixed in PoC Stage 5 `76aac853dd`: claims and extensions sample database time per transaction attempt, and expiry compares against `CURRENT_TIMESTAMP`. Full affected packages pass on SQLite, real dqlite and PostgreSQL at `09=a3818782aa`. A portable shared SQL change remains an upstream candidate, not proposed; the PoC's PostgreSQL-specific scanner is not an upstream requirement. |
-| U24 | latent | `domain/ssh/state/model/state.go` `EnsureMachineVirtualHostKeyByMachineName` and `EnsureUnitVirtualHostKeyByUnitName` | An expected primary-key conflict is followed by a read in the same transaction. SQLite permits this; PostgreSQL aborts the transaction and the read fails with 25P02 (X18). Existing-key and concurrent-creator handling must retain the first persisted host key, not replace it. | Stage 5 `2f55c00439`. [juju/juju#23807](https://github.com/juju/juju/pull/23807) merged 2026-12-18; not in the PoC base. Branch records: [4.1-ssh-host-key-conflict](upstream/4.1-ssh-host-key-conflict/status.md). |
-| U25 | portability | `domain/controllerupgrader/state/{controller,model}.go` `GetAllAgentStoreBinariesForStream` | The queries project an untyped input stream parameter into every result row; pgx resolves it as text and rejects the Go integer (X9). SQLite accepts it. The field is the same caller-supplied value for every row, not stored data. | Stage 5 `274e1a2e02`. [juju/juju#23806](https://github.com/juju/juju/pull/23806) merged 2026-12-18; not in the PoC base. Branch records: [4.1-controllerupgrader-stream-result](upstream/4.1-controllerupgrader-stream-result/status.md). |
+| U24 | latent | `domain/ssh/state/model/state.go` `EnsureMachineVirtualHostKeyByMachineName` and `EnsureUnitVirtualHostKeyByUnitName` | An expected primary-key conflict is followed by a read in the same transaction. SQLite permits this; PostgreSQL aborts the transaction and the read fails with 25P02 (X18). Existing-key and concurrent-creator handling must retain the first persisted host key, not replace it. | Stage 5 `2f55c00439`. [juju/juju#23807](https://github.com/juju/juju/pull/23807) merged 2026-12-18; the 4.2 PoC uses it. Branch records: [4.1-ssh-host-key-conflict](upstream/4.1-ssh-host-key-conflict/status.md). |
+| U25 | portability | `domain/controllerupgrader/state/{controller,model}.go` `GetAllAgentStoreBinariesForStream` | The queries project an untyped input stream parameter into every result row; pgx resolves it as text and rejects the Go integer (X9). SQLite accepts it. The field is the same caller-supplied value for every row, not stored data. | Stage 5 `274e1a2e02`. [juju/juju#23806](https://github.com/juju/juju/pull/23806) merged 2026-12-18; the 4.2 PoC uses it. Branch records: [4.1-controllerupgrader-stream-result](upstream/4.1-controllerupgrader-stream-result/status.md). |
 
 ### X2: empty-collection membership (PostgreSQL enablement)
 
@@ -107,7 +107,7 @@ a sqlair placeholder release alone does not remove this workaround.
 
 ### Carried in the PoC with no upstream task
 
-- **Wrapped cancellation in the change stream** (`d3fc8b6d1a`): PostgreSQL
+- **Wrapped cancellation in the change stream** (`6a13139d49`): PostgreSQL
   retry handling wraps the cancellation, and `errors.Cause` discards the part
   that identifies it. The user chose on 2026-11-10 to keep this in the PoC and
   propose it with upstream PostgreSQL test support. No SQLite or dqlite
@@ -123,12 +123,12 @@ a sqlair placeholder release alone does not remove this workaround.
 
 PoC test commits from the November repair work record where they belong in an
 `Upstream-Home` trailer. `new` means unassigned, a branch name or PR means a
-follow-up to it, and `none` means PoC-only. At `09=8458846083`, 41 commits are
+follow-up to it, and `none` means PoC-only. At `90f89f0c7c`, 43 commits are
 `new`. In the code repository:
 
 ```bash
 git log --no-show-signature --oneline --grep='^Upstream-Home: new' \
-  fe1be69516..pg-poc/09-bootstrap
+  a6056f4a692f..pg-poc-4.2/09-bootstrap
 ```
 
 Other test commits have no trailer. These are the ones identified as upstream
@@ -136,10 +136,10 @@ candidates:
 
 | PoC commit | Adaptation |
 |---|---|
-| `3c5c30f409` | Compare activated model UUIDs without assuming order (X17). |
-| `f1ebb8e78c` | Sequence allocation (juju/juju#23731): keep the WAL pragma on SQLite, replace `RAISE(IGNORE)` triggers, and use one namespace so the write conflict is real on every backend. |
-| `5f56c9d088` | Controller export (juju/juju#23765): quote the reserved name `user` (X8). |
-| `351d77ee20` | Controller constraint messages, a Boolean bound to an integer origin ID, and double-quoted strings in the removal watcher. |
+| `757d8583a2` | Compare activated model UUIDs without assuming order (X17). |
+| `3a3dbab7ab` | Sequence allocation (juju/juju#23731): keep the WAL pragma on SQLite, replace `RAISE(IGNORE)` triggers, and use one namespace so the write conflict is real on every backend. |
+| `57f8875faa` | Controller export (juju/juju#23765): quote the reserved name `user` (X8). |
+| `0323a120d7` | Controller constraint messages, a Boolean bound to an integer origin ID, and double-quoted strings in the removal watcher. |
 
 Carry these into the independent harness's
 [shared-suite enablement](upstream/4.1-postgresql-tests/integration-plan.md)
@@ -168,19 +168,59 @@ Recorded so they are not examined again:
 
 | PoC base | Date | Record |
 |---|---|---|
-| `main` | not started | [MIGRATION-4.2.md](MIGRATION-4.2.md#7-rebase-the-poc-onto-main) |
+| `main` at `a6056f4a692f` | 2026-12-29 | [below](#onto-main-at-a6056f4a692f-2026-12-29); local, not pushed |
 | `fe1be69516` | 2026-12-04 | [rebuild](history/poc-plan-2026-12-29.md#local-41-rebuild-2026-12-04) |
 | `d380e5e4fb` | 2026-11-18 | [record](history/upstream-fixes-2026-12-29.md#poc-reconciliation-onto-d380e5e4fb-2026-11-18) |
 | `bd970f693c` | 2026-11-11 | [record](history/upstream-fixes-2026-12-29.md#poc-reconciliation-onto-bd970f693c-2026-11-11) |
 | `5259edff43` | 2026-11-05 | [record](history/upstream-fixes-2026-12-29.md#poc-reconciliation-onto-5259edff43-2026-11-05) |
 
+### Onto `main` at `a6056f4a692f` (2026-12-29)
+
+New stack `pg-poc-4.2/00`–`09`, tip `90f89f0c7c`. Every landed fix now comes
+from `main`, and the PoC copies are gone. To check this, every file each PR
+changed was compared between `main` and the tip. The table lists all remaining
+differences in production code. Test evidence is in
+[MIGRATION-4.2.md](MIGRATION-4.2.md#the-new-stack).
+
+| Landed PR | Still different in the PoC |
+|---|---|
+| juju/juju#23751 `IIF` | The reserved name `"user"` is quoted in two queries |
+| juju/juju#23693 operation sizes | Two numbered placeholders and one path in a comment |
+| juju/juju#23807 SSH host keys | One numbered placeholder |
+| juju/juju#23784, #23806, #23805, #23683 | Tests only |
+| juju/juju#23884 lease fixtures | Numbered placeholders in one test insert |
+| juju/juju#24052 removal lifecycle | Later test repairs in the same file |
+| juju/juju#23710, #23769 | Tests only; import tests also cover the charm order column |
+| juju/juju#23759, #24084 | Nothing |
+
+Schema files moved to #23907's layout. Their content matches `main` apart from
+the carried changes below, checked by comparing the assembled SQLite schemas.
+
+Carried because they have not landed:
+
+| PoC commit | Fix |
+|---|---|
+| `7a7391979c` | U11, squash of juju/juju#24161 at `568fa639fe` |
+| `4d398c1f17` | U15 exposure, squash of juju/juju#23723 at `9f8fe0ac5a` |
+| `bc12b3226c` | U22 filesystem attachment; the PoC version, because juju/juju#23766 is on hold |
+| `267e785841`, `59ebf2f7bf`, `a16f68faed` | U19 latest secret revision, no PR |
+| `1263753ba9` | Pending charm order, no PR |
+| `8e4b421767` | Ignored constraint errors, no PR |
+| `6a13139d49` | Wrapped cancellation, no PR |
+| `812fd31271` | Generator writes `gofmt`-clean trigger code, no PR |
+
+Raw placeholders (juju/juju#24054) and the schema layout (juju/juju#23907) are
+also carried, as described in MIGRATION-4.2.md.
+
+When one of these lands, replace the PoC commit with the landed version.
+
 ## Upstream review status
 
 Branch and finding mappings. Recorded PRs targeted 4.1 until 4.1.0 shipped;
 unmerged schema changes now target `main`. Every landed row is in `main`.
-"4.2 rebase" means the
-[4.2 disposition table](MIGRATION-4.2.md#commit-dispositions) says what the
-landing means for the matching PoC commits. Consult the branch record and
+"4.2 rebase" means the PoC took the landed version in
+[the 2026-12-29 reconciliation](#onto-main-at-a6056f4a692f-2026-12-29).
+Consult the branch record and
 GitHub before acting on an open row.
 
 | Branch record | Findings | Recorded PR |
@@ -195,7 +235,7 @@ GitHub before acting on an open row.
 | [`4.1-removal-force-boolean`](upstream/4.1-removal-force-boolean/status.md) | U9 | [#23690](https://github.com/juju/juju/pull/23690) |
 | [`4.1-changestream-latest-row`](upstream/4.1-changestream-latest-row/status.md) | X16 | [#23691](https://github.com/juju/juju/pull/23691) |
 | [`4.1-blockcommand-order`](upstream/4.1-blockcommand-order/status.md) | U10/X31 | [#23692](https://github.com/juju/juju/pull/23692) |
-| [`4.1-operation-query-portability`](upstream/4.1-operation-query-portability/status.md) | X34, X33 | [#23693](https://github.com/juju/juju/pull/23693), merged 2026-11-24; the PoC commit differs only in whitespace, drop it in the 4.2 rebase |
+| [`4.1-operation-query-portability`](upstream/4.1-operation-query-portability/status.md) | X34, X33 | [#23693](https://github.com/juju/juju/pull/23693), merged 2026-11-24; 4.2 rebase |
 | [`4.1-objectstore-conflicts`](upstream/4.1-objectstore-conflicts/status.md) | X36 | [#23694](https://github.com/juju/juju/pull/23694) |
 | [`4.1-sql-standard-syntax`](upstream/4.1-sql-standard-syntax/status.md) | X37, X38 | [#23695](https://github.com/juju/juju/pull/23695) |
 | [`4.1-sql-test-literals`](upstream/4.1-sql-test-literals/status.md) | U6 | [#23696](https://github.com/juju/juju/pull/23696) |
@@ -222,7 +262,7 @@ GitHub before acting on an open row.
 | [`4.1-secret-latest-revision`](upstream/4.1-secret-latest-revision/status.md) | U19/X16 | not proposed |
 | [`4.1-unitstate-relation-key`](upstream/4.1-unitstate-relation-key/status.md) | U21/X23 | [#23769](https://github.com/juju/juju/pull/23769), merged 2026-11-30; matches the PoC (static comparison 2026-12-29) |
 | [`4.1-storage-filesystem-attachment-row`](upstream/4.1-storage-filesystem-attachment-row/status.md) | U22/X16 (latent bug) | [#23766](https://github.com/juju/juju/pull/23766), open against `main`, merge hold |
-| [`4.1-x16-grouped-columns`](upstream/4.1-x16-grouped-columns/status.md) | U22/X16 | [juju/juju#23784](https://github.com/juju/juju/pull/23784), merged 2026-12-11; the PoC version differs, take `main`; 4.2 rebase |
+| [`4.1-x16-grouped-columns`](upstream/4.1-x16-grouped-columns/status.md) | U22/X16 | [juju/juju#23784](https://github.com/juju/juju/pull/23784), merged 2026-12-11; 4.2 rebase |
 | [`4.1-boolean-and-aggregate-literals`](upstream/4.1-boolean-and-aggregate-literals/status.md) | U20 | [juju/juju#23809](https://github.com/juju/juju/pull/23809), merged 2026-11-16; reconciled locally onto `d380e5e4fb` on 2026-11-18 |
 | [`4.1-controllerupgrader-stream-result`](upstream/4.1-controllerupgrader-stream-result/status.md) | U25 | [juju/juju#23806](https://github.com/juju/juju/pull/23806), merged 2026-12-18; patch-equivalent to the PoC commit; 4.2 rebase |
 | [`4.1-ssh-host-key-conflict`](upstream/4.1-ssh-host-key-conflict/status.md) | U24 | [juju/juju#23807](https://github.com/juju/juju/pull/23807), merged 2026-12-18; 4.2 rebase |
@@ -231,7 +271,7 @@ GitHub before acting on an open row.
 | [`4.1-controller-presence-test`](upstream/4.1-controller-presence-test/status.md) | Presence test ordering | [#23885](https://github.com/juju/juju/pull/23885), merged 2026-12-15; a test defect, no PoC counterpart |
 | [`4.1-into-4.2`](upstream/4.1-into-4.2/status.md) | Mainline integration | [juju/juju#23775](https://github.com/juju/juju/pull/23775) |
 | [`4.2-raw-sql-placeholders`](upstream/4.2-raw-sql-placeholders/status.md) | X1 (raw SQL) | [#24054](https://github.com/juju/juju/pull/24054), open against `main` with conflicts; replaces #24051, closed 2026-12-11 |
-| [`4.1-schema-layout`](upstream/4.1-schema-layout/status.md) | Schema source ordering and layout | [#23907](https://github.com/juju/juju/pull/23907), open against `main` with conflicts; review, CI and QA remain. Standalone [#23890](https://github.com/juju/juju/pull/23890) closed without merging on 2026-12-04. |
+| [`4.1-schema-layout`](upstream/4.1-schema-layout/status.md) | Schema source ordering and layout | [#23907](https://github.com/juju/juju/pull/23907), open against `main`; rebased locally at `c4dc482eb9`, not pushed; review, CI and QA remain. Standalone [#23890](https://github.com/juju/juju/pull/23890) closed without merging on 2026-12-04. |
 
 Prepared PR descriptions are in `upstream/<branch>/pr.md`, with replies beside
 them. Older drafts are under `archive/pr-descriptions/`.
