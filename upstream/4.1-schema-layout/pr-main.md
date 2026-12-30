@@ -4,6 +4,10 @@ view sources, and trigger dependencies exist before their consumers. Split
 shared prerequisites where whole-file ordering cannot satisfy the dependency
 graph. Preserve the schema definitions, seed data, and generated triggers.
 
+Keep views in the files that own their tables unless they need tables created
+later. For example, `v_machine_is_controller` is in `0210-application.sql`
+because it needs `application_controller`.
+
 Give each base patch a distinct numeric position, leaving gaps for future
 insertions where schema evolution permits. Add a guard that checks dependency
 order within and across patches using SQLite's schema metadata and resolver.
@@ -13,6 +17,10 @@ update imports, embeds, generation destinations, release-DDL output paths,
 workflows, and documentation. This makes the existing dialect explicit so a
 PostgreSQL schema can sit alongside it. The dqlite schema is also used by the
 SQLite test backend. This change does not add PostgreSQL support.
+
+Reordering and relocation are separate commits, so they can be reviewed
+separately. The relocation commit moves the SQL and trigger files unchanged
+and updates the paths that refer to them.
 
 Update the merge-forward skill to remove stale release-DDL snapshots from both
 the old and the new directories, because release branches keep the old layout.

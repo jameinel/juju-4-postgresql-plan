@@ -13,11 +13,53 @@ same day.
 
 | | |
 |---|---|
-| Published head (juju/juju#23907) | `c4dc482eb9`, three commits, worktree clean |
-| Previous head | `4bdc264081`, kept locally as `4.1-schema-layout-before-20261229` |
-| Blockers | No human reviewer requested; eight unanswered Van Cleef suggestions (2026-12-04) |
-| Handoff | Ready for a separate review session (user, 2026-12-30). The session doing the 4.2 move has no pending edits here. |
-| Description | [Corrected description](pr-main.md) published and verified 2026-12-30, with the user's approval |
+| Published head (juju/juju#23907) | `57fb7bba0f`, three commits, force-pushed 2026-12-30 with the user's approval; answers the Van Cleef review |
+| Previous heads | `c4dc482eb9`, kept locally as `4.1-schema-layout-before-20261230`; `4bdc264081`, kept as `4.1-schema-layout-before-20261229` |
+| Blockers | No human reviewer requested; CI was pending just after the push |
+| Handoff | Review response complete, 2026-12-30. The session doing the 4.2 move has no pending edits here. |
+| Description | [Published](pr-main.md) 2026-12-30 with two added paragraphs, verified |
+| Van Cleef reply | [Posted](reply-van-cleef-20261230.md) 2026-12-30 as [a PR comment](https://github.com/juju/juju/pull/23907#issuecomment-8234307155), verified |
+
+### Van Cleef review, 2026-12-30
+
+The user agreed these decisions. Fixes are folded into the existing commits.
+
+- Items 2–4: 13 views moved, two of them not named in the review.
+  `v_machine_is_controller` is at the end of `0210-application.sql`, after
+  `application_controller`. The views still away from their `main` files each
+  need a later table.
+- Numbering: the user asked for no in-between numbers in the first layout to
+  land on `main`. The two that remained were renumbered to the end, which no
+  dependency prevents: `0045-controller-k8s-service.sql` to `0360` and
+  `0175-charm-scriptlet.sql` to `0410`. The user chose this over folding them
+  into `0040-controller.sql` and `0170-charm.sql`.
+- Item 5: missing-object branches kept, because `json_each` reaches both. The
+  view check now skips `sqlite_` names. Two test cases added.
+- Items 6 and 8: done. Items 1 and 7 and both architecture notes: no change;
+  reasons are in the reply.
+
+Validation at `57fb7bba0f`. Its Go code is identical to the earlier local head
+`413b0dca6d`, where the full schema comparison and `txncheck` ran:
+
+- At `413b0dca6d`, the assembled controller and model schemas, including Go
+  triggers, had the same 1,491 objects as `main`, ignoring comments and
+  whitespace, and the same 420 seed rows apart from one creation timestamp.
+  The schemas built from the SQL files alone are the same at both heads.
+- `-race` passed on SQLite for `domain/{schema,agentbinary,modelmigration,access}`,
+  the operation, secret, machine, application, cloud, credential and model state
+  packages, and `generate/{openfgamodelgen,recovery,export}`.
+- `-race` passed on real dqlite for `domain/{schema,agentbinary,modelmigration}`,
+  the operation, secret and machine state packages, and `internal/database`.
+- `go generate ./domain/schema/...` and `make rebuild-export` left no changes.
+  SQLFluff 3.0.7, scoped `golangci-lint`, `go vet` and `git diff --check`
+  passed.
+- Not run: live bootstrap QA at this head, `make pre-check`, the full suite.
+
+Cross-branch effect: the layout and patch hashes changed from `c4dc482eb9`;
+the number of patches did not. The independent PostgreSQL harness and PoC
+Stage 2 should take their layout from the new head.
+
+### Rebase, 2026-12-29
 
 What changed in the rebase:
 
@@ -243,6 +285,7 @@ directory (`schema-layout-*.log`). No PostgreSQL execution was claimed.
 
 ## Next actions
 
-1. Evaluate the eight Van Cleef suggestions with the user.
+1. Check CI at `57fb7bba0f`. "Export Version" failed at `c4dc482eb9`; it is not
+   a required check and also fails on other PRs.
 2. With approval, request a human reviewer.
 3. After the combined change lands, reconcile dependent PostgreSQL work.
