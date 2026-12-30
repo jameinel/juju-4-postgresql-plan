@@ -14,16 +14,22 @@ The results are intended to stay the same:
 
 - Expiry changes still report the latest revision that has an expiry, which
   is not necessarily the secret's latest revision.
-- Secrets are still listed by ID. `GROUP BY` did this implicitly; the
-  listings now use `ORDER BY`.
+- Secrets are still listed by ID. This was the observed order, but `GROUP BY`
+  did not guarantee it; the listings now use `ORDER BY`.
 - Revision listings are now explicitly ordered by revision number.
 
 When listing charm secrets, aggregate only the revisions of secrets owned by
 the requested applications and units. Agents call this query often, so it
-should not scan every revision in the model.
+should not scan every revision in the model. Select the owners once, in a CTE
+used both to limit the aggregate and to report each secret's owner. Only that
+CTE varies with the kinds of owner requested; the rest of the query is static.
 
-The schema is unchanged. The charm-secret listing and expiry-change queries
-were already assembled dynamically, and this change keeps that structure.
+The expiry-change query is still assembled dynamically, as before. Its
+optional revision filter moves into the CTE because it must apply before
+`MAX`. Making it fully static would need six near-identical queries.
+
+The schema is unchanged. The queries rely on each secret having one owner.
+Juju's writers maintain this, but the schema does not enforce it.
 
 ## Checklist
 
@@ -60,9 +66,9 @@ revision with a later expiry, then change only the expiry:
 
 ```sh
 uri=$(juju exec --unit dummy-source/0 -- secret-add --owner unit --expire 24h value=1)
-juju exec --unit dummy-source/0 -- secret-set $uri --expire 48h value=2
-juju exec --unit dummy-source/0 -- secret-set $uri --expire 72h
-juju show-secret $uri --revisions
+juju exec --unit dummy-source/0 -- secret-set "$uri" --expire 48h value=2
+juju exec --unit dummy-source/0 -- secret-set "$uri" --expire 72h
+juju show-secret "$uri" --revisions
 ```
 
 Expect:
@@ -77,9 +83,9 @@ Repeat with an application-owned secret. Expect the same result, with owner
 
 ```sh
 uri=$(juju exec --unit dummy-source/0 -- secret-add --owner application --expire 24h value=1)
-juju exec --unit dummy-source/0 -- secret-set $uri --expire 48h value=2
-juju exec --unit dummy-source/0 -- secret-set $uri --expire 72h
-juju show-secret $uri --revisions
+juju exec --unit dummy-source/0 -- secret-set "$uri" --expire 48h value=2
+juju exec --unit dummy-source/0 -- secret-set "$uri" --expire 72h
+juju show-secret "$uri" --revisions
 ```
 
 List the secrets from the client and from the unit. Expect both secrets once

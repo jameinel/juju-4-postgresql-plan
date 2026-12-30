@@ -15,7 +15,9 @@ pending.
 - Worktree: `.worktrees/4.2-secret-latest-revision` in the Juju checkout.
 - Base: `a6056f4a692fe1b51e7559741cb4a49fe32ff2a1` (`upstream/main`,
   unchanged when re-fetched after validation).
-- Head: `a198b998b269a6b2ad13581ac17b152d4dca1912`.
+- Head: `d8ff03b2f0538117400c3eda4cf054aa1e192f3a`, pushed 2026-12-30 with the
+  user's approval. It adds the local review's S1 change to
+  `a198b998b269a6b2ad13581ac17b152d4dca1912`, the head first published.
 - PR description: [pr.md](pr.md), title
   `fix(secret): select the latest revision explicitly`.
 - Blockers: none. The user waived the wait for juju/juju#24161, which edits
@@ -23,16 +25,18 @@ pending.
 
 Next actions:
 
-1. Get the user's decision on the local review in
-   [`../4.2-secret-latest-revision/feedback.md`](../4.2-secret-latest-revision/feedback.md).
-   It reviewed this head and asked for S1 before the PR, but was only seen
-   after publication. Assessment, with no code changed yet:
-   - S1 (two parallel owner lists in `listCharmSecrets`, plus new dynamic
-     SQL): valid. The PR text understates it by saying the existing structure
-     is kept.
+1. The local review in
+   [`../4.2-secret-latest-revision/feedback.md`](../4.2-secret-latest-revision/feedback.md)
+   is addressed, and the user approved publishing the revised `pr.md` as the
+   PR body on 2026-12-30:
+   - S1 (two parallel owner lists in `listCharmSecrets`): fixed in
+     `d8ff03b2f0`. One `owners` CTE now serves the aggregate and the result.
+     The expiry-change query keeps its optional filter splice, because static
+     SQL would need six near-identical queries; `pr.md` says so.
    - S2 (one owner per secret): no SQL change. Every writer found creates one
-     owner, and `getSecretBySecretID` already rejects several rows.
-   - Text: say `ORDER BY` keeps the *observed* order, and quote `"$uri"`.
+     owner, and `getSecretBySecretID` already rejects several rows. `pr.md`
+     now states the assumption.
+   - Text: `pr.md` says the ID order was only observed, and quotes `"$uri"`.
 2. The coordinator commits the U19 reservation in `UPSTREAM-PLAN.md`, which
    also holds other sessions' uncommitted claims.
 3. Follow review and CI. juju/juju#24054 also edits `commithook_test.go`, so
@@ -53,8 +57,8 @@ listings. No schema change.
   they guard existing behavior rather than reproduce a visible bug.
 - Expiry changes keep reporting the latest revision *with an expiry*, limited
   to the requested revisions if given.
-- `GROUP BY` ordered secret listings by ID implicitly. An explicit `ORDER BY`
-  keeps that.
+- Secret listings came back in ID order, though `GROUP BY` did not guarantee
+  it. An explicit `ORDER BY` keeps that order.
 - `listCharmSecrets` limits the CTE to owned secrets. Without that, it
   scanned every revision in the model.
 - Left alone: `getSecretsRotationChanges` also has `MAX` with `GROUP BY`, but
@@ -62,7 +66,7 @@ listings. No schema change.
 
 ### Validation on 2026-12-30
 
-Run on the final code, before it was committed unchanged as the head above:
+Run on `a198b998b2`, and again on the code committed as `d8ff03b2f0`:
 
 | Check | Result |
 |---|---|
@@ -80,9 +84,12 @@ Run before the owned-secrets restriction was added:
 `sqlite3` comparison of a simplified charm-secret listing with 2,000 secrets
 and 100,000 revisions: the owned-only CTE took about 1 ms, the original about
 10 ms, and all variants returned the same rows. This is SQLite, not dqlite.
+That was the two-CTE form in `a198b998b2`. With the single `owners` CTE, a
+similar data set took 4-5 ms for three runs of the query, and the plan still
+searches `secret_revision` by `secret_id` for app, unit and combined owners.
 
 Live QA on 2026-12-30, on local LXD with the controller snap and agent built
-from the head above (4.2-beta1): the secret steps in `pr.md` gave the
+from `a198b998b2` (4.2-beta1), not rerun on `d8ff03b2f0`: the secret steps in `pr.md` gave the
 expected owner, revision, order and expiry for both owner kinds. Both lists
 showed each secret once, and no warning or error mentioned secrets or the
 database. The controller was then destroyed.
