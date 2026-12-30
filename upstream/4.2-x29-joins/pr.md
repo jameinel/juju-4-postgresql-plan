@@ -11,8 +11,9 @@ machine and unit target-version views. The latter views continue to omit
 rows until their singleton exists.
 
 The change modifies 4.2 base schema definitions, not released 4.1 schema
-files or the export format. Cross-minor migration imports data into a fresh
-destination database; no stored data transformation is required.
+files or the export format. No supported 4.2 in-place upgrade depends on
+these base definitions. Cross-minor migration imports into a fresh
+destination database; this view-only change requires no data transformation.
 
 Earlier [juju/juju#23695](https://github.com/juju/juju/pull/23695) made a
 storage detach query's Cartesian join explicit in 4.1 to correct join
@@ -48,12 +49,15 @@ juju add-secret -m x29-qa:x29 x29-secret token=example
 juju grant-secret -m x29-qa:x29 x29-secret ubuntu
 juju show-secret -m x29-qa:x29 x29-secret --reveal
 juju models -c x29-qa
-juju status -m x29-qa:x29
+juju status -m x29-qa:x29 --format yaml
 ```
 
-Expect the secret to be found with `token: example`, the model to remain
-visible, and the machine and unit to report their agent versions without
-errors. Destroy the disposable controller when finished:
+Expect the secret to contain `token: example` and an `access` entry with
+`target: application-ubuntu` and `role: view`. The model remains visible.
+In the YAML status, check `juju-status.version` under the machine and under
+`applications.ubuntu.units.ubuntu/0` for the running agent versions.
+The schema test separately checks target versions. Destroy the disposable
+controller when finished:
 
 ```sh
 juju destroy-controller x29-qa --destroy-all-models --no-prompt
