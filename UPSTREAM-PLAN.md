@@ -109,7 +109,7 @@ approval on an older head does not validate the current one.
 | Branch / PR | Target, head | State and next action |
 |---|---|---|
 | [`4.2-raw-sql-placeholders`](upstream/4.2-raw-sql-placeholders/status.md) juju/juju#24054 | `main`, `161647626a` | **Human response needed.** Seven unanswered comments from gfouillet (2026-12-15) on `scripts/sqlplaceholdercheck/main.go`: four requests, three suggestions. Conflicts in 7 files. LXD charm deployment failed. |
-| [`4.1-schema-layout`](upstream/4.1-schema-layout/status.md) juju/juju#23907 | `main`, `c4dc482eb9` | Rebased onto current `main` and pushed; mergeable. Live QA passed and the description was corrected (2026-12-30). No human review or reviewers requested. Eight unanswered Van Cleef suggestions (2026-12-04). CI: the export-version check and one of four LXD deployment jobs failed; see the record. |
+| [`4.1-schema-layout`](upstream/4.1-schema-layout/status.md) juju/juju#23907 | `main`, `c4dc482eb9` | Rebased onto current `main` and pushed; mergeable. Live QA passed and the description was corrected (2026-12-30). No human review or reviewers requested. Eight unanswered Van Cleef suggestions (2026-12-04). CI: required checks pass after a rerun on 2026-12-30; only the non-required export-version check fails. |
 | [`4.2-crossmodel-secret-revisions`](upstream/4.1-crossmodel-secret-revisions/status.md) juju/juju#24161 | `main`, `568fa639fe` | Evaluate one Van Cleef issue (2026-12-17): whether `GetSecretRemoteConsumer` must also filter on `offer_connection_uuid`. No human review or reviewers requested. Export-version check failed. |
 | [`4.1-storage-filesystem-attachment-row`](upstream/4.1-storage-filesystem-attachment-row/status.md) juju/juju#23766 | `main`, `8a3b3120b2` | **Merge hold.** Preserve existing sharing behavior; verify reattachment, migration recovery and functional QA. pedramktb's thread is unresolved. JAAS smoke and export-version checks failed. |
 | [`4.1-application-exposure-scope`](upstream/4.1-application-exposure-scope/status.md) juju/juju#23723 | `main`, `9f8fe0ac5a` | Live controller and migration QA at this head. Bot feedback answered. Only two checks reported. Awaiting review. |
@@ -163,8 +163,8 @@ existing branch is unowned; confirm before takeover.
 
 | Task record | Owner session |
 |---|---|
-| [`4.2-raw-sql-placeholders`](upstream/4.2-raw-sql-placeholders/status.md) | `232d3a7c-b42f-4cb3-96e6-cebc7a0ecd73` |
-| [`4.1-schema-layout`](upstream/4.1-schema-layout/status.md) | `da709086-878a-463e-988a-dd325a2f386f` |
+| [`4.2-raw-sql-placeholders`](upstream/4.2-raw-sql-placeholders/status.md) | A session the user started on 2026-12-30 to answer the review; was `232d3a7c-b42f-4cb3-96e6-cebc7a0ecd73` |
+| [`4.1-schema-layout`](upstream/4.1-schema-layout/status.md) | Going to a separate session (user, 2026-12-30); was `da709086-878a-463e-988a-dd325a2f386f`, then the 4.2 move session |
 | [`4.1-storage-filesystem-attachment-row`](upstream/4.1-storage-filesystem-attachment-row/status.md) | `fc0b395c-35d9-4277-ba1d-3bc4779db286` |
 | [`4.1-install-dependencies`](upstream/4.1-install-dependencies/status.md) | `07dde829-85a3-4c53-9fd0-e784ccd783db` |
 | [`4.2-postgresql-tests`](upstream/4.2-postgresql-tests/status.md) | `4b0c0c9d-3004-473a-8657-65da19cad31b` |

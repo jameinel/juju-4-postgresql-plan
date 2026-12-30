@@ -85,7 +85,7 @@ Order matters where branches share schema files.
 
 | Order | Branch / PR | Conflicts with `main` | Work |
 |---|---|---|---|
-| 1 | `4.1-schema-layout` juju/juju#23907 | none at `c4dc482eb9` | Rebased, validated and pushed 2026-12-29; live QA passed and the description was corrected 2026-12-30. Rerun one failed LXD job and answer eight bot suggestions. The independent harness and PoC Stage 2 take their layout from it. |
+| 1 | `4.1-schema-layout` juju/juju#23907 | none at `c4dc482eb9` | Rebased, validated and pushed 2026-12-29; live QA passed and the description was corrected 2026-12-30. Answer eight bot suggestions and get a human review. The independent harness and PoC Stage 2 take their layout from it. |
 | 2 | `4.2-raw-sql-placeholders` juju/juju#24054 | 7 files | Answer gfouillet's seven comments, then rebase. |
 | 3 | `4.2-crossmodel-secret-revisions` juju/juju#24161 | none | Evaluate the `offer_connection_uuid` finding. |
 | 4 | `4.1-application-exposure-scope` juju/juju#23723 | none | Repeat QA at the rebased head. |
@@ -96,8 +96,10 @@ If #23907 lands first, the schema files in 3–6 move and those branches need
 a rebase. If they land first, #23907 absorbs their changes. Agree the order
 with the reviewers rather than rebasing all of them repeatedly.
 
-**Shared CI blocker.** The export-version sync check fails on #24161 and
-#23766 because `main` lists `4.0.12` while the 4.0 branch lists `4.0.18`.
+**Shared CI failure, not a merge gate.** The export-version sync check fails on
+#24161, #23766 and #23907 because `main` lists `4.0.12` while the 4.0 branch
+lists `4.0.18`. It is not a required check on `main`, and the required "Check
+Tests Passed" job does not depend on it (checked 2026-12-30).
 The branches did not cause this. No open PR fixing it was found on
 2026-12-29. The fix is a small separate change on `main`: copy the `v4_0_18`
 types, regenerate the export transforms and implement any new deltas.
@@ -305,7 +307,7 @@ dqlite and PostgreSQL do: record whether the dqlite side includes the patch.
 | 2 | Names for the new PoC branches | **Decided 2026-12-29:** new prefix `pg-poc-4.2/NN-<stage>`. The existing `pg-poc/*` branches stay as the 4.1 reference for benchmarks and evidence. |
 | 3 | Schema layout source for PoC Stage 2 | **Decided 2026-12-29:** the refreshed #23907 commits, so the PoC, the harness and the PR share one layout. |
 | 4 | When the PoC rebase starts | **Decided 2026-12-29:** after a local refresh of #23907, without waiting for it to land. |
-| 5 | Who fixes the export-version drift on `main` | Ask upstream first; it blocks other authors too. |
+| 5 | Who fixes the export-version drift on `main` | Ask upstream first. It fails on other authors' PRs too, but does not block merging. |
 | 6 | Installing `snapcraft` on this host | **Done 2026-12-29** by the user. The PoC bootstrap and the outstanding QA of the `main` PRs both need a local controller snap. |
 | 7 | Whether 4.1 takes the dqlite follower fix | **Likely yes** (user, 2026-12-29), but outside the current effort. The unexplained crash still has to be resolved first. |
 | 8 | Who removes the controller's schemas on teardown | **Direction 2026-12-30:** long term, a [relation on the controller charm](stages/11-future-work.md#11-controller-relation) supplies the database, and removing it should lead to cleanup. The PostgreSQL charm keeps the data today, so that needs a deliberate step. Until then, keep the cleanup script; nothing is added to `destroy-controller`. |

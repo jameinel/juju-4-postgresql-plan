@@ -15,7 +15,8 @@ same day.
 |---|---|
 | Published head (juju/juju#23907) | `c4dc482eb9`, three commits, worktree clean |
 | Previous head | `4bdc264081`, kept locally as `4.1-schema-layout-before-20261229` |
-| Blockers | No human reviewer requested; two failed CI jobs (below); eight unanswered Van Cleef suggestions (2026-12-04) |
+| Blockers | No human reviewer requested; eight unanswered Van Cleef suggestions (2026-12-04) |
+| Handoff | Ready for a separate review session (user, 2026-12-30). The session doing the 4.2 move has no pending edits here. |
 | Description | [Corrected description](pr-main.md) published and verified 2026-12-30, with the user's approval |
 
 What changed in the rebase:
@@ -56,16 +57,17 @@ Validation at `c4dc482eb9`:
   and did not recreate the old directories.
 - Not run: `make pre-check`, the full test suite.
 
-CI at `c4dc482eb9` (run 52674125161, checked 2026-12-30): 24 jobs passed, 3
-were skipped and 3 failed.
+CI at `c4dc482eb9` (run 52674125161, attempt 2, checked 2026-12-30 17:00
+UTC): one job fails, and it does not block merging.
 
 - "Export Version" fails because `main` lists `4.0.12` and the 4.0 branch
-  `4.0.18`. Other PRs fail the same way.
-- "Smoke / Deploy test (LXD, revision)" could not reach the API server:
-  "machine agent not yet present". `main` run 50100106429 failed the same way
-  on 2026-12-17. The cause is not established. The other three LXD deployment
-  jobs passed.
-- "Check Tests Passed" is the aggregate of the other two.
+  `4.0.18`. Other PRs fail the same way. It is not a required check, and
+  "Check Tests Passed" does not depend on it.
+- "Smoke / Deploy test (LXD, revision)" failed at first with "machine agent
+  not yet present", and passed when the user reran it with no code change.
+  `main` run 50100106429 failed the same way on 2026-12-17. The cause is not
+  established.
+- "Check Tests Passed" now passes.
 
 The corrected description fetches the PR by number instead of pinning
 commits, builds and bootstraps the controller snap, adds the SSH key that
@@ -241,7 +243,6 @@ directory (`schema-layout-*.log`). No PostgreSQL execution was claimed.
 
 ## Next actions
 
-1. With approval, rerun the failed LXD job
-   and request a human reviewer.
-2. Evaluate the eight Van Cleef suggestions with the user.
+1. Evaluate the eight Van Cleef suggestions with the user.
+2. With approval, request a human reviewer.
 3. After the combined change lands, reconcile dependent PostgreSQL work.
