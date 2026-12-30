@@ -16,7 +16,7 @@ same day.
 | Published head (juju/juju#23907) | `c4dc482eb9`, three commits, worktree clean |
 | Previous head | `4bdc264081`, kept locally as `4.1-schema-layout-before-20261229` |
 | Blockers | No human reviewer requested; two failed CI jobs (below); eight unanswered Van Cleef suggestions (2026-12-04) |
-| Description | [Corrected draft](pr-main.md) ready, **not published**; the live one has QA steps that no longer work on `main` |
+| Description | [Corrected description](pr-main.md) published and verified 2026-12-30, with the user's approval |
 
 What changed in the rebase:
 
@@ -241,7 +241,7 @@ directory (`schema-layout-*.log`). No PostgreSQL execution was claimed.
 
 ## Next actions
 
-1. With approval, publish the corrected description, rerun the failed LXD job
+1. With approval, rerun the failed LXD job
    and request a human reviewer.
 2. Evaluate the eight Van Cleef suggestions with the user.
 3. After the combined change lands, reconcile dependent PostgreSQL work.

@@ -85,7 +85,7 @@ Order matters where branches share schema files.
 
 | Order | Branch / PR | Conflicts with `main` | Work |
 |---|---|---|---|
-| 1 | `4.1-schema-layout` juju/juju#23907 | none at `c4dc482eb9` | Rebased, validated and pushed 2026-12-29; live QA passed 2026-12-30. Publish the corrected description, rerun one failed LXD job and answer eight bot suggestions. The independent harness and PoC Stage 2 take their layout from it. |
+| 1 | `4.1-schema-layout` juju/juju#23907 | none at `c4dc482eb9` | Rebased, validated and pushed 2026-12-29; live QA passed and the description was corrected 2026-12-30. Rerun one failed LXD job and answer eight bot suggestions. The independent harness and PoC Stage 2 take their layout from it. |
 | 2 | `4.2-raw-sql-placeholders` juju/juju#24054 | 7 files | Answer gfouillet's seven comments, then rebase. |
 | 3 | `4.2-crossmodel-secret-revisions` juju/juju#24161 | none | Evaluate the `offer_connection_uuid` finding. |
 | 4 | `4.1-application-exposure-scope` juju/juju#23723 | none | Repeat QA at the rebased head. |
