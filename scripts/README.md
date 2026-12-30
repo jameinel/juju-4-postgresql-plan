@@ -7,10 +7,11 @@
 ## D54 scenario
 
 `d54.sh` runs the scoped D54 correctness scenario on an existing Juju 4.2
-controller on the local LXD, with either backend. It deploys a cross-model relation with two
-consuming units, then checks the relation token, secret rotation with each
-unit's tracked revision, a controller restart, suspending, resuming and
-revoking secret access, and unforced teardown. It is not a benchmark.
+controller on the local LXD, with either backend. It deploys a cross-model
+relation with two consuming units, then checks the relation token, secret
+rotation with each unit's tracked revision, a controller restart, suspending,
+resuming and revoking secret access, and unforced teardown. It is not a
+benchmark.
 
 ```bash
 export D54_OUT="$(mktemp -d)"
@@ -56,7 +57,7 @@ Optionally add `--revision` followed by the controller agents' Juju source
 commit. Run `git rev-parse HEAD` in the source checkout used to build them.
 The script records the value as metadata; it does not verify the running build.
 
-## Setup
+### Setup
 
 For four models with four pairs each:
 
@@ -84,7 +85,7 @@ Keep the manifest and the printed setup output directory for later measurements
 and cleanup. They are private and may contain environment details; review them
 before sharing.
 
-## Workload
+### Workload
 
 Run the same load against either manifest; for example:
 
@@ -121,7 +122,7 @@ effect. Earlier paired results used a fixed number of reads per trial, so
 their write load ran for longer when reads were slower. Use the same
 duration for all arms of a new comparison.
 
-## Cleanup
+### Cleanup
 
 After inspecting the target and results, explicitly destroy the recorded
 workload models:

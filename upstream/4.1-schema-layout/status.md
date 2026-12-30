@@ -15,7 +15,8 @@ same day.
 |---|---|
 | Published head (juju/juju#23907) | `c4dc482eb9`, three commits, worktree clean |
 | Previous head | `4bdc264081`, kept locally as `4.1-schema-layout-before-20261229` |
-| Blockers | CI at the new head; eight unanswered Van Cleef suggestions (2026-12-04); no human reviewer requested |
+| Blockers | No human reviewer requested; two failed CI jobs (below); eight unanswered Van Cleef suggestions (2026-12-04) |
+| Description | [Corrected draft](pr-main.md) ready, **not published**; the live one has QA steps that no longer work on `main` |
 
 What changed in the rebase:
 
@@ -46,7 +47,31 @@ Validation at `c4dc482eb9`:
   `internal/database`.
 - `go generate ./domain/schema/...` left no changes. SQLFluff 3.0.7, `gci`,
   `go vet` and `git diff --check` passed.
-- Not run: `make pre-check`, live bootstrap, the full test suite.
+- Live QA passed on 2026-12-30, dqlite on local LXD, against the base
+  `a6056f4a692f`. Both builds bootstrapped, created a model and brought
+  `ubuntu-lite/0` to active. The schemas read from the running databases hold
+  the same 365 tables, 650 indexes, 400 triggers and 80 views. The only
+  difference is trailing whitespace in a `v_secret_permission` comment.
+- `go generate ./domain/schema/...` and `make rebuild-export` left no changes
+  and did not recreate the old directories.
+- Not run: `make pre-check`, the full test suite.
+
+CI at `c4dc482eb9` (run 52674125161, checked 2026-12-30): 24 jobs passed, 3
+were skipped and 3 failed.
+
+- "Export Version" fails because `main` lists `4.0.12` and the 4.0 branch
+  `4.0.18`. Other PRs fail the same way.
+- "Smoke / Deploy test (LXD, revision)" could not reach the API server:
+  "machine agent not yet present". `main` run 50100106429 failed the same way
+  on 2026-12-17. The cause is not established. The other three LXD deployment
+  jobs passed.
+- "Check Tests Passed" is the aggregate of the other two.
+
+The corrected description fetches the PR by number instead of pinning
+commits, builds and bootstraps the controller snap, adds the SSH key that
+`juju ssh` now needs, and reads the schemas through `jujud.db-repl`. Its
+commands were run in the QA above with an ed25519 client key; an older RSA
+client key was not tried.
 
 Reordering changes the 4.2 base-schema hash chains, so earlier 4.2
 prerelease databases cannot upgrade in place across the change.
@@ -216,5 +241,7 @@ directory (`schema-layout-*.log`). No PostgreSQL execution was claimed.
 
 ## Next actions
 
-1. Verify CI and functional QA on the rebased head and monitor review.
-2. After the combined change lands, reconcile dependent PostgreSQL work.
+1. With approval, publish the corrected description, rerun the failed LXD job
+   and request a human reviewer.
+2. Evaluate the eight Van Cleef suggestions with the user.
+3. After the combined change lands, reconcile dependent PostgreSQL work.
