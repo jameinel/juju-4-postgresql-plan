@@ -169,7 +169,7 @@ at handoff; the following inventory is not a second priority list.
 | [`4.2-postgresql-tests`](upstream/4.2-postgresql-tests/status.md) | Local head `6e06052e2f`, based on `main` at `28aeff9d70`. Conflicts in 7 files. Refresh after #23907. Translation (H3b), full-schema acceptance (H3c) and suite enablement (H4) are incomplete; see the [integration plan](upstream/4.1-postgresql-tests/integration-plan.md). |
 | [Empty-collection membership (X2)](upstream/sqlair-empty-in/status.md) | Planned as H3.1 of the PostgreSQL tests. Inventory can start independently. |
 | [`4.1-dummy-load-charm`](upstream/4.1-dummy-load-charm/status.md) | Validated live and published to Charmhub edge. PR deferred while the charm is used for load tests. |
-| [`4.1-secret-latest-revision`](upstream/4.1-secret-latest-revision/status.md) (U19) | Unclaimed. Implemented in the PoC. Start after #24161. |
+| [`4.1-secret-latest-revision`](upstream/4.1-secret-latest-revision/status.md) (U19) | Claimed 2026-12-30 on `main`. The user waived the wait for #24161, which edits neither production file. |
 | [`dqlite-returning-errors`](upstream/dqlite-returning-errors/status.md) | Blocked: SQLAir loses a SQLite row-iteration error. |
 | [`4.1-dqlite-ha-teardown`](upstream/4.1-dqlite-ha-teardown/status.md) | Reproduction only. Monitor juju/juju#24100; a fix is a separate decision. |
 | [`sqlair-placeholder-style`](upstream/sqlair-placeholder-style/status.md) | Comparison branch linked from canonical/sqlair#195. No PR planned. |
@@ -188,11 +188,14 @@ existing branch is unowned; confirm before takeover.
 
 | Task record | Owner session |
 |---|---|
+| [`4.2-x16-user-last-login`](upstream/4.2-x16-user-last-login/status.md) | `d65bd220-d2c4-44f8-9b84-144fe6df7ee7` (2026-12-30) |
+| [`4.2-x29-joins`](upstream/4.2-x29-joins/status.md) | `a2438492-5ce9-4c6d-9b62-572dc083652c` (2026-12-30) |
 | [`4.2-raw-sql-placeholders`](upstream/4.2-raw-sql-placeholders/status.md) | A session the user started on 2026-12-30 to answer the review; was `232d3a7c-b42f-4cb3-96e6-cebc7a0ecd73` |
+| [`4.1-secret-latest-revision`](upstream/4.1-secret-latest-revision/status.md) | `e1a9f932-9fea-41ef-85dd-999226721f89` (user-directed, 2026-12-30) |
 | [`4.1-schema-layout`](upstream/4.1-schema-layout/status.md) | Going to a separate session (user, 2026-12-30); was `da709086-878a-463e-988a-dd325a2f386f`, then the 4.2 move session |
 | [`4.1-storage-filesystem-attachment-row`](upstream/4.1-storage-filesystem-attachment-row/status.md) | `fc0b395c-35d9-4277-ba1d-3bc4779db286` |
 | [`4.1-install-dependencies`](upstream/4.1-install-dependencies/status.md) | `07dde829-85a3-4c53-9fd0-e784ccd783db` |
-| [`4.2-postgresql-tests`](upstream/4.2-postgresql-tests/status.md) | `4b0c0c9d-3004-473a-8657-65da19cad31b` |
+| [`4.2-postgresql-tests`](upstream/4.2-postgresql-tests/status.md) | `62af6ae5-c490-4814-81cb-fc81265c7ff4` (user-directed, 2026-12-30); was `4b0c0c9d-3004-473a-8657-65da19cad31b` |
 | [`4.1-postgresql-tests-ci`](upstream/4.1-postgresql-tests-ci/status.md) | `0ec926e6-3858-4f43-bc9c-658024127e88` |
 | [`4.1-postgresql-tests-integration`](upstream/4.1-postgresql-tests-integration/status.md) | `0ec926e6-3858-4f43-bc9c-658024127e88` |
 | [`4.1-dqlite-ha-teardown`](upstream/4.1-dqlite-ha-teardown/status.md) | `f17415ed-fce5-4bac-9da3-7ad9704939a2` |
