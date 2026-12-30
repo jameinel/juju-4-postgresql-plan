@@ -1,8 +1,9 @@
 # Upstream candidates
 
-Findings that may become upstream work. They are not assignments: each needs
-an agreed scope, behavior contract and tests before it can be reserved in
-[UPSTREAM-PLAN.md](UPSTREAM-PLAN.md#breakout-claims). The
+This file owns finding details, not priority or assignments. The
+[breakout queue](UPSTREAM-PLAN.md#breakout-queue) identifies agreed scopes
+and open decisions. Unranked candidates need agreement on scope, behavior
+and tests before [reservation](UPSTREAM-PLAN.md#breakout-claims). The
 [acceptance contract](UPSTREAM-PLAN.md#purpose-and-sqlschema-acceptance)
 applies to every SQL and schema item.
 
@@ -18,19 +19,65 @@ Each of these is hidden in the PoC by a Stage 4 override, a generator rewrite
 or a PoC-only commit. Removing that override after the shared fix lands is
 the PoC integration owner's work, not part of the upstream change.
 
-Several of these files also move in juju/juju#23907. Agree the order before
-starting.
+Several files move in juju/juju#23907. Check the named objects on the
+current base, not just the historical paths or dialect IDs.
+
+### X29 joins without a predicate
+
+In `v_model_all`, use `LEFT JOIN controller AS ctrli ON TRUE`: a missing
+controller must leave the model visible with a NULL controller UUID. Use
+`CROSS JOIN` for the singleton model in `v_secret_permission` and
+`v_secret_owner`, and the singleton agent version in
+`v_machine_target_agent_version` and `v_unit_target_agent_version`. Check
+cardinality with the singleton absent and present. juju/juju#23695 fixed
+the storage detach query (X38), not these views.
+
+### X16 `v_user_last_login`
+
+Remove the bare `time` beside `MAX(time)` in the controller view. Preserve
+one latest timestamp per user, including ties across models, and the
+`time.Time` scan in `domain/access/state`. Check users with no login, distinct
+times and tied latest times. This is separate from the secret queries (U19)
+and the cloud certificate grouping fixed by juju/juju#23784.
+
+### Duplicate foreign key name
+
+On `application_remote_consumer`, rename only the `fk_offer_connection_uuid`
+that references `application`. Check for name consumers and verify that
+`offer_connection_uuid` still references **both** `application` and
+`offer_connection`. juju/juju#24161 edits the same file, not this constraint.
+
+### X31 constraint order
+
+`GetApplicationConstraints` promises insertion order. Propose explicit input
+positions for `constraint_tag`, `constraint_space` and `constraint_zone` in
+all writers and `v_application_constraint`. Preserve order through replacement,
+space deletion (gaps) and export/import. The 4.1 payload has no positions:
+agree whether to use the order received per constraint on legacy import.
+juju/juju#23692 addressed block commands, not these lists.
+
+### X25 `allocate_public_ip`
+
+The domain uses `*bool`, but SQLite `STRICT` rejects `BOOLEAN` and the
+export generator sees `INT` as `*int64`. Keep `STRICT`. Agree on the storage
+constraint and 4.2 representation together; preserve unset, false and true
+through normal reads, writes and import of released integer payloads.
+juju/juju#23690 changed `removal.force` in a non-`STRICT` table.
+
+### X8 unquoted `user`
+
+Quote the `user` table as `"user"` in schema DDL, state queries and tests,
+not string literals. Inventory the remaining sites, including the controller
+export fixture from juju/juju#23765. Propose review boundaries and coordinate
+overlap with the numbered placeholders in juju/juju#24054. Preserve query
+results and NULL handling; don't change placeholder style in this work.
+
+### Other schema candidates
 
 | Finding | Scope and next action |
 |---|---|
-| X29 joins without a predicate | Five views: `v_model_all`, `v_secret_permission`, `v_secret_owner`, `v_machine_target_agent_version`, `v_unit_target_agent_version`. Use explicit `CROSS JOIN`, as juju/juju#23695 did for X38. |
-| X16 `v_user_last_login` | Remove the bare column in `controller/sql/0019-model-last-login.sql`. The result must still scan as `time.Time` on dqlite. Verify the last-login read paths on SQLite and dqlite. |
-| Duplicate foreign key name | Rename one `fk_offer_connection_uuid` on `application_remote_consumer` in `model/sql/0034-cross-model-relation.sql`. Check that nothing refers to the name. |
-| X31 constraint order | `v_application_constraint` orders by implicit `rowid`, and `GetApplicationConstraints` documents insertion order. Add a sequence column to `constraint_tag`, `constraint_space` and `constraint_zone`, written from the input slice index, and order the view by it. Every writer deletes and reinserts the whole list; `network/state/space_remove.go` deletes single rows, which only leaves gaps. Check that export and import keep the order. Removes D17's PostgreSQL-only identity columns. |
-| X8 unquoted `user` | Quote `user` in state code, tests and schema DDL. Valid SQLite; removes the generator's quoting. Includes the fixture from juju/juju#23765. |
 | `BOOLEAN DEFAULT 0` | `flag.value` in `controller/sql/0016-flag.sql`; use `FALSE`. Also audit seed rows that write `0` or `1` to `BOOLEAN` columns. |
 | `STRFTIME` defaults (tentative, D56) | Eight `STRFTIME('%Y-%m-%d %H:%M:%f', 'NOW', 'utc')` defaults, including one new on `main` in `controller/sql/0032-openfga.sql`. `CURRENT_TIMESTAMP` is portable and matches the text `DATETIME('now', 'utc')` already writes, but drops milliseconds on SQLite. Decide before proposing. |
-| X25 `allocate_public_ip` | `INT` in a `STRICT` table. SQLite rejects `BOOLEAN` there, so a direct type change is not possible, and the user prefers to keep the existing `STRICT` tables. The export format decision was deferred; the PoC override stays. Resolve schema, export and import together. |
 
 ## Queries
 

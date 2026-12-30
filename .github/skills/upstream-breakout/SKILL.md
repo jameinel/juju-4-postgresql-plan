@@ -1,6 +1,6 @@
 ---
 name: upstream-breakout
-description: Select, claim, and implement an independent Juju upstream task in a dedicated worktree, then prepare its branch and PR for human review. Use for the next upstream breakout or to start a specific task from UPSTREAM-PLAN.md.
+description: Select the next prioritized upstream breakout or a named task, discuss any open scope, then claim agreed work and prepare the implementation and PR for human review.
 ---
 
 # Upstream breakout
@@ -8,8 +8,10 @@ description: Select, claim, and implement an independent Juju upstream task in a
 The planning repository is three directories above this skill's directory.
 Resolve its documents there even when the session runs from the parent
 directory containing the Juju worktrees. Read the planning `AGENTS.md`,
-`UPSTREAM-PLAN.md`, the selected `upstream/<branch>/status.md` and its full
-acceptance criteria, and the target repository's instructions.
+`UPSTREAM-PLAN.md` (especially **Breakout queue** and **Breakout claims**),
+`UPSTREAM-CANDIDATES.md` for scope, and the selected `upstream/<branch>/status.md`
+if one exists. Read the full acceptance criteria and target repository's
+instructions before implementation.
 Use [references/validation.md](references/validation.md) for validation
 and dispatch details. Consult `UPSTREAM-FIXES.md`, `UPSTREAM-DONE.md`, and PoC
 code only when needed for the assigned task.
@@ -21,18 +23,27 @@ the PostgreSQL PoC is evidence, not a required design or runtime dependency.
 
 ## Select and reserve work
 
-1. If the user names a task, use it only if it is available and its
-   prerequisites are met. Otherwise find the highest-priority ready,
-   unclaimed item. Consider open reviews and existing implementations; do
-   not recreate them or start a task whose behavior or dependencies are
-   unresolved. Check whether the prescribed approach leaves the underlying
-   SQL/schema problem intact, including instructions to avoid schema changes
-   or preserve a mismatched representation. When priority, scope, behavior or
-   that conflict requires a decision, explain the evidence and ask the user
-   before choosing or implementing; do not silently expand the task.
+1. Honor a named task; if unavailable, explain why rather than silently
+   substituting another. Otherwise follow **Breakout queue** in rank order,
+   not the order of PRs, branch records or candidates. Skip claimed, blocked,
+   superseded or completed work. Check the specific objects and behavior
+   against current code and PRs: a shared dialect ID does not mean the same
+   fix. Use the queue's exact finding ID (where present) and title when
+   describing the choice, and say why it comes next.
+
+   - **Ready:** confirm the linked scope, prerequisites and regression cases.
+   - **Needs decision:** take up the discussion now, not a lower-ranked
+     implementation. Present the evidence, recommend a bounded scope and
+     tests, and ask the user to settle the open question. Wait for agreement
+     before claiming, creating a worktree or writing code.
+   - If no ranked item is available, recommend the best remaining unclaimed
+     work from the plan and candidates for scoping. Ask before proceeding.
+
+   Stop and ask if the proposed approach would mask the root cause, leave a
+   mismatched representation intact, or require a scope change.
 2. Coordinate an exclusive reservation window with the coordinator. Re-read
-   the index, claim table and task record; confirm the candidate has not
-   been claimed, started or superseded. Record the task link and owner/session
+   the queue, claims, linked scope and any task record; confirm the candidate
+   has not been claimed, started or superseded. Record the task link and owner/session
    in the claim table before creating the worktree. Create its branch/task
    directory and `status.md` if needed; record scope, prerequisites, approved
    behavior and acceptance there. A candidate needing design agreement is

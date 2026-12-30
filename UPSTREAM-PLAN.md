@@ -9,7 +9,8 @@ no permission to take over another owner's worktree.
 | Need | Document |
 |---|---|
 | Order of the move to 4.2 | [MIGRATION-4.2.md](MIGRATION-4.2.md) |
-| Findings not yet scoped | [UPSTREAM-CANDIDATES.md](UPSTREAM-CANDIDATES.md) |
+| Next independent breakout | [Priority queue](#breakout-queue) and [claims](#breakout-claims) |
+| Finding details and unranked candidates | [UPSTREAM-CANDIDATES.md](UPSTREAM-CANDIDATES.md) |
 | Finding IDs and PoC provenance | [UPSTREAM-FIXES.md](UPSTREAM-FIXES.md) |
 | Landed work | [UPSTREAM-DONE.md](UPSTREAM-DONE.md) |
 | PostgreSQL PoC | [PLAN.md](PLAN.md) |
@@ -137,6 +138,30 @@ reservation.
 - **Released export format.** The 4.1 export types do not change. Schema
   changes convert data in the 4.1-to-4.2 transform.
 
+## Breakout queue
+
+Priority for new work on `main` (2026-12-30), not merge order. Start with
+the first unclaimed, unblocked row, **even if the next step is a discussion**.
+**Ready** means the linked scope is agreed. **Needs decision** means propose
+an answer and ask before reserving. **Blocked** means wait for the named
+prerequisite. [Claims](#breakout-claims) take precedence over this snapshot.
+
+| Rank | Finding and scope | State | Why now / next step |
+|---|---|---|---|
+| 1 | [X29 joins without a predicate](UPSTREAM-CANDIDATES.md#x29-joins-without-a-predicate) | Ready | Five views prevent schema loading. Preserve the one outer join. |
+| 2 | [X16 `v_user_last_login`](UPSTREAM-CANDIDATES.md#x16-v_user_last_login) | Ready | Unblock the controller schema without losing timestamp typing or duplicating users. |
+| 3 | [Duplicate foreign key name](UPSTREAM-CANDIDATES.md#duplicate-foreign-key-name) | Ready | Small model schema fix; retain both foreign keys. |
+| 4 | [X31 constraint order](UPSTREAM-CANDIDATES.md#x31-constraint-order) | Needs decision | Remove the model view's implicit `rowid` dependency. How should imports handle old payloads without positions? |
+| 5 | [X25 `allocate_public_ip`](UPSTREAM-CANDIDATES.md#x25-allocate_public_ip) | Needs decision | Agree on nullable Boolean storage and export compatibility while retaining SQLite `STRICT`. |
+| 6 | [X8 unquoted `user`](UPSTREAM-CANDIDATES.md#x8-unquoted-user) | Needs decision | Broad query coverage. Agree how to split DDL, production queries and fixtures around juju/juju#24054. |
+
+These can proceed alongside the independent harness. The first four address
+schema loading without PoC overrides; X25 concerns data fidelity and X8
+affects many queries. See the [harness record](upstream/4.2-postgresql-tests/status.md).
+Coordinate overlapping file moves with juju/juju#23907; use stock `main`,
+not the layout PR or the PoC as a base. The coordinator updates this queue
+at handoff; the following inventory is not a second priority list.
+
 ## Work without a pull request
 
 | Task | State and next action |
@@ -223,5 +248,6 @@ lists what the 4.2 PoC takes from upstream and what it still carries.
 ## Dispatch
 
 Use the [upstream-breakout skill](.github/skills/upstream-breakout/SKILL.md)
-to select and reserve work. Daily summaries refresh this dashboard; branch
-workers maintain only their own records and review artifacts.
+to select from the [queue](#breakout-queue) and agree any open scope before
+reservation. Daily summaries refresh this dashboard; branch workers maintain
+only their own records and review artifacts.
