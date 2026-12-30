@@ -5,9 +5,9 @@
 Branch `pg-poc-4.2/09-bootstrap` at `0361fde892`, two commits on
 `pg-poc-4.2/08-dbaccessor`. They set the client, agent and snap versions to
 `4.2-beta99` so PoC builds are easy to recognize. The first commit
-(`90f89f0c7c`) was pushed on 2026-12-29. The second is local: it fixes the
-snap versions, which the first left at `4.2-beta1`, so bootstrap refused the
-snap.
+(`90f89f0c7c`) was pushed on 2026-12-29 and the second on 2026-12-30. The
+second fixes the snap versions, which the first left at `4.2-beta1`, so
+bootstrap refused the snap.
 
 **Bootstrap and the scoped D54 scenario passed on both backends on
 2026-12-30**, at `0361fde892`. Benchmarks have not been run on 4.2; the

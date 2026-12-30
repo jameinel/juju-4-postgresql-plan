@@ -136,7 +136,7 @@ Built on `main` at `a6056f4a692f`, in `.worktrees/postgresql-poc`. Pushed to
 | 08-dbaccessor | `6c1e2b42c9` | Affected SQLite packages with `-race`; with Stage 9 |
 | 09-bootstrap | `0361fde892` | Bootstrap and D54 on both backends. Full sweeps at `90f89f0c7c`, its parent; see [Stage 6](stages/06-test-harness.md#on-42). |
 
-`0361fde892` is local; the pushed tip is `90f89f0c7c`. It fixes the snap
+`0361fde892` was pushed on 2026-12-30. It fixes the snap
 versions so that bootstrap accepts the local snap, and changes nothing else.
 
 Not run on 4.2: `make pre-check`.
