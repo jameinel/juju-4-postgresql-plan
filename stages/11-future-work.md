@@ -4,8 +4,7 @@ Do not implement these opportunistically while making the PoC functional.
 Record new evidence against the relevant item; a future task needs scope
 and acceptance criteria first.
 
-- PostgreSQL model import/export (D40): X21 FK deferral, modelimport
-  backend-specific test SQL, and the `allocate_public_ip` export-type gap.
+- [Model migration between dqlite and PostgreSQL](#11-model-migration) (D40).
   Shared 4.1 fixes still require upstream import/export regression tests.
 - Inception: a dqlite controller deploys PostgreSQL, then migrates via
   model export/import or a schema-aware copy.
@@ -66,6 +65,81 @@ and acceptance criteria first.
 
 U11 cross-model secrets is not deferred: its dedicated task gates the
 functional milestone. Upstream 4.1 fix extraction is ongoing, not Stage 11.
+
+## 11-model-migration
+
+**Proposed, 2026-12-30.** D40 still defers implementation. Move one workload
+model between two fresh controllers with `juju migrate`, not a controller
+database in place (D51). Start with the same 4.2 PoC build on both sides to
+isolate backend differences from Juju version changes.
+
+### What already exists
+
+The source still drives migration. In 3.6 (`edd1441dc2ef`),
+`internal/worker/migrationmaster/worker.go:transferModel` called `Export`
+and sent a serialized model description to the target's `Import`. Both
+4.1 (`fe1be69516`) and 4.2 (`a6056f4a692f`) already use this newer path:
+
+1. The source calls `ExportService.Export` in
+   `internal/worker/migrationmaster/envelope.go:assembleEnvelope` and sends
+   versioned model rows and controller information via `ImportV2`. It does
+   not send a SQL dump or choose the target's insert order.
+2. On the target, `apiserver/facades/controller/migrationtarget/migrationtarget.go`
+   (`APIV8.importGuard`) decodes and transforms the payload before writing.
+   `domain/modelimport/registered.go` on 4.2 adds the 4.1.0 to 4.2.0 step.
+   This deals with Juju versions, not differences between database engines.
+3. `internal/migration/migration.go:ImportModel` applies controller data,
+   remaps secret backend references and calls the generated model importer.
+   Reuse the existing binary transfer, activation and abort paths. A fix to
+   target insert order does not require a new source or wire format.
+
+In the [4.1 experiment](09-bootstrap.md#dqlite-d54-and-cross-controller-continuation-2026-12-05)
+both dry runs passed. Import into PostgreSQL failed on the SQLite `PRAGMA`;
+the source recovered and the target schema was removed. A different model
+moved to dqlite and propagated secret changes, but relation status was
+inconsistent. This was not a round trip. No live 4.2 migration was run.
+
+### Proposed work and gates
+
+1. **Generate parent-first inserts (X21).** Assume the schema ordering in
+   [juju/juju#23907](https://github.com/juju/juju/pull/23907), already in
+   the PoC. It orders definitions, not imports: `generate/modelimport/main.go`
+   sorts table names alphabetically, so `provider_space` precedes `space`.
+   On `0361fde892`, SQLite metadata and the generated PostgreSQL DDL agreed
+   on all 337 foreign key child/parent pairs counting multiplicity. Among
+   245 generated insert targets, 111 distinct pairs were child-first, with
+   no cycles or self-references. Schema creation order satisfied every key.
+   Derive a deterministic order from the generator's in-memory schema,
+   verify dependencies including target-owned parents, and fail generation
+   on cycles or self-references pending an explicit design. Remove the
+   `PRAGMA` from `generate/modelimport/import.tmpl` only with that guarantee.
+   Keep one transaction and immediate checks on both backends. Prove a
+   missing parent rolls back earlier inserts. No need to change PostgreSQL
+   foreign keys to `DEFERRABLE` for the observed graph.
+2. **Scope `allocate_public_ip` separately upstream (X25).** The domain
+   uses `*bool`, but the SQLite `STRICT` table uses `INT`, the generated
+   4.1 and 4.2 payloads use `*int64`, and the PoC uses PostgreSQL `BOOLEAN`.
+   Keep `STRICT` (it rejects `BOOLEAN`); agree the stored and exported
+   representations before changing either. Preserve unset, false and true
+   through reads, writes and legacy payloads. Verify on SQLite and real
+   dqlite independently of migration, then reconcile the PoC override and
+   check both transfer directions. See [schema candidates X25 and X31](../UPSTREAM-CANDIDATES.md#schema).
+3. **Check fidelity before claiming compatibility.** Exercise ordered tags,
+   spaces and zones (X31); table ordering does not preserve row order.
+   Check that importing `schema` rows with `ON CONFLICT DO NOTHING` leaves
+   the target's own patch history intact after restart. These are risks to
+   verify, not observed migration failures. Port SQLite-only `typeof()`
+   assertions and trigger fixtures without dropping failure coverage in
+   `domain/modelimport/...` and `internal/migration`; run those and
+   `domain/export/...` on both backends.
+4. **Migrate the same populated model dqlite to PostgreSQL and back.**
+   At each hop verify UUID, agent reconnection, workload and storage,
+   constraints, offers and relation status, and secret rotation and
+   revocation. Add a unit and change configuration to prove new writes
+   work. Verify source cleanup. Force a pre-activation failure, check the
+   source remains usable and target claim and schema disappear, then retry
+   the same UUID. Separately exercise a stock 4.1 dqlite source into 4.2
+   PostgreSQL to cover the existing version transform, not a downgrade.
 
 ## 11-postgresql-connection-scaling
 

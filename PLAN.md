@@ -97,9 +97,11 @@ dqlite under
 | Juju controller HA | Three Juju controllers share one writable PostgreSQL primary; controller loss/rejoin preserves operation. | 10 |
 
 The first comparison precedes HA (D39). Read-replica routing and PostgreSQL
-primary failover are not part of Stage 10. PostgreSQL model import/export is
-deferred (D40); shared fixes must still preserve upstream import/export
-compatibility.
+primary failover are not part of Stage 10. [Model migration between dqlite
+and PostgreSQL](stages/11-future-work.md#11-model-migration) remains deferred
+(D40). The proposal reuses Juju's versioned export and target-side importer;
+it does not convert a controller in place. Shared fixes must still preserve
+upstream import/export compatibility.
 
 Portability findings and upstream fixes are continuing deliverables, not a
 final stage. Record unfixed findings as well as fixes. D42 defines the Stage 8
@@ -146,9 +148,12 @@ The current 4.1 tips have had no full sweep.
 
 Two cross-controller results from 2026-12-05 are
 [still open](stages/09-bootstrap.md#dqlite-d54-and-cross-controller-continuation-2026-12-05):
-migrating a model from dqlite into PostgreSQL fails on a SQLite `PRAGMA` in
-the model importer (deferred with import/export, D40), and a dqlite offer
-reported no active connections although its PostgreSQL consumers were healthy.
+migrating a model from dqlite into PostgreSQL failed on a SQLite `PRAGMA` in
+the model importer, and a dqlite offer reported no active connections although
+its PostgreSQL consumers were healthy. A different model migrated in the
+reverse direction. The [4.2 proposal](stages/11-future-work.md#11-model-migration)
+separates parent-first inserts from the `allocate_public_ip` upstream
+candidate and calls for a round trip of the same model.
 
 ### Next
 
