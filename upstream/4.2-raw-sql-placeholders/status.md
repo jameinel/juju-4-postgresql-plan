@@ -6,6 +6,34 @@
 
 ## Current state and next actions
 
+On 2026-12-30, gfouillet's 2026-12-15 review (seven inline threads) was
+addressed. With the user's approval, the branch was pushed, the
+[PR description](pr.md) updated and the
+[replies](reply-gfouillet-2026-12-30.md) posted in all seven threads; each was
+verified. The threads were left unresolved. The remote and PR head is
+`44216d4fb0828151b784274d99313200e90c689a`, following merge
+`eebaa9998aef61fd92fa473711c0218042d13899` of `main` at
+`a6056f4a692fe1b51e7559741cb4a49fe32ff2a1`.
+
+User decisions: ban parameters in multi-statement queries instead of
+counting per statement; report parameter names other than `$N`; fix the
+`tests/tmp.*`, sibling-constant and aliased `MakePatch` findings; decline
+local receivers and `*sql.Stmt`, documenting both; merge rather than rebase.
+
+The merge numbered 259 anonymous parameters in 19 files, plus four queries in
+a test table that the checker cannot see. The 14 merged package paths passed
+with `-race -count=1` on SQLite and real dqlite 1.18.8. The
+crossmodelrelations, checker and benchmark packages passed on SQLite. The
+full-tree checker, scoped golangci-lint, txncheck, gci and `git diff --check`
+passed. `STATIC_ANALYSIS=1 make pre-check` passed with `govulncheck` hidden
+from `PATH` because of its memory use. It needed
+`GOROOT="$(go env GOROOT)"`: without it, `go-licenses` reports missing module
+information for standard-library packages, which explains the earlier
+licence-check failure. Stress and functional controller QA were not run. The
+LXD smoke deploy failure on the previous head was not diagnosed.
+
+Next: check CI on the new head and await gfouillet's re-review.
+
 On 2026-12-11, `main` advanced again after the approved push. Local merge
 `161647626a8d6d51f0a5da2482ce50ddfc27863f` integrates
 `f6c2211c82913b83d22c6842d6a928542215c649`, resolves recovery test

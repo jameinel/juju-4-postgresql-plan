@@ -14,11 +14,24 @@ in the dqlite benchmark.
 Run a lightweight static check alongside txncheck. It checks statically
 resolvable queries at database/sql sinks, schema patches, and inferred
 package-local forwarding helpers, including helpers promoted through
-same-package embedded types. It reports anonymous and out-of-order parameters
-and, where bind forwarding is known, mismatched argument counts for queries
-containing `$N`. Dynamic queries and indirect callers may be missed; the
-checker is not a full SQL dialect parser. Sink selection is syntactic, so
-unrelated methods with database-style names can produce false positives.
+same-package embedded types. Queries may be constants from any file in the
+package. It reports anonymous and out-of-order parameters, SQLite parameter
+names other than `$N` (such as `:name` and `$1a`) and, where bind forwarding
+is known, mismatched argument counts for queries containing `$N`.
+
+The checker also rejects parameters in a query containing several statements.
+SQLite and dqlite restart numbering for each statement and give it the next
+unused arguments, so in `INSERT ... ($1); INSERT ... ($1)` the two `$1`s are
+different values. If arguments run out, dqlite binds NULL without an error.
+pgx rejects such batches by default, and its simple protocol gives `$1` the
+same value throughout. Use a separate call for each statement. Batches without
+parameters are still accepted.
+
+Dynamic queries, indirect callers and promoted helpers called on local
+variables may be missed; the checker is not a full SQL dialect parser. Sink
+selection is syntactic, so unrelated methods with database-style names,
+including `sql.Stmt.Exec`, can produce false positives. A
+`// sqlplaceholdercheck:ignore <reason>` comment suppresses a finding.
 `Prepare` and `PrepareContext` are checked only at their database/sql
 argument counts.
 
@@ -112,7 +125,17 @@ go run ./scripts/sqlplaceholdercheck "$qa_dir/query.go"
 ```
 
 Expect a nonzero exit and a finding that two distinct parameters have only
-one bind argument. Replace it with a valid query and ordinary non-SQL text:
+one bind argument. Replace it with a parameterized batch and an unsupported
+parameter name:
+
+```sh
+printf 'package sample\nimport "database/sql"\nfunc f(db *sql.DB) {\n\tdb.Exec("INSERT INTO t VALUES ($1); INSERT INTO t VALUES ($1)", 11, 22)\n\tdb.Exec("SELECT :name, $1", 1, 2)\n}\n' > "$qa_dir/query.go"
+go run ./scripts/sqlplaceholdercheck "$qa_dir/query.go"
+```
+
+Expect a nonzero exit, a finding for multiple statements with parameters on
+line 4, and a finding for the unsupported parameter `:name` on line 5. Replace
+it with a valid query and ordinary non-SQL text:
 
 ```sh
 printf 'package sample\nimport ("database/sql"; "fmt")\nfunc f(db *sql.DB) { db.Exec("SELECT $1, $2", 1, 2); fmt.Println("Select a cloud?") }\n' > "$qa_dir/query.go"
@@ -132,7 +155,8 @@ rmdir "$qa_dir"
 ## Documentation changes
 
 The checker package documentation explains raw parameter numbering, SQLite's
-binding order, supported ignore directives, and analysis limitations. Nested
+binding order, the multi-statement rule, supported ignore directives, and
+analysis limitations. Nested
 checker-specific agent guidance records maintenance rules.
 
 ## Links
