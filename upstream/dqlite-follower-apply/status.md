@@ -1,6 +1,6 @@
 # dqlite-follower-apply
 
-## Current state (2026-12-19 UTC)
+## Current state (2026-12-30 UTC)
 
 - Owner/session: `70849323-c253-4da2-ab1c-4bc3dd8d7378`, continuing the
   user-directed canonical/dqlite breakout from session
@@ -14,6 +14,8 @@
 - Base: `15a911c0c43cff9cf6c915d292243e08c3eeef95` (observed 2026-12-18)
 - Published and local head: `04e4416d71ceb487667af9335b483b115e5ce0e2`
   (coverage tests; pushed 2026-12-19 UTC)
+- Upstream `main` remains at `15a911c`; the branch is four commits ahead
+  and none behind as of 2026-12-30.
 - Issue: [canonical/dqlite#939](https://github.com/canonical/dqlite/issues/939),
   filed 2026-12-18T17:22Z by @jameinel with approval. Body is
   [issue.md](issue.md) from "## Summary" on, with paragraphs unwrapped
@@ -21,10 +23,16 @@
   maintainer response yet.
 - PR: [canonical/dqlite#940](https://github.com/canonical/dqlite/pull/940);
   the local [description](pr.md) matches the published body.
-- Coverage: Codecov reported 90.93% patch coverage and a missing base
-  report for `b9570f5`. The pushed follow-up adds tests for URI-alias
-  allocation failure and failed checkpoint opens; the new report is pending.
-  See the unpublished [reply-coverage.md](reply-coverage.md).
+- Review: no human reviews or inline threads as of 2026-12-30; GitHub
+  reports review required. Codecov reports 92.93% patch coverage, 33
+  missing lines, and a missing base report on `04e4416`. Both Codecov
+  checks pass. The [coverage response](https://github.com/canonical/dqlite/pull/940#issuecomment-8234831140)
+  was published and verified on 2026-12-30; its local text is
+  [reply-coverage.md](reply-coverage.md).
+- CI: the Ubuntu 24.04 GCC job failed at its test step on `04e4416`; its
+  job log returned no content when checked on 2026-12-23, so the failing
+  test and cause are unknown. All other reported checks passed. GitHub
+  reports the PR as blocked.
 - Crash: a single-voter Juju workload using the patched agent exited with
   SIGSEGV on 2026-12-19 at 00:37:31 UTC. There was no traceback or
   recoverable crash report in the checked locations. Checkpoint warnings
@@ -53,10 +61,9 @@
   passed in the normal build; changed-line formatting, spelling and diff
   whitespace checks passed. Full-suite rerun was deferred because another
   benchmark was active on the shared host.
-- Next actions: check CI and coverage on `04e4416`, obtain human review, and
-  follow up on canonical/dqlite#941 separately. Investigate the crash with
-  an agreed capture strategy. Obtain separate approval before publishing
-  any response.
+- Next actions: investigate or rerun the failed CI job, obtain human review,
+  and follow up on canonical/dqlite#941 separately. Investigate the crash
+  with an agreed capture strategy.
 
 ## Scope
 
