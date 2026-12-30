@@ -9,8 +9,9 @@ and acceptance criteria first.
   Shared 4.1 fixes still require upstream import/export regression tests.
 - Inception: a dqlite controller deploys PostgreSQL, then migrates via
   model export/import or a schema-aware copy.
-- Controller-charm relation, secret-backed credentials and rotation.
-  The current connection-source seam (N2) is required, not deferred.
+- [Controller-charm relation](#11-controller-relation), secret-backed
+  credentials and rotation. The current connection-source seam (N2) is
+  required, not deferred.
 - Restore onto existing PostgreSQL schemas (D23).
 - Automatic controller teardown cleanup: remove the controller's persistent
   namespaces so a fresh bootstrap can reuse the database without a collision.
@@ -132,10 +133,99 @@ also improved with last-login recording enabled.
   target, how to report progress and errors, and how to avoid duplicate
   maintenance across HA controllers.
 
+## 11-controller-relation
+
+Status: long-term direction from the user, 2026-12-30. Not designed or
+scheduled.
+
+The controller should get its database from a relation on the
+`juju-controller` charm, instead of from `db-url` at bootstrap. Removing the
+relation should then lead to the database being cleaned up. The charm already
+takes object storage this way, through its optional `s3-backend` endpoint
+(`juju/juju-controller` `f1b888ba5c`); it has no database endpoint yet.
+
+**Removing the relation does not delete data today**, by design; see
+[below](#what-the-postgresql-charm-does-with-old-data). That protects against
+an accidental `remove-relation`, but cleanup needs a separate, deliberate
+step.
+
+To settle before designing it:
+
+- **Who drops the schemas.** Either Juju does, before it loses its
+  credentials, or the PostgreSQL charm does on an explicit request.
+- **How deleting differs from detaching.** Removing the relation from a live
+  controller should not silently destroy its data.
+- **Whether `destroy-controller` runs the relation hooks at all.** It ends
+  with the client deleting the controller's machine, so the charm may never
+  see `relation-broken`.
+- **How the first bootstrap gets a database.** The relation can only exist
+  once a controller is running. The inception item above is one answer.
+- **Reusing the database.** Bootstrap refuses existing schemas (D23), so data
+  left by an earlier relation blocks it.
+
+### What the PostgreSQL charm does with old data
+
+Checked on 2026-12-30 in the published
+[Charmed PostgreSQL 16 docs](https://canonical-charmed-postgresql-single-kernel.readthedocs-hosted.com/16/)
+and in the source: `canonical/postgresql-operator` `16/edge` at `38b3d6a1df`
+and `canonical/postgresql-single-kernel-library` `16/edge` at `473f9f2e6b`.
+None of it was tried on our server.
+
+**The charm has no mechanism for deleting a database.** No action, config
+option or relation field does it, and the source contains no `DROP DATABASE`
+or `DROP SCHEMA`. Keeping the data is documented:
+
+- [Users](https://canonical-charmed-postgresql-single-kernel.readthedocs-hosted.com/16/explanation/users/):
+  removing the relation removes the user, but "DB data stays in place and can
+  be reused on re-created relations (using new user credentials)".
+- The [tutorial](https://canonical-charmed-postgresql-single-kernel.readthedocs-hosted.com/16/tutorial/)
+  removes and recreates a relation to show that the data is still there. An
+  integration test in the library checks the same thing.
+
+Reuse works because of who owns what
+([roles](https://canonical-charmed-postgresql-single-kernel.readthedocs-hosted.com/16/explanation/roles/)).
+The relation's user is switched at login to `charmed_<database>_owner`, which
+owns every object in the database and outlives the relation. A new relation
+asking for the same `database-name` gets the existing database and the same
+owner role. The database itself belongs to `charmed_databases_owner`, so a
+normal relation user can drop its schemas but not the database.
+
+That leaves these ways to clean up:
+
+| Way | Who can do it | Notes |
+|---|---|---|
+| Drop the `juju_*` schemas | Any relation user for that database | What `drop-juju-schemas.py` does. Works after the original relation has gone: relate `data-integrator` with the same `database-name` for new credentials. |
+| `DROP DATABASE` in `psql` | The `operator` user on the PostgreSQL unit | The tutorial does this for a sample database. It fails while anyone is connected. A new relation should then create the database again, from reading the code. |
+| Remove the PostgreSQL application and its storage | The Juju admin of that model | Deletes every database on the server, so only for a dedicated one. |
+
+For the relation design, this means:
+
+- Juju can clean up after itself by dropping its schemas before the relation
+  goes, with no change to the PostgreSQL charm. The empty database stays.
+- Removing the database too needs a new feature in the charm. No existing
+  request for one turned up in a brief issue search.
+- Never drop the `public` schema. The charm keeps a role setup function
+  there, and without it every later relation to that database fails
+  (canonical/postgresql-operator#1749, open). `drop-juju-schemas.py` leaves
+  it alone.
+- Close Juju's connections before removing the relation.
+  canonical/postgresql-operator#2098 (open) reports the charm's
+  `relation-broken` hook hanging behind an open transaction. The report is
+  about a superuser client that owned its own tables. Juju's tables belong
+  to the owner role, so it may not be affected.
+
 ## 11-controller-teardown
 
-Status: desired future work, recorded 2026-11-12 UTC. Not required for the
-PoC while the explicit cleanup script remains available.
+Status: desired future work, recorded 2026-11-12 UTC, and seen again on 4.2
+on 2026-12-30. Not required for the PoC while the explicit cleanup script
+remains available. The [controller relation](#11-controller-relation) is
+expected to own this in the long run, so do not build a separate mechanism
+into `destroy-controller` for the PoC.
+
+Destroying a model drops its schema. The two controller-owned schemas stay
+because the database worker refuses to delete the controller's own namespace
+(`internal/worker/dbaccessor/pgworker.go`), and nothing is left running to do
+it once the client deletes the machine.
 
 Controller teardown, for example `destroy-controller`, should remove all
 collections/namespaces belonging to that controller, including its

@@ -8,13 +8,14 @@
 
 On 2026-12-29, the session coordinating the
 [4.2 move](../../MIGRATION-4.2.md) rebased the branch onto upstream `main` at
-`a6056f4a692f` with the user's approval. The rebase is **local and unpushed**.
+`a6056f4a692f` with the user's approval, and pushed it to juju/juju#23907 the
+same day.
 
 | | |
 |---|---|
-| Local head | `c4dc482eb9`, three commits, worktree clean |
-| Published head (juju/juju#23907) | `4bdc264081`, also kept locally as `4.1-schema-layout-before-20261229` |
-| Blockers | Push approval; eight unanswered Van Cleef suggestions (2026-12-04); no human reviewer requested |
+| Published head (juju/juju#23907) | `c4dc482eb9`, three commits, worktree clean |
+| Previous head | `4bdc264081`, kept locally as `4.1-schema-layout-before-20261229` |
+| Blockers | CI at the new head; eight unanswered Van Cleef suggestions (2026-12-04); no human reviewer requested |
 
 What changed in the rebase:
 

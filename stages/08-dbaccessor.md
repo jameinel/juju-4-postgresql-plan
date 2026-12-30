@@ -3,7 +3,7 @@
 ## On 4.2
 
 Branch `pg-poc-4.2/08-dbaccessor` at `6c1e2b42c9`, 17 commits on
-`pg-poc-4.2/07-config`. Done locally on 2026-12-29; not pushed. The approved
+`pg-poc-4.2/07-config`. Built and pushed on 2026-12-29. The approved
 lifecycle contract below still applies. Only the wiring moved.
 
 - The wiring is in `cmd/jujud`, which runs the database workers on `main`.
@@ -25,8 +25,9 @@ Tested at the Stage 9 tip, which adds only the version string: the database,
 accessor, upgrade and bootstrap packages pass on real dqlite with `-race` and
 on PostgreSQL, as part of the [full sweeps](06-test-harness.md#on-42). The
 bootstrap tests seed a complete controller database
-on PostgreSQL for both machine and Kubernetes controllers. No live controller
-has been bootstrapped on 4.2.
+on PostgreSQL for both machine and Kubernetes controllers. A live controller
+was bootstrapped and exercised on both backends on 2026-12-30; see
+[Stage 9](09-bootstrap.md#on-42).
 
 Known gaps:
 
@@ -36,6 +37,8 @@ Known gaps:
 | `main`'s `dqlite-config-updater` runs on every controller | From reading the code: changing `query-tracing-*` or `dqlite-busy-timeout` restarts the controller with no useful effect. Not tested. |
 | `cmd/jujud/agent/recover.go` (`recover-state`) always restores into dqlite | It does not check the backend, so running it would restore into the wrong database. Out of scope (D40), but unguarded. |
 | Controllers added later do not receive the backend settings | A missing backend means dqlite, so a joining controller would start its own dqlite database. [Stage 10](10-ha.md#joining-on-42-main) must fix this before any HA run. |
+| `destroy-controller` leaves the controller's two schemas in place | The next bootstrap on that database refuses to start until the cleanup script is run. Long term, the [controller relation](11-future-work.md#11-controller-relation) should own this. |
+| `jujud.db-repl` hangs after its banner | Seen on 2026-12-30. The REPL is out of scope, but it should refuse clearly. |
 
 Everything below was written for the 4.1 stack. Paths under `cmd/jujuagentd`
 are now under `cmd/jujud`, and `agent.conf` is now `runtime.conf`.

@@ -58,8 +58,8 @@ is diagnostic context, not a command to repeat blindly.
 
 ### Differences on `main` (4.2)
 
-Read from `main` at `a6056f4a69`. Only the dqlite test run below has been
-tried on this host.
+Read from `main` at `a6056f4a69`. The dqlite test run and the snap build and
+bootstrap below have been done on this host.
 
 - **dqlite tests** link the host's `libdqlite` instead of a bundled static
   build. There is no `scripts/dqlite`, `_deps` or `musl-gcc`. The
@@ -70,13 +70,18 @@ tried on this host.
   before running it.
 - **The controller is a separate binary and snap.** `cmd/jujud` runs the
   controller and database workers; `cmd/jujuagentd` is only the machine
-  agent. `make jujud-snap-build` builds the snap and needs `snapcraft` and
-  LXD; `snapcraft` is not installed on this host. Later runs patch only the
-  `jujud` binary into the existing snap, so run `make jujud-snap-clean` first
-  when the bundled libraries change.
-- **Bootstrap** of a locally built controller uses `--build-snap`. Building
-  the client and agent alone, as described above, does not deliver a modified
-  controller.
+  agent. `make jujud-snap-build` builds the snap with `snapcraft` and LXD,
+  both installed here. Later runs patch only the `jujud` binary into the
+  existing snap, so run `make jujud-snap-clean` first when the bundled
+  libraries change.
+- **Bootstrap** of a locally built controller needs that snap: use
+  `--build-snap`, or build it first and pass `--controller-snap-path`. The
+  snap's version must equal the client's. Building the client and agent
+  alone, as described above, does not deliver a modified controller. The
+  [Stage 9 steps](stages/09-bootstrap.md#bootstrap-steps) are known to work.
+- **`juju_db_repl` is gone.** Use `jujud.db-repl` on the controller machine.
+  On a PostgreSQL controller it prints its banner and then hangs; query the
+  server with `psql` instead.
 - **Controller startup settings** come from `runtime.conf`
   (`internal/controllerruntimeconfig`), not `agent.conf`. From
   `pg-poc-4.2/07-config` on, that includes the PoC's backend settings.

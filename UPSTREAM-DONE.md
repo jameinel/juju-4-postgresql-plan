@@ -216,6 +216,10 @@ status.
 
 ## Closed without merging
 
+- [`4.1-sqlair-query-pilot`](upstream/4.1-sqlair-query-pilot/status.md),
+  [juju/juju#24053](https://github.com/juju/juju/pull/24053), closed on
+  2026-12-29. It tried SQLair named bindings in three test queries that
+  [juju/juju#24054](https://github.com/juju/juju/pull/24054) already numbers.
 - [`4.1-crossmodel-secret-revisions`](upstream/4.1-crossmodel-secret-revisions/status.md),
   [juju/juju#23688](https://github.com/juju/juju/pull/23688), closed on
   2026-12-17 and replaced on `main` by

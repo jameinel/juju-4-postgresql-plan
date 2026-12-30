@@ -35,11 +35,11 @@ patches instead. `main` is `4.2-beta1`, so its base files can still change.
 | 2. Plan | This document | done 2026-12-29 | 1 |
 | 3. Record | Landings, retargets, landed-to-PoC mapping | done 2026-12-29 | 1 |
 | 4. Clean up | Simplify the shared planning documents | done 2026-12-29 | 3 |
-| 5. 4.1 review | User decides the target of the two remaining 4.1 PRs | #23838 decided; #24053 needs the user | 1 |
-| 6. Refresh open PRs | Rebase and revalidate the `main` branches | #23907 rebased and validated locally, not pushed; others not started | owner coordination |
-| 7. PoC rebase | New stack on `main` | done locally 2026-12-29: Stages 0–9 built, not pushed | |
+| 5. 4.1 review | User decides the target of the two remaining 4.1 PRs | done 2026-12-29: #23838 stays on 4.1; #24053 closed | 1 |
+| 6. Refresh open PRs | Rebase and revalidate the `main` branches | #23907 rebased and pushed 2026-12-29; others not started | owner coordination |
+| 7. PoC rebase | New stack on `main` | done 2026-12-29: Stages 0–9 built and pushed | |
 | 8. PostgreSQL tests on 4.2 | PoC harness first, then the independent harness | PoC harness done; independent harness not refreshed | 7 for the PoC harness; #23907 refresh for the independent one |
-| 9. Acceptance | Sweeps, bootstrap and register updates | sweeps and register done; bootstrap waits for a controller snap (decision 6) | 7 and 8 |
+| 9. Acceptance | Sweeps, bootstrap and register updates | done 2026-12-30: sweeps, bootstrap and D54 passed on both backends | 7 and 8 |
 | dqlite track | Stop followers rereading the schema on every commit | in review | independent of 5–9 |
 
 Commit the planning repository at the end of each step. Pushing it, pushing
@@ -69,7 +69,7 @@ code branches and changing anything on GitHub each need separate approval.
 | Branch / PR | Schema change | Evidence | Outcome |
 |---|---|---|---|
 | `4.1-install-dependencies` juju/juju#23838 | none | Adds lint and license tools to `go.mod`. That raises application module versions (`google.golang.org/api`, `gax-go`, `flock`) and adds many indirect modules. Conflicts on 4.1 in `go.mod` and `go.sum`. | **Stays on 4.1** (user, 2026-12-29). When 4.1 merges into `main`, its `Makefile` conflicts: the target there depends on `install-dqlite-dependencies`. |
-| `4.1-sqlair-query-pilot` juju/juju#24053 | none | Draft, test-only. Rewrites two inserts and one lookup in the `domain/unitstate/state` tests with SQLair named bindings, to compare readability with numbered placeholders. It is not a preview of the SQLair patches: it uses the same SQLair version as 4.1 and `main`. juju/juju#24054 already numbers the same three queries. | **Open.** Close it (recommended), or redo it on `main` after #24054 if named bindings are wanted in fixtures. |
+| `4.1-sqlair-query-pilot` juju/juju#24053 | none | Draft, test-only. Rewrites two inserts and one lookup in the `domain/unitstate/state` tests with SQLair named bindings, to compare readability with numbered placeholders. It is not a preview of the SQLair patches: it uses the same SQLair version as 4.1 and `main`. juju/juju#24054 already numbers the same three queries. | **Closed unmerged** (user, 2026-12-29). |
 
 Schema-free work without a PR, for the same decision when it is prepared:
 
@@ -85,7 +85,7 @@ Order matters where branches share schema files.
 
 | Order | Branch / PR | Conflicts with `main` | Work |
 |---|---|---|---|
-| 1 | `4.1-schema-layout` juju/juju#23907 | none at local `c4dc482eb9` | Rebased and validated 2026-12-29. Push it (needs approval) and answer eight bot suggestions. The independent harness and PoC Stage 2 take their layout from it. |
+| 1 | `4.1-schema-layout` juju/juju#23907 | none at `c4dc482eb9` | Rebased, validated and pushed 2026-12-29. Check CI and answer eight bot suggestions. The independent harness and PoC Stage 2 take their layout from it. |
 | 2 | `4.2-raw-sql-placeholders` juju/juju#24054 | 7 files | Answer gfouillet's seven comments, then rebase. |
 | 3 | `4.2-crossmodel-secret-revisions` juju/juju#24161 | none | Evaluate the `offer_connection_uuid` finding. |
 | 4 | `4.1-application-exposure-scope` juju/juju#23723 | none | Repeat QA at the rebased head. |
@@ -119,8 +119,8 @@ for the next base change ([procedure](UPSTREAM-INTEGRATION.md)):
 
 #### The new stack
 
-Built on `main` at `a6056f4a692f`, in `.worktrees/postgresql-poc`. Local
-only; nothing is pushed. The old tips are tagged
+Built on `main` at `a6056f4a692f`, in `.worktrees/postgresql-poc`. Pushed to
+`jameinel/juju` on 2026-12-29. The old tips have local tags,
 `pg-poc-before-4.2/NN-<stage>`. Recorded 2026-12-29.
 
 | Stage | Tip of `pg-poc-4.2/NN-<stage>` | Checked on 4.2 |
@@ -134,9 +134,12 @@ only; nothing is pushed. The old tips are tagged
 | 06-test-harness | `30c5f071b6` | 253 SQLite packages; PostgreSQL sweep |
 | 07-config | `83617c745b` | 23 affected SQLite packages |
 | 08-dbaccessor | `6c1e2b42c9` | Affected SQLite packages with `-race`; with Stage 9 |
-| 09-bootstrap | `90f89f0c7c` | Full sweeps on PostgreSQL and real dqlite; see [Stage 6](stages/06-test-harness.md#on-42) |
+| 09-bootstrap | `0361fde892` | Bootstrap and D54 on both backends. Full sweeps at `90f89f0c7c`, its parent; see [Stage 6](stages/06-test-harness.md#on-42). |
 
-Not run on 4.2: a live bootstrap on either backend, and `make pre-check`.
+`0361fde892` is local; the pushed tip is `90f89f0c7c`. It fixes the snap
+versions so that bootstrap accepts the local snap, and changes nothing else.
+
+Not run on 4.2: `make pre-check`.
 `golangci-lint` reported one issue in the changed packages, since fixed.
 
 Some stage checks ran on earlier versions of these commits. Since then only
@@ -187,8 +190,8 @@ Consequences:
   [Stage 10](stages/10-ha.md#joining-on-42-main).
 - Bootstrapping a local build needs a controller snap: `juju bootstrap
   --build-snap`, or `make jujud-snap-build` and `--controller-snap-path`.
-  Building the first one needs `snapcraft`, which is not installed on this
-  host.
+  Building the first one needs `snapcraft`, installed on this host on
+  2026-12-29.
 
 #### Commit dispositions
 
@@ -251,13 +254,14 @@ Refreshing the independent harness gives seven conflicts: the six from
 
 - [x] Stage ancestry verified and a full build at the new top.
 - [x] Full sweeps on real dqlite and PostgreSQL, with skips recorded.
-- [ ] Functional bootstrap on both backends, from a locally built controller
-  snap ([steps](stages/09-bootstrap.md#on-42)).
+- [x] Functional bootstrap on both backends, from a locally built controller
+  snap, and the scoped D54 scenario
+  ([results](stages/09-bootstrap.md#results-2026-12-30)).
 - [x] Register, stage records and PLAN.md updated with the new revisions.
 
-Until the bootstrap passes, describe the new base as tested but not
-functionally verified. Earlier bootstrap and benchmark results apply only to
-their recorded 4.1 revisions.
+This establishes that one controller works correctly on each backend. It
+says nothing about performance, HA or migration on 4.2. Earlier benchmark and
+HA results apply only to their recorded 4.1 revisions.
 
 ### dqlite track: follower schema rereads
 
@@ -282,7 +286,7 @@ writes from about 9/s to 16/s
 | 3 | Human review of #940 | None yet, and no reviewer requested. canonical/dqlite#938 also edits `src/vfs.c`, but merges cleanly with it. |
 | 4 | dqlite release | Needed for Juju `main`: `make install-dqlite-dependencies` requires the PPA package version to match the snap's pin. The latest release is v1.18.8. |
 | 5 | Raise the pin in Juju `main` | `snaps/jujud/snapcraft.yaml` and `rockcraft.yaml`. |
-| 6 | Decide whether 4.1 takes it too | Decision 7. The pins are `scripts/dqlite/scripts/env.sh` and `snap/snapcraft.yaml`. No Juju schema change is involved. |
+| 6 | Take it on 4.1 too | Likely, but outside the current effort (decision 7). The pins are `scripts/dqlite/scripts/env.sh` and `snap/snapcraft.yaml`. No Juju schema change is involved. |
 
 canonical/dqlite#941 is a separate defect: a rollback rejected during a
 checkpoint leaves the write transaction open. It predates #940. The rollback
@@ -297,10 +301,11 @@ dqlite and PostgreSQL do: record whether the dqlite side includes the patch.
 
 | # | Decision | Outcome or recommendation |
 |---|---|---|
-| 1 | Targets for #23838 and #24053 | **#23838 decided 2026-12-29:** stays on 4.1. #24053 is open; close it (recommended) or redo it on `main`. |
+| 1 | Targets for #23838 and #24053 | **Decided 2026-12-29:** #23838 stays on 4.1. #24053 is closed unmerged. |
 | 2 | Names for the new PoC branches | **Decided 2026-12-29:** new prefix `pg-poc-4.2/NN-<stage>`. The existing `pg-poc/*` branches stay as the 4.1 reference for benchmarks and evidence. |
 | 3 | Schema layout source for PoC Stage 2 | **Decided 2026-12-29:** the refreshed #23907 commits, so the PoC, the harness and the PR share one layout. |
 | 4 | When the PoC rebase starts | **Decided 2026-12-29:** after a local refresh of #23907, without waiting for it to land. |
 | 5 | Who fixes the export-version drift on `main` | Ask upstream first; it blocks other authors too. |
-| 6 | Installing `snapcraft` on this host | Install it before live QA starts. The PoC bootstrap and the outstanding QA of the `main` PRs both need a local controller snap. |
-| 7 | Whether 4.1 takes the dqlite follower fix | Decide after it has landed, been released and run on `main`. HA write speed on 4.1 is the reason to take it; the unexplained crash is the reason to wait. |
+| 6 | Installing `snapcraft` on this host | **Done 2026-12-29** by the user. The PoC bootstrap and the outstanding QA of the `main` PRs both need a local controller snap. |
+| 7 | Whether 4.1 takes the dqlite follower fix | **Likely yes** (user, 2026-12-29), but outside the current effort. The unexplained crash still has to be resolved first. |
+| 8 | Who removes the controller's schemas on teardown | **Direction 2026-12-30:** long term, a [relation on the controller charm](stages/11-future-work.md#11-controller-relation) supplies the database, and removing it should lead to cleanup. The PostgreSQL charm keeps the data today, so that needs a deliberate step. Until then, keep the cleanup script; nothing is added to `destroy-controller`. |

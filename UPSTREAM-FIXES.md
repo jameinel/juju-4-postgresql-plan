@@ -168,7 +168,7 @@ Recorded so they are not examined again:
 
 | PoC base | Date | Record |
 |---|---|---|
-| `main` at `a6056f4a692f` | 2026-12-29 | [below](#onto-main-at-a6056f4a692f-2026-12-29); local, not pushed |
+| `main` at `a6056f4a692f` | 2026-12-29 | [below](#onto-main-at-a6056f4a692f-2026-12-29); pushed as `pg-poc-4.2/*` |
 | `fe1be69516` | 2026-12-04 | [rebuild](history/poc-plan-2026-12-29.md#local-41-rebuild-2026-12-04) |
 | `d380e5e4fb` | 2026-11-18 | [record](history/upstream-fixes-2026-12-29.md#poc-reconciliation-onto-d380e5e4fb-2026-11-18) |
 | `bd970f693c` | 2026-11-11 | [record](history/upstream-fixes-2026-12-29.md#poc-reconciliation-onto-bd970f693c-2026-11-11) |
@@ -271,7 +271,7 @@ GitHub before acting on an open row.
 | [`4.1-controller-presence-test`](upstream/4.1-controller-presence-test/status.md) | Presence test ordering | [#23885](https://github.com/juju/juju/pull/23885), merged 2026-12-15; a test defect, no PoC counterpart |
 | [`4.1-into-4.2`](upstream/4.1-into-4.2/status.md) | Mainline integration | [juju/juju#23775](https://github.com/juju/juju/pull/23775) |
 | [`4.2-raw-sql-placeholders`](upstream/4.2-raw-sql-placeholders/status.md) | X1 (raw SQL) | [#24054](https://github.com/juju/juju/pull/24054), open against `main` with conflicts; replaces #24051, closed 2026-12-11 |
-| [`4.1-schema-layout`](upstream/4.1-schema-layout/status.md) | Schema source ordering and layout | [#23907](https://github.com/juju/juju/pull/23907), open against `main`; rebased locally at `c4dc482eb9`, not pushed; review, CI and QA remain. Standalone [#23890](https://github.com/juju/juju/pull/23890) closed without merging on 2026-12-04. |
+| [`4.1-schema-layout`](upstream/4.1-schema-layout/status.md) | Schema source ordering and layout | [#23907](https://github.com/juju/juju/pull/23907), open against `main`; rebased and pushed at `c4dc482eb9` on 2026-12-29; review, CI and QA remain. Standalone [#23890](https://github.com/juju/juju/pull/23890) closed without merging on 2026-12-04. |
 
 Prepared PR descriptions are in `upstream/<branch>/pr.md`, with replies beside
 them. Older drafts are under `archive/pr-descriptions/`.

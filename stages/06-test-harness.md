@@ -3,7 +3,7 @@
 ## On 4.2
 
 Branch `pg-poc-4.2/06-test-harness` at `30c5f071b6`, 92 commits on
-`pg-poc-4.2/05-queries`. Done locally on 2026-12-29; not pushed.
+`pg-poc-4.2/05-queries`. Built and pushed on 2026-12-29.
 
 Both backends pass a full sweep of the same 362 packages at the top of the
 stack, `09=90f89f0c7c` (2026-12-30 UTC):

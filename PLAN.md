@@ -1,9 +1,12 @@
 # Juju 4 on PostgreSQL: proof-of-concept plan
 
-Status on 2026-12-29: **the PoC works on Juju 4.1, and its 4.2 version is
-built and tested but has not been bootstrapped.**
-[MIGRATION-4.2.md](MIGRATION-4.2.md) owns the order of the move to 4.2
-(`main`), its gates and its open decisions.
+Status on 2026-12-30: **the PoC works on Juju 4.2 (`main`) with a single
+controller.** Full test sweeps pass on both backends, and controllers
+bootstrapped on PostgreSQL and on dqlite both passed the scoped D54 scenario.
+Performance, HA and migration have not been tested on 4.2; those results are
+from 4.1.
+[MIGRATION-4.2.md](MIGRATION-4.2.md) owns the order of the move to 4.2,
+its gates and its open decisions.
 
 Read [AGENTS.md](AGENTS.md) for shared direction and document ownership.
 For PoC sessions, read this file and the named stage or task's references.
@@ -105,9 +108,9 @@ unresolved worker contracts need approval before their tasks begin.
 
 ## Status
 
-Two stacks exist. The published one is based on 4.1 at `fe1be69516`
+Two stacks exist, both on `origin`. The first is based on 4.1 at `fe1be69516`
 (2026-12-04). The new one, `pg-poc-4.2/NN-<stage>`, is based on `main` at
-`a6056f4a692f` (2026-12-18), covers Stages 0–9 and is local only;
+`a6056f4a692f` (2026-12-18) and covers Stages 0–9;
 [MIGRATION-4.2.md](MIGRATION-4.2.md#the-new-stack) has its tips and checks.
 New PoC work goes on the 4.2 stack.
 
@@ -122,7 +125,7 @@ New PoC work goes on the 4.2 stack.
 | 06 | [PG test harness](stages/06-test-harness.md) | `pg-poc/06-test-harness` `351d77ee20` | On 4.2; full sweeps run on both backends; coverage gaps listed below |
 | 07 | [`db-backend` / `db-url` config plumbing](stages/07-config.md) | `pg-poc/07-config` `e9edbd9767` | On 4.2, moved to `runtime.conf` |
 | 08 | [PG dbaccessor worker and bootstrap](stages/08-dbaccessor.md) | `pg-poc/08-dbaccessor` `fc5185b55a` | On 4.2, moved to `cmd/jujud`; known gaps in the stage record |
-| 09 | [Single-controller functionality and comparison](stages/09-bootstrap.md) | `pg-poc/09-bootstrap` `8458846083` | On 4.1: D54 passed on both backends; benchmarks complete through 16 models; migration into PostgreSQL and cross-controller status are open. On 4.2: no bootstrap yet; needs a controller snap |
+| 09 | [Single-controller functionality and comparison](stages/09-bootstrap.md) | `pg-poc/09-bootstrap` `8458846083` | On 4.1: D54 passed on both backends; benchmarks complete through 16 models; migration into PostgreSQL and cross-controller status are open. On 4.2: bootstrap and D54 passed on both backends; no benchmarks |
 | 10 | [Juju controller HA, shared PG primary](stages/10-ha.md) | none | Three-node pilots and exploratory comparisons done on 4.1; acceptance open. On 4.2 it waits for upstream scale-out support (JUJU-9740) |
 | 11 | [Future work](stages/11-future-work.md) | n/a | Not planned |
 
@@ -134,12 +137,12 @@ What has been verified, and where:
 | Evidence | Revision |
 |---|---|
 | **4.2:** full sweeps on both backends (362 packages, no failures) | [`09=90f89f0c7c`](stages/06-test-harness.md#on-42) (2026-12-30) |
+| **4.2:** single-controller bootstrap and scoped D54 scenario on both backends | [`09=0361fde892`](stages/09-bootstrap.md#results-2026-12-30) (2026-12-30), which adds only a snap version fix |
 | 4.1: full sweeps on both backends (142 packages) and PostgreSQL bootstrap | `09=51a23ec847` (2026-12-05) |
 | 4.1: scoped [D54 scenario](stages/09-bootstrap.md#postgresql-d54-continuation-2026-12-05) on both backends, in separate runs | `09=51a23ec847` (2026-12-05) |
 | 4.1: affected-package tests, benchmarks and three-controller pilots | `25819a65ce`, `e61b01df84` |
 
-No controller has been bootstrapped on 4.2, on either backend. The current
-4.1 tips have had no full sweep.
+The current 4.1 tips have had no full sweep.
 
 Two cross-controller results from 2026-12-05 are
 [still open](stages/09-bootstrap.md#dqlite-d54-and-cross-controller-continuation-2026-12-05):
@@ -149,21 +152,21 @@ reported no active connections although its PostgreSQL consumers were healthy.
 
 ### Next
 
-1. **Bootstrap on 4.2**, on both backends, then repeat the scoped D54
-   scenario ([steps](stages/09-bootstrap.md#on-42)). This needs a locally
-   built controller snap, so `snapcraft` must be installed first
-   ([decision 6](MIGRATION-4.2.md#decisions)).
-2. **Refresh the regression branch** once the layout PR is refreshed
+1. **Refresh the regression branch** on the refreshed layout PR
    (migration step 8).
-3. **Close or record the coverage gaps:** skipped tests, the three import
+2. **Close or record the coverage gaps:** skipped tests, the three import
    packages (D40), `domain/recovery/state`, and trigger and schema tests on
    PostgreSQL (06-schema-skip).
-4. **Agree the formal comparison:** workload, scale, repetitions and
+3. **Agree the formal comparison:** workload, scale, repetitions and
    thresholds in [BENCHMARKS.md](BENCHMARKS.md). The exploratory runs do not
-   establish it.
-5. **HA acceptance** ([Stage 10](stages/10-ha.md)), including live validation
+   establish it, and none has been run on 4.2.
+4. **HA acceptance** ([Stage 10](stages/10-ha.md)), including live validation
    of the per-model pool limit. On 4.2 this waits for upstream scale-out
    support.
+
+Long term, the database should come from a
+[relation on the controller charm](stages/11-future-work.md#11-controller-relation),
+which should also own its cleanup.
 
 Deferred: [PostgreSQL controller startup](investigations/postgresql-controller-startup.md)
 after a failed HA join.

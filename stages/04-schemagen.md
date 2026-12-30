@@ -3,7 +3,7 @@
 ## On 4.2
 
 Branch `pg-poc-4.2/04-schemagen` at `04bb546b4c`, three commits on
-`pg-poc-4.2/03-driver`. Done locally on 2026-12-29; not pushed.
+`pg-poc-4.2/03-driver`. Built and pushed on 2026-12-29.
 
 - The PostgreSQL schema was generated from `main`'s SQL in #23907's layout,
   not merged from the old output. Regenerating at the Stage 9 tip leaves no

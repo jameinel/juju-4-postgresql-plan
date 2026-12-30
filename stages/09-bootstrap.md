@@ -2,23 +2,101 @@
 
 ## On 4.2
 
-Branch `pg-poc-4.2/09-bootstrap` at `90f89f0c7c`, one commit on
-`pg-poc-4.2/08-dbaccessor`. It sets the version to `4.2-beta99` so PoC builds
-are easy to recognize. Done locally on 2026-12-29; not pushed.
+Branch `pg-poc-4.2/09-bootstrap` at `0361fde892`, two commits on
+`pg-poc-4.2/08-dbaccessor`. They set the client, agent and snap versions to
+`4.2-beta99` so PoC builds are easy to recognize. The first commit
+(`90f89f0c7c`) was pushed on 2026-12-29. The second is local: it fixes the
+snap versions, which the first left at `4.2-beta1`, so bootstrap refused the
+snap.
 
-No controller has been bootstrapped on 4.2, on either backend. Every
-functional and benchmark result below applies to its recorded 4.1 revision.
+**Bootstrap and the scoped D54 scenario passed on both backends on
+2026-12-30**, at `0361fde892`. Benchmarks have not been run on 4.2; the
+results further down apply to their recorded 4.1 revisions.
 
-`main` ships the controller as a snap, so a local bootstrap needs one built
-from this branch (`juju bootstrap --build-snap`, or `make jujud-snap-build`
-and `--controller-snap-path`). `snapcraft` is not installed on this host;
-installing it is
-[decision 6](../MIGRATION-4.2.md#decisions). Once a snap exists:
+### Results, 2026-12-30
 
-1. Bootstrap on dqlite and on PostgreSQL from the same build.
-2. Confirm the PostgreSQL controller created its schemas in PostgreSQL and
-   has no local dqlite database.
-3. Repeat the scoped D54 scenario on both backends.
+Both controllers used the same snap, client and agent, on LXD with Ubuntu
+24.04 and controller charm revision 496 from `4.2/stable`.
+
+| Check | PostgreSQL | dqlite |
+|---|---|---|
+| Bootstrap | Passed, about 1 minute | Passed, about 1 minute |
+| Backend in `runtime.conf` | `postgresql` | `dqlite`, no `db-url` |
+| Where the data is | `juju_controller` (101 tables, 20 views, 90 triggers) and the controller model's schema (264 tables, 60 views, 318 triggers); no dqlite files on the machine | Raft files in `/var/snap/jujud/x1/dqlite`; no PostgreSQL connections |
+| Cross-model token on both sinks | Passed | Passed |
+| Secret rotation, peek and refresh, tracked per unit | Passed | Passed |
+| Restart of `jujud` and the machine agent | Same schemas and table counts; mixed secret revisions kept | Mixed secret revisions kept |
+| Suspend, resume and revoke secret access | Passed | Passed |
+| Unforced teardown of both models | Schemas went from four to three to two | `namespace_list` ended with only the controller model |
+| Errors in the controller logs | Only connection errors from the restart | The same |
+
+One dqlite workload machine stalled in APT for about five minutes: the shared
+cache logged the `InRelease` error
+[seen on 4.1](#fixed-build-dense-scale-rerun-2026-12-08). It happened again on
+PostgreSQL in the repeat run below. Sending SIGHUP to the machine's two stuck
+APT helpers (`/usr/lib/apt/methods/http`, in `CLOSE-WAIT` to the cache)
+cleared it both times. Neither Juju nor the backend was involved, but the
+setup times cannot be compared.
+
+These runs used a session copy of the scenario script. The retained
+[`scripts/d54.sh`](../scripts/README.md#d54-scenario) then passed all its
+phases on a second, freshly bootstrapped PostgreSQL controller from the same
+build. Afterwards the cleanup steps below left only `login_hook` and `public`
+in the database.
+
+Found along the way:
+
+- **`destroy-controller` leaves two schemas behind** on PostgreSQL:
+  `juju_controller` and the controller model's schema. The next bootstrap on
+  that database refuses to start until they are dropped. dqlite has no
+  equivalent problem, because its files go with the machine. See
+  [controller teardown](11-future-work.md#11-controller-teardown).
+- **`jujud.db-repl` hangs on a PostgreSQL controller.** It printed its banner
+  and had not answered a query after 60 seconds. The REPL is out of scope,
+  but it should refuse clearly.
+
+Not covered: migration into PostgreSQL, cross-controller relations, more than
+one controller, and any performance comparison.
+
+### Bootstrap steps
+
+The PostgreSQL server must have no `juju_*` schemas, and no test sweep may
+run while a controller uses it. From the PoC worktree:
+
+```bash
+export POC=~/.local/share/juju-pg-poc-4.2
+export JUJU_DATA=$POC/data JUJU=$POC/bin/juju
+mkdir -p "$POC/bin" "$JUJU_DATA/lxd"
+GOBIN=$POC/bin make jujud-snap-build
+GOBIN=$POC/bin make juju jujuagentd jujuc
+cp -p ~/.local/share/juju/lxd/client.{crt,key} "$JUJU_DATA/lxd/"
+```
+
+The separate `GOBIN` and `JUJU_DATA` keep the installed client and its
+controllers out of the way. The copied files are the client certificate LXD
+already trusts. Without them Juju generates another one, LXD rejects it as a
+duplicate `juju`, and bootstrap reports no credentials.
+
+Bootstrap on PostgreSQL. `bootstrap.yaml` (mode 0600) holds `db-backend`,
+`db-url` and the APT proxy. For dqlite, omit that `--config` option and
+change the name. Avoid `--debug`, which may log the URL.
+
+```bash
+$JUJU bootstrap localhost pgpoc42-pg \
+  --config ~/.config/juju-pg-poc/bootstrap.yaml \
+  --config bootstrap-timeout=900 \
+  --controller-snap-path "$PWD/_build/snap/jujud_4.2-beta99_amd64.snap" \
+  --no-switch
+```
+
+Run the scenario with [`scripts/d54.sh`](../scripts/README.md#d54-scenario)
+from the planning repository, then clean up:
+
+```bash
+$JUJU show-controller pgpoc42-pg | grep controller-uuid
+$JUJU destroy-controller pgpoc42-pg --no-prompt
+scripts/postgresql-poc/drop-juju-schemas.py --controller <controller-uuid>
+```
 
 ## On 4.1 (historical)
 

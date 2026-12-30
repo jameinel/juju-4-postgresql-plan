@@ -1,4 +1,41 @@
-# Paired scale benchmark
+# Scripts
+
+- [D54 scenario](#d54-scenario): one correctness run on a single controller.
+- [Paired scale benchmark](#paired-scale-benchmark) and the
+  [dummy-load benchmark](#agent-driven-dummy-load-benchmark): performance.
+
+## D54 scenario
+
+`d54.sh` runs the scoped D54 correctness scenario on an existing Juju 4.2
+controller on the local LXD, with either backend. It deploys a cross-model relation with two
+consuming units, then checks the relation token, secret rotation with each
+unit's tracked revision, a controller restart, suspending, resuming and
+revoking secret access, and unforced teardown. It is not a benchmark.
+
+```bash
+export D54_OUT="$(mktemp -d)"
+scripts/d54.sh my-controller all
+```
+
+It exits non-zero and prints `FAIL` at the first problem; a complete run ends
+with `PASS my-controller all`. "The following task failed" errors during the
+`recheck` phase are the expected denials.
+
+| Variable | Use |
+|---|---|
+| `D54_OUT` | Required. A private directory, new for each run. It holds the secret URI and the state that later phases need. |
+| `JUJU` | The client to run; default `juju` on PATH. It must match the controller. |
+| `JUJU_DATA` | The client store that knows the controller. Teardown changes its selected model. |
+| `D54_APT_PROXY` | Optional HTTP proxy URL for APT on the workload machines. |
+
+Give a phase name instead of `all` to run one step: `setup`, `ready`,
+`secrets`, `restart`, `recheck`, `teardown-apps`, `teardown-after-saas`
+(finishes a teardown interrupted after the SaaS was removed) or
+`destroy-models`. The script does not check which backend is in use, or
+remove the controller. For both, see
+[Stage 9](../stages/09-bootstrap.md#on-42).
+
+## Paired scale benchmark
 
 The `scale-setup.py`, `scale-workload.py`, and `scale-cleanup.py` commands
 create, measure, and remove disposable workload models. They reuse deployment

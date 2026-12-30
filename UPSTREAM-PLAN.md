@@ -65,8 +65,9 @@ Juju 4.1.0 is released. By user direction on 2026-12-17 and 2026-12-29:
   land it.
 - Branch names and record paths keep their `4.1-` prefix after a retarget.
 
-All schema-changing PRs now target `main`. The two PRs still aimed at 4.1 are
-in [step 5 of the migration plan](MIGRATION-4.2.md#5-review-what-still-targets-41).
+All schema-changing PRs now target `main`. The only PR still aimed at 4.1 is
+juju/juju#23838, which has no schema change; see
+[step 5 of the migration plan](MIGRATION-4.2.md#5-review-what-still-targets-41).
 
 ## Working agreement
 
@@ -99,21 +100,21 @@ covers dispatch and validation.
 
 ## Open pull requests
 
-GitHub snapshot: 2026-12-29 15:46 UTC. The Juju heads were unchanged at
-16:12 UTC. Eleven PRs are open: eight Juju, two SQLAir and one dqlite. None
+GitHub snapshot: 2026-12-30 03:42 UTC, updated for the push to juju/juju#23907
+and the close of juju/juju#24053 shortly afterwards.
+Ten PRs are open: seven Juju, two SQLAir and one dqlite. None
 is established as ready to merge. Skipped checks are not passes, and an
 approval on an older head does not validate the current one.
 
 | Branch / PR | Target, head | State and next action |
 |---|---|---|
 | [`4.2-raw-sql-placeholders`](upstream/4.2-raw-sql-placeholders/status.md) juju/juju#24054 | `main`, `161647626a` | **Human response needed.** Seven unanswered comments from gfouillet (2026-12-15) on `scripts/sqlplaceholdercheck/main.go`: four requests, three suggestions. Conflicts in 7 files. LXD charm deployment failed. |
-| [`4.1-schema-layout`](upstream/4.1-schema-layout/status.md) juju/juju#23907 | `main`, `4bdc264081` | Rebased onto current `main` and validated locally at `c4dc482eb9`; **push needs approval**. The published head conflicts in 6 files. Eight unanswered Van Cleef suggestions (2026-12-04). Snap, smoke and LXD deployment checks failed. No reviewers requested. |
+| [`4.1-schema-layout`](upstream/4.1-schema-layout/status.md) juju/juju#23907 | `main`, `c4dc482eb9` | Rebased onto current `main` and pushed; mergeable. **The published description is out of date:** its QA steps no longer work on `main`. A correction needs approval. No human review or reviewers requested. Eight unanswered Van Cleef suggestions (2026-12-04). CI: the export-version check and one of four LXD deployment jobs failed; see the record. |
 | [`4.2-crossmodel-secret-revisions`](upstream/4.1-crossmodel-secret-revisions/status.md) juju/juju#24161 | `main`, `568fa639fe` | Evaluate one Van Cleef issue (2026-12-17): whether `GetSecretRemoteConsumer` must also filter on `offer_connection_uuid`. No human review or reviewers requested. Export-version check failed. |
 | [`4.1-storage-filesystem-attachment-row`](upstream/4.1-storage-filesystem-attachment-row/status.md) juju/juju#23766 | `main`, `8a3b3120b2` | **Merge hold.** Preserve existing sharing behavior; verify reattachment, migration recovery and functional QA. pedramktb's thread is unresolved. JAAS smoke and export-version checks failed. |
 | [`4.1-application-exposure-scope`](upstream/4.1-application-exposure-scope/status.md) juju/juju#23723 | `main`, `9f8fe0ac5a` | Live controller and migration QA at this head. Bot feedback answered. Only two checks reported. Awaiting review. |
 | [`4.1-lookup-key-not-null`](upstream/4.1-lookup-key-not-null/status.md) juju/juju#23724 | `main`, `8b1d2ce29c` | Live bootstrap and migration QA at this head. Approved on older heads. Only two checks reported. |
 | [`4.1-install-dependencies`](upstream/4.1-install-dependencies/status.md) juju/juju#23838 | **4.1**, `8aae69f20c` | Stays on 4.1 (user decision 2026-12-29). Resolve conflicts in `go.mod` and `go.sum`, then human re-review and fresh-install QA. |
-| [`4.1-sqlair-query-pilot`](upstream/4.1-sqlair-query-pilot/status.md) juju/juju#24053 | **4.1**, `db9a92cedf` | **User decision:** close, or redo on `main` after #24054. It tries named bindings in test fixtures and does not depend on the SQLair patches. Draft, test-only, no reviews. |
 | [`sqlair-dollar-placeholders`](upstream/sqlair-dollar-placeholders/status.md) canonical/sqlair#195 | `main`, `ae3d19efe2` | Two human approvals. Its spelling check fails until canonical/sqlair#194 lands; rerun then. |
 | [`sqlair-agent-guidance`](upstream/sqlair-agent-guidance/status.md) canonical/sqlair#194 | `main`, `c37313253b` | Checks pass. Awaiting human review. |
 | [`dqlite-follower-apply`](upstream/dqlite-follower-apply/status.md) canonical/dqlite#940 | `main`, `04e4416d71` | Stops followers rereading the schema on every commit. **Explain the one-voter SIGSEGV before recommending it.** Rerun the failed GCC job: its test compiles none of the changed files. No human review or reviewers requested. See the [dqlite track](MIGRATION-4.2.md#dqlite-track-follower-schema-rereads). |
@@ -166,7 +167,6 @@ existing branch is unowned; confirm before takeover.
 | [`4.1-schema-layout`](upstream/4.1-schema-layout/status.md) | `da709086-878a-463e-988a-dd325a2f386f` |
 | [`4.1-storage-filesystem-attachment-row`](upstream/4.1-storage-filesystem-attachment-row/status.md) | `fc0b395c-35d9-4277-ba1d-3bc4779db286` |
 | [`4.1-install-dependencies`](upstream/4.1-install-dependencies/status.md) | `07dde829-85a3-4c53-9fd0-e784ccd783db` |
-| [`4.1-sqlair-query-pilot`](upstream/4.1-sqlair-query-pilot/status.md) | `8e05f332-d625-426f-9c20-17420160bc72` |
 | [`4.2-postgresql-tests`](upstream/4.2-postgresql-tests/status.md) | `4b0c0c9d-3004-473a-8657-65da19cad31b` |
 | [`4.1-postgresql-tests-ci`](upstream/4.1-postgresql-tests-ci/status.md) | `0ec926e6-3858-4f43-bc9c-658024127e88` |
 | [`4.1-postgresql-tests-integration`](upstream/4.1-postgresql-tests-integration/status.md) | `0ec926e6-3858-4f43-bc9c-658024127e88` |
@@ -203,6 +203,7 @@ releases them.
 | [`4.1-raw-sql-placeholders`](upstream/4.1-raw-sql-placeholders/status.md) | juju/juju#24051 closed for #24054 | `209582e1-3544-4cdb-bcf3-cb554929bf87` |
 | [`4.1-raw-sql-placeholders-indirect`](upstream/4.1-raw-sql-placeholders-indirect/status.md) | juju/juju#24052 landed | `209582e1-3544-4cdb-bcf3-cb554929bf87` |
 | [`4.1-schema-dependency-order`](upstream/4.1-schema-dependency-order/status.md) | juju/juju#23890 closed for #23907 | `298b7b55-c2d5-4ee7-ba8c-573f1ced04fc`; follow-up `da709086-878a-463e-988a-dd325a2f386f` |
+| [`4.1-sqlair-query-pilot`](upstream/4.1-sqlair-query-pilot/status.md) | juju/juju#24053 closed unmerged | `8e05f332-d625-426f-9c20-17420160bc72` |
 | [`4.1-ssh-host-key-conflict`](upstream/4.1-ssh-host-key-conflict/status.md) | juju/juju#23807 landed; live QA not recorded | `dbd7747e-8c2d-4b78-8994-1cd20589b8ab` |
 | [`4.1-unitstate-relation-key`](upstream/4.1-unitstate-relation-key/status.md) | juju/juju#23769 landed | `750b409e-35d5-4196-9b64-56ee36a49f56` |
 | [`4.1-x16-grouped-columns`](upstream/4.1-x16-grouped-columns/status.md) | juju/juju#23784 landed | `48eb9888-f082-47eb-a43f-75ac280c4a3e` |

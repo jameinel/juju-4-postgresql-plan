@@ -3,7 +3,7 @@
 ## On 4.2
 
 Branch `pg-poc-4.2/05-queries` at `06054a728c`, 15 commits on
-`pg-poc-4.2/04-schemagen`. Done locally on 2026-12-29; not pushed.
+`pg-poc-4.2/04-schemagen`. Built and pushed on 2026-12-29.
 
 - Copies of landed fixes are gone. The
   [reconciliation table](../UPSTREAM-FIXES.md#onto-main-at-a6056f4a692f-2026-12-29)

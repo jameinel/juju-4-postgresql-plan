@@ -4,6 +4,13 @@
 
 ## Current state and next actions
 
+**Closed unmerged on 2026-12-29** by user decision, at `db9a92cedf`. No
+comment was posted. juju/juju#24054 already numbers the three queries this
+pilot converted. The branch and worktree remain, and the reservation stays
+until released. No further work is planned.
+
+### Before closing
+
 Reserved 2026-12-05 by session `8e05f332-d625-426f-9c20-17420160bc72`
 with coordinator approval for an exclusive reservation window. Candidate
 branch `4.1-sqlair-query-pilot`. Verified upstream 4.1 base:
