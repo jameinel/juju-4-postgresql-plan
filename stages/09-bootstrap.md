@@ -970,7 +970,8 @@ Gaps to check and decide:
 3. Runtime ownership: nothing at runtime checks that `juju_controller` belongs
    to this agent's controller. The recorded controller UUID is in the schema
    (the cleanup tool reads it). A controller pointed at another controller's
-   database, for example by a mistaken restore or `enable-ha` configuration,
+   database, for example by a mistaken restore or controller join
+   configuration,
    would open it without complaint. Options: `pgWorker` compares the stored
    controller UUID with the agent's at start and fails fatally on a mismatch
    (like D50), or only at bootstrap. Open choice; needs a decision before

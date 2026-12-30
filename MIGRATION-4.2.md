@@ -37,8 +37,8 @@ patches instead. `main` is `4.2-beta1`, so its base files can still change.
 | 4. Clean up | Simplify the shared planning documents | done 2026-12-29 | 3 |
 | 5. 4.1 review | User decides the target of the two remaining 4.1 PRs | #23838 decided; #24053 needs the user | 1 |
 | 6. Refresh open PRs | Rebase and revalidate the `main` branches | #23907 rebased and validated locally, not pushed; others not started | owner coordination |
-| 7. PoC rebase | New stack on `main` | in progress | |
-| 8. PostgreSQL tests on 4.2 | PoC harness first, then the independent harness | not started | 7 for the PoC harness; #23907 refresh for the independent one |
+| 7. PoC rebase | New stack on `main` | Stages 0–7 built and tested on SQLite; 8–9 to do | |
+| 8. PostgreSQL tests on 4.2 | PoC harness first, then the independent harness | PoC harness runs on 4.2; first full sweep not complete | 7 for the PoC harness; #23907 refresh for the independent one |
 | 9. Acceptance | Sweeps, bootstrap and register updates | not started | 7 and 8 |
 | dqlite track | Stop followers rereading the schema on every commit | in review | independent of 5–9 |
 
@@ -128,6 +128,37 @@ controller config and generated mocks). Stage 2 is next in difficulty: new
 OpenFGA, user-macaroon, charm-scriptlet and generation SQL must be placed in
 dependency order.
 
+#### The new stack
+
+Built on `main` at `a6056f4a692f`, in `.worktrees/postgresql-poc`. Local
+only; nothing is pushed. The old tips are tagged
+`pg-poc-before-4.2/NN-<stage>`. Recorded 2026-12-29.
+
+| Stage | Tip of `pg-poc-4.2/NN-<stage>` | Checked on 4.2 |
+|---|---|---|
+| 00-base-fixes | `812fd31271` | with Stage 3 |
+| 01-provision | `9d6d32d525` | with Stage 3 |
+| 02-schema-move | `d13bafb278` | with Stage 3; layout is #23907's |
+| 03-driver | `bbb0828d91` | 247 SQLite packages; driver suite on PostgreSQL with `-race` |
+| 04-schemagen | `e25bf99559` | Schema suites on PostgreSQL with `-race`; controller has 101 tables, 20 views and 94 indexes, as on SQLite |
+| 05-queries | `0af05c719d` | 244 SQLite packages, before its last commit; regeneration leaves no diff |
+| 06-test-harness | `9943bf1411` | 253 SQLite packages; six small packages on PostgreSQL |
+| 07-config | `b04116a079` | 23 affected SQLite packages |
+
+Not run on any of these: real dqlite, the full linter, the PostgreSQL schema
+suites after Stage 4, and a complete PostgreSQL domain sweep.
+
+Changes from the disposition table below, found while building:
+
+- Stage 5 carries squashes of #24161 at `568fa639fe` and #23723 at
+  `9f8fe0ac5a`. Refresh them when those PRs change.
+- Stage 6 also drops `606e39fced`, `cfe911a7f0`, `7d742a3669`, `2d54ebd078`,
+  `1989363fac` and three nullable-Boolean tests (machine, provisioner and
+  status), because `main` covers or removed each of them.
+- `9943bf1411` ports trigger and aggregate fixtures that `main` added.
+- The placeholder checker from #24054 does not see SQL held in struct fields.
+  Search for those by hand.
+
 #### The controller moved on `main`
 
 Conflict counts understate Stages 7–9. The PoC wires its database backend
@@ -149,7 +180,15 @@ Consequences:
   safe mode.
 - Move the PostgreSQL connection settings (backend, URL, CA certificate) from
   `agent.conf` to `runtime.conf`. The URL can contain a password; treat it
-  like the other sensitive fields there.
+  like the other sensitive fields there. Done in Stage 7.
+- Controller HA uses `juju add-unit` on the controller application, as it has
+  since 4.0. The `EnableHA` facade call returning "not supported" is expected.
+  On `main`, though, scale-out does not work yet for the snap controller:
+  `tests/suites/controller/enable_ha.sh` marks it as a known failure until
+  JUJU-9740. juju/juju#24168 and juju/juju-controller#159 prepare it and were
+  both open on 2026-12-29. HA work on 4.2 (Stage 10) waits for that; the 4.1
+  stack can still run HA. See
+  [Stage 10](stages/10-ha.md#joining-on-42-main).
 - Bootstrapping a local build needs a controller snap: `juju bootstrap
   --build-snap`, or `make jujud-snap-build` and `--controller-snap-path`.
   Building the first one needs `snapcraft`, which is not installed on this
@@ -197,9 +236,12 @@ both PoC dialects and no competing PoC version:
 
 Two harnesses serve different purposes:
 
-- **PoC harness (Stage 6).** Ran full PostgreSQL sweeps on the 4.1 base. It
-  becomes usable on 4.2 when the rebase reaches Stage 6, and is the shortest
-  route to PostgreSQL testing on this base.
+- **PoC harness (Stage 6).** Ran full PostgreSQL sweeps on the 4.1 base, and
+  runs on 4.2 at `9943bf1411`. An unreachable URL fails with connection
+  refused, so the tests do select PostgreSQL. `domain/lease/state`,
+  `domain/sequence/state`, `domain/schema/testing`, `domain/macaroon/state`
+  and `internal/database/postgresql` with its `testing` package pass. The
+  full domain sweep is the next result to record.
 - **Independent harness**
   ([`4.2-postgresql-tests`](upstream/4.2-postgresql-tests/status.md)). The
   one intended for upstream. It is already based on `main` (`28aeff9d70`,

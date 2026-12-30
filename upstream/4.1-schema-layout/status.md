@@ -8,7 +8,7 @@
 
 On 2026-12-29, the session coordinating the
 [4.2 move](../../MIGRATION-4.2.md) rebased the branch onto upstream `main` at
-`a6056f4a6910` with the user's approval. The rebase is **local and unpushed**.
+`a6056f4a692f` with the user's approval. The rebase is **local and unpushed**.
 
 | | |
 |---|---|

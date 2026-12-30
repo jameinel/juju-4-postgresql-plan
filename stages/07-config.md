@@ -1,5 +1,26 @@
 # Stage 07: config plumbing
 
+## On 4.2
+
+Branch `pg-poc-4.2/07-config` at `b04116a079`, one commit on
+`pg-poc-4.2/06-test-harness`. Done locally on 2026-12-29; not pushed.
+
+- The controller config keys `db-backend`, `db-url` and `db-ca-cert`, and
+  their validation, are unchanged from 4.1.
+- The values are stored in `runtime.conf` (`internal/controllerruntimeconfig`)
+  instead of `agent.conf`. Machine cloud-init and the Kubernetes bootstrap
+  both write them. The `agent.Config` changes and mocks are gone.
+- `connsource.NewRuntimeConfigSource(path)` replaces `NewAgentConfigSource`.
+  It reads the file on every call. A missing backend means dqlite; a missing
+  or invalid file is an error.
+- Validation errors never include the URL, which can contain a password.
+- Tested: 23 affected packages on SQLite, `go vet` and `gci`. Not run: a live
+  bootstrap.
+- Controllers added later do not get these values yet. See
+  [Stage 10](10-ha.md#joining-on-42-main).
+
+## On 4.1 (historical)
+
 Branch `pg-poc/07-config`, on `pg-poc/06-test-harness`.
 
 - Goal: `db-backend` and `db-url` reach every controller's agent.conf.

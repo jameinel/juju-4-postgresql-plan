@@ -78,8 +78,8 @@ tried on this host.
   the client and agent alone, as described above, does not deliver a modified
   controller.
 - **Controller startup settings** come from `runtime.conf`
-  (`internal/controllerruntimeconfig`), not `agent.conf`. The PoC's backend
-  settings have to move there.
+  (`internal/controllerruntimeconfig`), not `agent.conf`. From
+  `pg-poc-4.2/07-config` on, that includes the PoC's backend settings.
 
 ### Real dqlite test runs
 

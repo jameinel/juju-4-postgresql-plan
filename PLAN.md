@@ -104,25 +104,28 @@ unresolved worker contracts need approval before their tasks begin.
 
 ## Status
 
-The published stages are based on 4.1 at `fe1be69516` (2026-12-04). Ancestry
-is intact through all ten.
+Two stacks exist. The published one is based on 4.1 at `fe1be69516`
+(2026-12-04). The new one, `pg-poc-4.2/NN-<stage>`, is based on `main` at
+`a6056f4a692f` (2026-12-18), is local only, and reaches Stage 7;
+[MIGRATION-4.2.md](MIGRATION-4.2.md#the-new-stack) has its tips and checks.
+The table describes the 4.1 stack and what each stage needs on 4.2.
 
 | # | Stage | 4.1 branch and tip | State |
 |---|---|---|---|
-| 00 | [Base fixes](stages/00-base-fixes.md) | `pg-poc/00-base-fixes` `e036717ca3` | The provisioner fix landed upstream; the trigger generator fix (`2e59ba00fe`) is still carried |
-| 01 | [PostgreSQL provisioning script](stages/01-provision.md) | `pg-poc/01-provision` `77d5670acc` | Done; includes the D52 cleanup tool |
-| 02 | [Source ordering and schema layout](stages/02-schema-move.md) | `pg-poc/02-schema-move` `61392743ee` | Done on 4.1; to be replaced by juju/juju#23907's commits |
-| 03 | [PG driver, positional bindings, errors](stages/03-driver.md) | `pg-poc/03-driver` `628736da72` | Done; pins a SQLair fork until canonical/sqlair#195 lands |
-| 04 | [PG schema generation](stages/04-schemagen.md) | `pg-poc/04-schemagen` `79dc13d177` | Done; DDL must be regenerated on 4.2 |
-| 05 | [Query portability fixes](stages/05-queries.md) | `pg-poc/05-queries` `d3fc8b6d1a` | Done; most copies of upstream fixes can be dropped on 4.2 |
-| 06 | [PG test harness](stages/06-test-harness.md) | `pg-poc/06-test-harness` `351d77ee20` | Runs full sweeps; coverage gaps listed below |
-| 07 | [`db-backend` / `db-url` config plumbing](stages/07-config.md) | `pg-poc/07-config` `e9edbd9767` | Done on 4.1; must be ported to `runtime.conf` |
+| 00 | [Base fixes](stages/00-base-fixes.md) | `pg-poc/00-base-fixes` `e036717ca3` | On 4.2: only the trigger generator fix; the provisioner fix landed upstream |
+| 01 | [PostgreSQL provisioning script](stages/01-provision.md) | `pg-poc/01-provision` `77d5670acc` | On 4.2; includes the D52 cleanup tool |
+| 02 | [Source ordering and schema layout](stages/02-schema-move.md) | `pg-poc/02-schema-move` `61392743ee` | On 4.2, using juju/juju#23907's commits |
+| 03 | [PG driver, positional bindings, errors](stages/03-driver.md) | `pg-poc/03-driver` `628736da72` | On 4.2; pins a SQLair fork until canonical/sqlair#195 lands |
+| 04 | [PG schema generation](stages/04-schemagen.md) | `pg-poc/04-schemagen` `79dc13d177` | On 4.2, with regenerated DDL |
+| 05 | [Query portability fixes](stages/05-queries.md) | `pg-poc/05-queries` `d3fc8b6d1a` | On 4.2; copies of landed fixes dropped |
+| 06 | [PG test harness](stages/06-test-harness.md) | `pg-poc/06-test-harness` `351d77ee20` | On 4.2; full PostgreSQL sweep not complete; coverage gaps listed below |
+| 07 | [`db-backend` / `db-url` config plumbing](stages/07-config.md) | `pg-poc/07-config` `e9edbd9767` | On 4.2, moved to `runtime.conf` |
 | 08 | [PG dbaccessor worker and bootstrap](stages/08-dbaccessor.md) | `pg-poc/08-dbaccessor` `fc5185b55a` | Done on 4.1; must be ported to `cmd/jujud` |
 | 09 | [Single-controller functionality and comparison](stages/09-bootstrap.md) | `pg-poc/09-bootstrap` `8458846083` | D54 passed on both backends; benchmarks complete through 16 models; migration into PostgreSQL and cross-controller status are open |
-| 10 | [Juju controller HA, shared PG primary](stages/10-ha.md) | none | Three-node pilots and exploratory comparisons done; acceptance open |
+| 10 | [Juju controller HA, shared PG primary](stages/10-ha.md) | none | Three-node pilots and exploratory comparisons done on 4.1; acceptance open. On 4.2 it waits for upstream scale-out support (JUJU-9740) |
 | 11 | [Future work](stages/11-future-work.md) | n/a | Not planned |
 
-All tips match `origin` except Stage 9, which is one local commit ahead.
+All 4.1 tips match `origin` except Stage 9, which is one local commit ahead.
 `pg-poc/experiment-db-pool` is a separate experiment, not a stage.
 
 What has been verified, and where:
@@ -133,7 +136,10 @@ What has been verified, and where:
 | Scoped [D54 scenario](stages/09-bootstrap.md#postgresql-d54-continuation-2026-12-05) on both backends, in separate runs | `09=51a23ec847` (2026-12-05) |
 | Affected-package tests, benchmarks and three-controller pilots | `25819a65ce`, `e61b01df84` |
 
-The current tips have had no full sweep. Nothing has been verified on 4.2.
+The current 4.1 tips have had no full sweep. On 4.2, package tests pass on
+SQLite through Stage 7 and a few packages pass on PostgreSQL. No sweep on
+real dqlite or PostgreSQL has completed there, and no controller has been
+bootstrapped.
 
 Two cross-controller results from 2026-12-05 are
 [still open](stages/09-bootstrap.md#dqlite-d54-and-cross-controller-continuation-2026-12-05):
@@ -154,7 +160,8 @@ reported no active connections although its PostgreSQL consumers were healthy.
    thresholds in [BENCHMARKS.md](BENCHMARKS.md). The exploratory runs do not
    establish it.
 5. **HA acceptance** ([Stage 10](stages/10-ha.md)), including live validation
-   of the per-model pool limit.
+   of the per-model pool limit. On 4.2 this waits for upstream scale-out
+   support.
 
 Deferred: [PostgreSQL controller startup](investigations/postgresql-controller-startup.md)
 after a failed HA join.
