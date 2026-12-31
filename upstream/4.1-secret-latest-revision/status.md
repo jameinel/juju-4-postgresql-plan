@@ -15,9 +15,9 @@ pending.
 - Worktree: `.worktrees/4.2-secret-latest-revision` in the Juju checkout.
 - Base: `a6056f4a692fe1b51e7559741cb4a49fe32ff2a1` (`upstream/main`,
   unchanged when re-fetched after validation).
-- Head: `d8ff03b2f0538117400c3eda4cf054aa1e192f3a`, pushed 2026-12-30 with the
-  user's approval. It adds the local review's S1 change to
-  `a198b998b269a6b2ad13581ac17b152d4dca1912`, the head first published.
+- Head: `5fb36edfc3b5ded4bbbf0a5015751bf0042bd00a`, pushed 2026-12-30 with the
+  user's approval. Earlier published heads: `a198b998b2` (first), then
+  `d8ff03b2f0` (one owner selection in the listing).
 - PR description: [pr.md](pr.md), title
   `fix(secret): select the latest revision explicitly`.
 - Blockers: none. The user waived the wait for juju/juju#24161, which edits
@@ -29,18 +29,20 @@ Next actions:
    [`../4.2-secret-latest-revision/feedback.md`](../4.2-secret-latest-revision/feedback.md)
    is addressed, and the user approved publishing the revised `pr.md` as the
    PR body on 2026-12-30:
-   - S1 (two parallel owner lists in `listCharmSecrets`): fixed in
-     `d8ff03b2f0`. One `owners` CTE now serves the aggregate and the result.
-     The expiry-change query keeps its optional filter splice, because static
-     SQL would need six near-identical queries; `pr.md` says so.
+   - S1 (two parallel owner lists in `listCharmSecrets`, dynamic SQL): fixed.
+     `5fb36edfc3` uses static queries: two for the listing and four for expiry
+     changes. At the user's request, `pr.md` presents this as a trade-off
+     against one dynamically built query, so reviewers may prefer the latter.
    - S2 (one owner per secret): no SQL change. Every writer found creates one
      owner, and `getSecretBySecretID` already rejects several rows. `pr.md`
      now states the assumption.
    - Text: `pr.md` says the ID order was only observed, and quotes `"$uri"`.
-2. The coordinator commits the U19 reservation in `UPSTREAM-PLAN.md`, which
-   also holds other sessions' uncommitted claims.
-3. Follow review and CI. juju/juju#24054 also edits `commithook_test.go`, so
-   expect a possible test-file conflict.
+2. The U19 reservation in `UPSTREAM-PLAN.md` is committed (`59fa7d2`).
+3. Follow review and CI. On `d8ff03b2f0`, `Smoke / Deploy test (LXD, revision)`
+   and `Snap / Build linux-arm64` timed out in bootstrap with `machine agent
+   not yet present`; the other smoke jobs passed. The cause is unknown, so
+   check whether it recurs on the new head. juju/juju#24054 also edits
+   `commithook_test.go`, so expect a possible test-file conflict.
 4. After landing, the coordinator reconciles the PoC: drop its correlated
    subqueries (`5e70fcbc84`, `0ed13ff885`, `3a8f0090c2`) for this version.
 
@@ -66,7 +68,8 @@ listings. No schema change.
 
 ### Validation on 2026-12-30
 
-Run on `a198b998b2`, and again on the code committed as `d8ff03b2f0`:
+Run on `a198b998b2`, and again on the code committed as `d8ff03b2f0` and as
+`5fb36edfc3`:
 
 | Check | Result |
 |---|---|
@@ -89,7 +92,7 @@ similar data set took 4-5 ms for three runs of the query, and the plan still
 searches `secret_revision` by `secret_id` for app, unit and combined owners.
 
 Live QA on 2026-12-30, on local LXD with the controller snap and agent built
-from `a198b998b2` (4.2-beta1), not rerun on `d8ff03b2f0`: the secret steps in `pr.md` gave the
+from `a198b998b2` (4.2-beta1), not rerun on later heads: the secret steps in `pr.md` gave the
 expected owner, revision, order and expiry for both owner kinds. Both lists
 showed each secret once, and no warning or error mentioned secrets or the
 database. The controller was then destroyed.

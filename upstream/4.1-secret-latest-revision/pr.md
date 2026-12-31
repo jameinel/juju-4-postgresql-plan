@@ -18,15 +18,27 @@ The results are intended to stay the same:
   did not guarantee it; the listings now use `ORDER BY`.
 - Revision listings are now explicitly ordered by revision number.
 
-When listing charm secrets, aggregate only the revisions of secrets owned by
-the requested applications and units. Agents call this query often, so it
-should not scan every revision in the model. Select the owners once, in a CTE
-used both to limit the aggregate and to report each secret's owner. Only that
-CTE varies with the kinds of owner requested; the rest of the query is static.
+When listing charm secrets and their expiry changes, aggregate only the
+revisions of secrets owned by the requested applications and units. Agents
+list their secrets often, so that should not scan every revision in the model.
 
-The expiry-change query is still assembled dynamically, as before. Its
-optional revision filter moves into the CTE because it must apply before
-`MAX`. Making it fully static would need six near-identical queries.
+These two paths previously assembled their SQL from fragments, because the
+query depends on which kinds of owner are requested and, for expiry changes,
+on whether specific revisions are. An empty list cannot simply be passed
+through: `IN ()` is not portable SQL, and an empty revision list means all
+revisions, not none.
+
+Use a static query for each case instead, as `domain/AGENTS.md` advises: two
+for the listing (applications and units) and four for expiry changes (each
+kind of owner, with and without specific revisions). When applications and
+units are both requested, run both queries in one transaction and combine the
+results, which avoids further queries for the combination.
+
+This is a trade-off rather than a clear win. Each query can be read and tested
+as written, but the variants are nearly identical and must be kept in step. A
+dynamically built query would keep the shared SQL in one place, and this may be
+a reasonable case for an exception to the guidance if the duplication proves
+harder to maintain.
 
 The schema is unchanged. The queries rely on each secret having one owner.
 Juju's writers maintain this, but the schema does not enforce it.
