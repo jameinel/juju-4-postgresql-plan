@@ -149,7 +149,7 @@ prerequisite. [Claims](#breakout-claims) take precedence over this snapshot.
 | Rank | Finding and scope | State | Why now / next step |
 |---|---|---|---|
 | 1 | [X29 joins without a predicate](UPSTREAM-CANDIDATES.md#x29-joins-without-a-predicate) | Ready | Five views prevent schema loading. Preserve the one outer join. |
-| 2 | [X16 `v_user_last_login`](UPSTREAM-CANDIDATES.md#x16-v_user_last_login) | Ready | Unblock the controller schema without losing timestamp typing or duplicating users. |
+| 2 | [X16 `v_user_last_login`](UPSTREAM-CANDIDATES.md#x16-v_user_last_login) | In review | Claimed; juju/juju#24182 opened 2026-12-30. See the [branch record](upstream/4.2-x16-user-last-login/status.md). |
 | 3 | [Duplicate foreign key name](UPSTREAM-CANDIDATES.md#duplicate-foreign-key-name) | Ready | Small model schema fix; retain both foreign keys. |
 | 4 | [X31 constraint order](UPSTREAM-CANDIDATES.md#x31-constraint-order) | Needs decision | Remove the model view's implicit `rowid` dependency. How should imports handle old payloads without positions? |
 | 5 | [X25 `allocate_public_ip`](UPSTREAM-CANDIDATES.md#x25-allocate_public_ip) | Needs decision | Agree on nullable Boolean storage and export compatibility while retaining SQLite `STRICT`. |
@@ -188,7 +188,7 @@ existing branch is unowned; confirm before takeover.
 
 | Task record | Owner session |
 |---|---|
-| [`4.2-x16-user-last-login`](upstream/4.2-x16-user-last-login/status.md) | `d65bd220-d2c4-44f8-9b84-144fe6df7ee7` (2026-12-30) |
+| [`4.2-x16-user-last-login`](upstream/4.2-x16-user-last-login/status.md) | `8d0d15ff-eba9-44ed-9786-0359243b2c68` (user-directed, 2026-12-30); was `d65bd220-d2c4-44f8-9b84-144fe6df7ee7` |
 | [`4.2-x29-joins`](upstream/4.2-x29-joins/status.md) | `a2438492-5ce9-4c6d-9b62-572dc083652c` (2026-12-30) |
 | [`4.2-raw-sql-placeholders`](upstream/4.2-raw-sql-placeholders/status.md) | A session the user started on 2026-12-30 to answer the review; was `232d3a7c-b42f-4cb3-96e6-cebc7a0ecd73` |
 | [`4.1-secret-latest-revision`](upstream/4.1-secret-latest-revision/status.md) | `e1a9f932-9fea-41ef-85dd-999226721f89` (user-directed, 2026-12-30) |
