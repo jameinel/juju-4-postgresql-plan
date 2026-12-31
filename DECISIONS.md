@@ -62,6 +62,8 @@ requirement: SQLite defines empty-list behavior, so portability alone does
 not establish a schema defect. Extract existing-backend correctness bugs
 separately; substantial portability work may justify a prerequisite PR for
 reviewability. This is a narrow exception to the infrastructure-only diff.
+Amended 2026-12-31 (user): the caller fixes go in a separate PR, not in the
+PostgreSQL test PR, which is already large and changes no domain queries.
 Keep the [task record](upstream/sqlair-empty-in/status.md) at its existing path.
 Remove the PoC X2 rewrite only after reconciling the caller fixes, not after
 a sqlair placeholder release.

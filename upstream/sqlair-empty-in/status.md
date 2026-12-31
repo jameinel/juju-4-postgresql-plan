@@ -4,6 +4,12 @@
 
 ## Current state and next actions
 
+**2026-12-31 (user):** make these changes in a separate PR on `main`, not in
+the PostgreSQL test PR. This replaces the "separate commit" default below.
+Not started and unclaimed. Empty lists fail 182 tests on PostgreSQL; the
+`empty-in` group from `scripts/pgknownfailures` on
+[`4.2-postgresql-tests`](../4.2-postgresql-tests/status.md) lists them.
+
 Retargeted with user approval on 2026-11-14 from a sqlair rendering
 proposal to a Juju caller-level portability fix. Target repository:
 [juju/juju](https://github.com/juju/juju), upstream `4.1`. Implementation

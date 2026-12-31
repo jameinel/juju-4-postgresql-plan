@@ -148,16 +148,17 @@ prerequisite. [Claims](#breakout-claims) take precedence over this snapshot.
 
 | Rank | Finding and scope | State | Why now / next step |
 |---|---|---|---|
-| 1 | [X29 joins without a predicate](UPSTREAM-CANDIDATES.md#x29-joins-without-a-predicate) | Ready | Five views prevent schema loading. Preserve the one outer join. |
-| 2 | [X16 `v_user_last_login`](UPSTREAM-CANDIDATES.md#x16-v_user_last_login) | In review | Claimed; juju/juju#24182 opened 2026-12-30. See the [branch record](upstream/4.2-x16-user-last-login/status.md). |
-| 3 | [Duplicate foreign key name](UPSTREAM-CANDIDATES.md#duplicate-foreign-key-name) | Ready | Small model schema fix; retain both foreign keys. |
-| 4 | [X31 constraint order](UPSTREAM-CANDIDATES.md#x31-constraint-order) | Needs decision | Remove the model view's implicit `rowid` dependency. How should imports handle old payloads without positions? |
-| 5 | [X25 `allocate_public_ip`](UPSTREAM-CANDIDATES.md#x25-allocate_public_ip) | Needs decision | Agree on nullable Boolean storage and export compatibility while retaining SQLite `STRICT`. |
-| 6 | [X8 unquoted `user`](UPSTREAM-CANDIDATES.md#x8-unquoted-user) | Needs decision | Broad query coverage. Agree how to split DDL, production queries and fixtures around juju/juju#24054. |
+| 1 | [X18 ignored constraint errors](UPSTREAM-CANDIDATES.md#x18-ignored-constraint-errors) | Ready | Ranked first by the user, 2026-12-31. Start with the net node insert in `ensureFutureUnitNetNode`: it fails at least 377 tests on PostgreSQL, 359 with no other known cause. |
+| 2 | [X29 joins without a predicate](UPSTREAM-CANDIDATES.md#x29-joins-without-a-predicate) | Ready | Five views prevent schema loading. Preserve the one outer join. |
+| 3 | [X16 `v_user_last_login`](UPSTREAM-CANDIDATES.md#x16-v_user_last_login) | In review | Claimed; juju/juju#24182 opened 2026-12-30. See the [branch record](upstream/4.2-x16-user-last-login/status.md). |
+| 4 | [Duplicate foreign key name](UPSTREAM-CANDIDATES.md#duplicate-foreign-key-name) | In review | Claimed; juju/juju#24183 opened 2026-12-31. See the [branch record](upstream/4.2-duplicate-foreign-key-name/status.md). |
+| 5 | [X31 constraint order](UPSTREAM-CANDIDATES.md#x31-constraint-order) | Needs decision | Remove the model view's implicit `rowid` dependency. How should imports handle old payloads without positions? |
+| 6 | [X25 `allocate_public_ip`](UPSTREAM-CANDIDATES.md#x25-allocate_public_ip) | Needs decision | Agree on nullable Boolean storage and export compatibility while retaining SQLite `STRICT`. |
+| 7 | [X8 unquoted `user`](UPSTREAM-CANDIDATES.md#x8-unquoted-user) | Needs decision | Broad query coverage. Agree how to split DDL, production queries and fixtures around juju/juju#24054. |
 
-These can proceed alongside the independent harness. The first four address
-schema loading without PoC overrides; X25 concerns data fidelity and X8
-affects many queries. See the [harness record](upstream/4.2-postgresql-tests/status.md).
+These can proceed alongside the independent harness. Ranks 2 to 5 address
+schema loading without PoC overrides; X25 concerns data fidelity, and X18 and
+X8 affect many tests. See the [harness record](upstream/4.2-postgresql-tests/status.md).
 Coordinate overlapping file moves with juju/juju#23907; use stock `main`,
 not the layout PR or the PoC as a base. The coordinator updates this queue
 at handoff; the following inventory is not a second priority list.
@@ -166,8 +167,9 @@ at handoff; the following inventory is not a second priority list.
 
 | Task | State and next action |
 |---|---|
-| [`4.2-postgresql-tests`](upstream/4.2-postgresql-tests/status.md) | Local head `6e06052e2f`, based on `main` at `28aeff9d70`. Conflicts in 7 files. Refresh after #23907. Translation (H3b), full-schema acceptance (H3c) and suite enablement (H4) are incomplete; see the [integration plan](upstream/4.1-postgresql-tests/integration-plan.md). |
-| [Empty-collection membership (X2)](upstream/sqlair-empty-in/status.md) | Planned as H3.1 of the PostgreSQL tests. Inventory can start independently. |
+| [`4.2-postgresql-tests`](upstream/4.2-postgresql-tests/status.md) | Rebuilt on juju/juju#23907 and pushed to the fork at `c757ef72ce` (2026-12-31). The shared suites run on PostgreSQL, with 1,723 failures from stock SQL and test data; the goal is zero. To be split into driver and generator, generated schemas, and suites. Waits for juju/juju#23907, juju/juju#24054 and canonical/sqlair#195. See [how to merge this](upstream/4.2-postgresql-tests/status.md#how-to-merge-this). |
+| Portable test fixes ([decision](upstream/4.2-postgresql-tests/status.md#decisions-user-2026-12-30)) | Unclaimed, no branch. Port the test fixes from the PoC: about 80 of the 92 commits in `pg-poc-4.2/05-queries..06-test-harness`. They remove the known failures that come from SQLite-specific test data. |
+| [Empty-collection membership (X2)](upstream/sqlair-empty-in/status.md) | Unclaimed. A separate PR, not part of the PostgreSQL test PR (user, 2026-12-31). Fails 182 tests on PostgreSQL. |
 | [`4.1-dummy-load-charm`](upstream/4.1-dummy-load-charm/status.md) | Validated live and published to Charmhub edge. PR deferred while the charm is used for load tests. |
 | [`4.1-secret-latest-revision`](upstream/4.1-secret-latest-revision/status.md) (U19) | Claimed 2026-12-30 on `main`. The user waived the wait for #24161, which edits neither production file. |
 | [`dqlite-returning-errors`](upstream/dqlite-returning-errors/status.md) | Blocked: SQLAir loses a SQLite row-iteration error. |
@@ -188,8 +190,10 @@ existing branch is unowned; confirm before takeover.
 
 | Task record | Owner session |
 |---|---|
+| [`4.2-x18-ignored-constraint-errors`](upstream/4.2-x18-ignored-constraint-errors/status.md) | `e824d07e-1b17-4098-8e5f-338527bb113f` (2026-12-31) |
 | [`4.2-x16-user-last-login`](upstream/4.2-x16-user-last-login/status.md) | `8d0d15ff-eba9-44ed-9786-0359243b2c68` (user-directed, 2026-12-30); was `d65bd220-d2c4-44f8-9b84-144fe6df7ee7` |
 | [`4.2-x29-joins`](upstream/4.2-x29-joins/status.md) | `a2438492-5ce9-4c6d-9b62-572dc083652c` (2026-12-30) |
+| [`4.2-duplicate-foreign-key-name`](upstream/4.2-duplicate-foreign-key-name/status.md) | `9acc3352-f9f4-4804-9e11-ff41bc6449ea` (2026-12-31) |
 | [`4.2-raw-sql-placeholders`](upstream/4.2-raw-sql-placeholders/status.md) | A session the user started on 2026-12-30 to answer the review; was `232d3a7c-b42f-4cb3-96e6-cebc7a0ecd73` |
 | [`4.1-secret-latest-revision`](upstream/4.1-secret-latest-revision/status.md) | `e1a9f932-9fea-41ef-85dd-999226721f89` (user-directed, 2026-12-30) |
 | [`4.1-schema-layout`](upstream/4.1-schema-layout/status.md) | Going to a separate session (user, 2026-12-30); was `da709086-878a-463e-988a-dd325a2f386f`, then the 4.2 move session |

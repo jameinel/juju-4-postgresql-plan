@@ -1,5 +1,27 @@
 # PostgreSQL schema validation into upstream 4.2
 
+Decision update, 2026-12-30: the user chose to rebuild
+[`4.2-postgresql-tests`](../4.2-postgresql-tests/status.md) on
+juju/juju#23907 from the PoC's generator and suite harness. Three points below
+changed; the branch record has the design.
+
+- The PoC's seven schema overrides stay for now. Each states its reason and
+  when to remove it, and generation fails once its defect is gone. Each has
+  its own upstream breakout.
+- Test schemas left by dead processes are swept, using a server-side lock
+  that identifies the owning process.
+- Failures caused by stock SQL stay visible. `scripts/pgknownfailures` lists
+  the known causes. This follows from the user's request to avoid skips and
+  repeated reassessment; it means the harness can land before H2.1, H3.1 and
+  the shared SQL fixes. Those still decide when the domain suites pass.
+- The harness lands as several PRs, with the generated schemas in their own
+  (user, 2026-12-31). `scripts/pgknownfailures` probably does not go upstream.
+  The [branch record](../4.2-postgresql-tests/status.md#how-to-merge-this) has
+  the split, the prerequisites and the open questions.
+- H3.1 is a separate PR (user, 2026-12-31). Statements below that put it in
+  the harness PR, or make it an exception to the infrastructure-only diff, no
+  longer apply.
+
 Transfer decision, 2026-12-07: the PostgreSQL domain-test work targets
 upstream `main` (4.2), not 4.1. The active branch and current status are
 [`4.2-postgresql-tests`](../4.2-postgresql-tests/status.md). The contracts
@@ -330,7 +352,8 @@ Replace H1's explicit PostgreSQL rejection with real driver/schema setup in
 the shared database suite. Use bounded connection pools, unique run-owned
 namespaces/databases and deterministic cleanup on setup failure and teardown.
 Never sweep unrelated databases or rely on controller PID identity to delete
-objects on an arbitrary shared PostgreSQL server. Test concurrent suites,
+objects on an arbitrary shared PostgreSQL server. Sweep only schemas with the
+harness's own name pattern whose owner lock is free. Test concurrent suites,
 cancellation, partial setup and pool/namespace cleanup under race and stress.
 
 Keep existing suite constructors/API behavior compatible. Carry the selected
@@ -344,10 +367,10 @@ defects on their own branches; H3.1's bounded portability commit is the explicit
 exception to the infrastructure-only diff. Distinguish combined integration
 evidence from acceptance of the landable harness.
 
-The previously deferred changestream shutdown cancellation fix
-(`7e513ceaa8`) belongs with or after this PostgreSQL suite work. Port that
-bounded fix and its direct/wrapped-cancellation regression deliberately; do not
-let a PostgreSQL shutdown failure disappear into retries or blanket log ignores.
+The previously deferred changestream shutdown cancellation fix (PoC
+`6a13139d49`, formerly `7e513ceaa8`) is ported as its own commit on the
+rebuilt branch, with its direct and wrapped cancellation tests. Do not let a
+PostgreSQL shutdown failure disappear into retries or blanket log ignores.
 
 ## 3. GitHub PostgreSQL-job branch
 

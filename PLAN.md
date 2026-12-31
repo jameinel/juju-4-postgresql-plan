@@ -64,7 +64,7 @@ The [integration plan](upstream/4.1-postgresql-tests/integration-plan.md) owns
 the design and landing gates. The
 [branch record](upstream/4.2-postgresql-tests/status.md) owns progress. The
 [empty-collection fix](upstream/sqlair-empty-in/status.md) belongs in Juju
-callers, as a separate enablement commit (H3.1).
+callers, as a separate PR (H3.1).
 
 ### Shared SQL/schema fixes versus PostgreSQL support
 

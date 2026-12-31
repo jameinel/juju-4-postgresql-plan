@@ -87,13 +87,23 @@ results and NULL handling; don't change placeholder style in this work.
 | D16 lease time | Decided: keep database time. Use `CURRENT_TIMESTAMP` for the comparison and compute the expiry from the database time read in the transaction, keeping whole-second text. Do not port the PoC's earlier controller-clock binding. A clock that stays correct across leader changes and clock steps is a separate design. |
 | Lease migration `date('now')` | `domain/lease/state/migration.go:51` selects `expiry >= date('now')`, which is midnight UTC, so it also exports leases that expired earlier today. Confirm the intent, then add a test with an expired lease. |
 | X5 scalar `MAX` | `SetLastLogTransferTime` in `domain/modelmigration/state/model/state.go`; use `CASE`, as in PoC `1e25d5bf39`. |
-| X2 empty `IN` | [Juju caller-level fix](upstream/sqlair-empty-in/status.md), planned as H3.1 of the PostgreSQL test work. Inventory empty `IN` and `NOT IN` inputs and keep each operation's contract. Not a SQLAir change. |
+| X2 empty `IN` | [Juju caller-level fix](upstream/sqlair-empty-in/status.md), as a separate PR (user, 2026-12-31). Inventory empty `IN` and `NOT IN` inputs and keep each operation's contract. Not a SQLAir change. |
 | Pending charm order | `GetLatestPendingCharmhubCharm` takes the first row by `create_time DESC`, but `setCharmState` omits `create_time`, so charms created at the same instant order arbitrarily. Bind the domain clock's time in UTC and add a tiebreak. Independent of the `STRFTIME` decision. |
-| X18 ignored constraint errors | Four writes on `main` (checked at `a6056f4a69`) ignore a unique or primary key error and then commit the transaction: `RequireMachineReboot`, `EnsureExternalUser`, `AllowCloudType` and the future unit's net node insert. SQLite undoes only the failed statement, so this is correct on dqlite; PostgreSQL aborts the transaction. Use `ON CONFLICT DO NOTHING`, as in PoC `25335e4cb2`. |
 | X3/X4 other upserts | Sequence allocation landed in juju/juju#23731. Inventory what remains before scoping; keep unrelated conflict paths separate. |
 | X33 stored bytes | A stored-bytes metric such as `pg_column_size` needs backend-aware state code. juju/juju#23693 measures text size and does not provide it. |
 | Raw SQL to SQLAir | Translate suitable raw queries, including test helpers, instead of numbering their placeholders. Inventory exceptions and agree scope first. |
 | U11 watcher follow-up | Scoping the remote watcher to one offer connection is separate from juju/juju#24161. Agree the event and isolation contract first. |
+
+### X18 ignored constraint errors
+
+Four writes on `main` (checked at `a6056f4a69`) ignore a unique or primary
+key error and then commit the transaction: `ensureFutureUnitNetNode`,
+`RequireMachineReboot`, `AllowCloudType` and `EnsureExternalUser`. SQLite
+undoes only the failed statement, so this is correct on dqlite; PostgreSQL
+aborts the transaction. Use `ON CONFLICT DO NOTHING` in the first three. In
+`EnsureExternalUser`, look the user up before adding it, as in PoC
+`25335e4cb2`, because it shares `AddUser` with callers that need the
+"already exists" error. Keep all four idempotent. No schema change.
 
 ## Runtime and tests
 

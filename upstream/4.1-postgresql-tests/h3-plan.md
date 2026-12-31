@@ -4,6 +4,14 @@
 [Staged integration plan](integration-plan.md) |
 [Shared direction](../../AGENTS.md)
 
+Decision update, 2026-12-30: the branch was rebuilt from the PoC's generator,
+so the generator described below as partial is replaced. H3a to H3c are
+implemented locally; the [branch record](../4.2-postgresql-tests/status.md)
+has the evidence. Two rules changed: shared defects may have a temporary
+override that names its removal condition, instead of blocking H3, and
+schemas abandoned by dead test processes are swept. `pgschemagen -raw` prints
+a translation without its override.
+
 Transfer update, 2026-12-07: continue H3 on
 [`4.2-postgresql-tests`](../4.2-postgresql-tests/status.md), targeting
 upstream `main` (4.2). The contract remains applicable; the 4.1 worktree
@@ -147,8 +155,8 @@ H3 is not complete until both full schemas pass.
    assign that suffix to unique constraints.
 4. Keep unavoidable dialect overrides narrow and exactly matched, with
    provenance and a removal condition. Stale, unused or mismatched
-   overrides must fail. Shared semantic defects identified in H3a remain
-   blockers, not automatic overrides.
+   overrides must fail. A shared semantic defect identified in H3a needs its
+   own breakout; its override is temporary (user, 2026-12-30).
 5. Add explicit PostgreSQL constructors in `domain/schema` using H2's
    `schema.NewForDialect`. Read checked-in assets; do not translate or
    read environment configuration during suite setup. Existing
@@ -208,7 +216,8 @@ Run focused schema suites through H2's isolated PostgreSQL helper, not
   below a prior watermark; audit their callers and lifecycle before H4 because
   such writes can be missed by an active watermark reader.
 - Concurrent application, partial failure and cancellation leave atomic
-  bookkeeping and only owned-schema cleanup. No stale-schema sweep.
+  bookkeeping and only owned-schema cleanup. Sweep only harness schemas whose
+  owner lock is free (user, 2026-12-30).
 
 Planned PostgreSQL suite name: `TestPostgreSQLSchemaSuite` in
 `domain/schema/postgresql_test.go`, separate from existing domain suites.
