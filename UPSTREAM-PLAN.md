@@ -152,9 +152,9 @@ prerequisite. [Claims](#breakout-claims) take precedence over this snapshot.
 | 2 | [X29 joins without a predicate](UPSTREAM-CANDIDATES.md#x29-joins-without-a-predicate) | Ready | Five views prevent schema loading. Preserve the one outer join. |
 | 3 | [X16 `v_user_last_login`](UPSTREAM-CANDIDATES.md#x16-v_user_last_login) | In review | Claimed; juju/juju#24182 opened 2026-12-30. See the [branch record](upstream/4.2-x16-user-last-login/status.md). |
 | 4 | [Duplicate foreign key name](UPSTREAM-CANDIDATES.md#duplicate-foreign-key-name) | In review | Claimed; juju/juju#24183 opened 2026-12-31. See the [branch record](upstream/4.2-duplicate-foreign-key-name/status.md). |
-| 5 | [X31 constraint order](UPSTREAM-CANDIDATES.md#x31-constraint-order) | Needs decision | Remove the model view's implicit `rowid` dependency. How should imports handle old payloads without positions? |
+| 5 | [X31 constraint order](UPSTREAM-CANDIDATES.md#x31-constraint-order) | In progress | Claimed; scope agreed 2026-12-31. See the [branch record](upstream/4.2-x31-constraint-order/status.md). |
 | 6 | [X25 `allocate_public_ip`](UPSTREAM-CANDIDATES.md#x25-allocate_public_ip) | Needs decision | Agree on nullable Boolean storage and export compatibility while retaining SQLite `STRICT`. |
-| 7 | [X8 unquoted `user`](UPSTREAM-CANDIDATES.md#x8-unquoted-user) | Needs decision | Broad query coverage. Agree how to split DDL, production queries and fixtures around juju/juju#24054. |
+| 7 | [X8 unquoted `user`](UPSTREAM-CANDIDATES.md#x8-unquoted-user) | Ready | Decided 2026-12-31: one PR that quotes all 77 references, including the schema files, without waiting for juju/juju#24054. |
 
 These can proceed alongside the independent harness. Ranks 2 to 5 address
 schema loading without PoC overrides; X25 concerns data fidelity, and X18 and
@@ -191,6 +191,7 @@ existing branch is unowned; confirm before takeover.
 | Task record | Owner session |
 |---|---|
 | [`4.2-x18-ignored-constraint-errors`](upstream/4.2-x18-ignored-constraint-errors/status.md) | `e824d07e-1b17-4098-8e5f-338527bb113f` (2026-12-31) |
+| [`4.2-x31-constraint-order`](upstream/4.2-x31-constraint-order/status.md) | `d56fb582-26da-443e-b44e-b88850742c06` (2026-12-31) |
 | [`4.2-x16-user-last-login`](upstream/4.2-x16-user-last-login/status.md) | `8d0d15ff-eba9-44ed-9786-0359243b2c68` (user-directed, 2026-12-30); was `d65bd220-d2c4-44f8-9b84-144fe6df7ee7` |
 | [`4.2-x29-joins`](upstream/4.2-x29-joins/status.md) | `a2438492-5ce9-4c6d-9b62-572dc083652c` (2026-12-30) |
 | [`4.2-duplicate-foreign-key-name`](upstream/4.2-duplicate-foreign-key-name/status.md) | `9acc3352-f9f4-4804-9e11-ff41bc6449ea` (2026-12-31) |

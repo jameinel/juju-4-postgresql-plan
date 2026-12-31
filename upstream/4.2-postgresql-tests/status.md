@@ -146,7 +146,7 @@ causes. Counts are failing tests in the final sweep of 2026-12-30.
 
 | Slug | Tests | Finding |
 | --- | --- | --- |
-| `unquoted-user` | 528 | X8, not dispatched: needs a decision on how to split it |
+| `unquoted-user` | 528 | X8, ready: [one PR for every reference](../../UPSTREAM-CANDIDATES.md#x8-unquoted-user) (user, 2026-12-31) |
 | `ignored-constraint-error` | 467 | X18 |
 | `sqlite-datetime` | 225 | X7 |
 | `empty-in` | 182 | X2 (H3.1) |
@@ -175,6 +175,11 @@ failures):
 
 - These are lower bounds. A test stops at its first error, so a fix can reveal
   another failure, and two packages stop before all their tests run.
+- A trial of X8 on 2026-12-31 showed this. In the packages it affects,
+  failures fell from 590 to 207, and it exposed two larger groups: an
+  ambiguous `disabled` in the `user_authentication` upsert (X4, 41 tests) and
+  `NOT IN ()` when deleting cloud regions (X2, about 80 tests). The table
+  understates X4 and X2.
 - The PoC shows that zero is reachable: its 4.2 stack passes the same sweep of
   362 packages on PostgreSQL and dqlite
   ([evidence](../../stages/06-test-harness.md#on-42)). That sweep leaves out

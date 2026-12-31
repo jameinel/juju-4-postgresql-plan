@@ -66,11 +66,34 @@ juju/juju#23690 changed `removal.force` in a non-`STRICT` table.
 
 ### X8 unquoted `user`
 
-Quote the `user` table as `"user"` in schema DDL, state queries and tests,
-not string literals. Inventory the remaining sites, including the controller
-export fixture from juju/juju#23765. Propose review boundaries and coordinate
-overlap with the numbered placeholders in juju/juju#24054. Preserve query
-results and NULL handling; don't change placeholder style in this work.
+Decided (user, 2026-12-31): one PR to `main` that writes the `user` table as
+`"user"` everywhere, including the schema files. Do not split it, and do not
+wait for juju/juju#24054. Preserve query results and NULL handling, and don't
+change placeholder style in this work.
+
+Inventory at `a6056f4a69`, 77 references in 32 files:
+
+- Production queries: 32 in seven files, in the `access`, `credential`,
+  `keymanager`, `model`, `modelmigration` and `ssh` state packages.
+- Test SQL: 30 in 18 files, including `domain/model/state/testing/model.go`,
+  `agent/agentbootstrap` and `cmd/jujud/agent/recover_replay_test.go`.
+- Schema: 15 in seven files under `domain/schema/controller/sql/`.
+
+Notes from a trial of the change (scratch copy, removed):
+
+- SQLair's parser does not accept `"user".uuid AS &Type.field`: it generates
+  a second `AS`, which is invalid SQL. Use an alias, `FROM "user" AS u`, in
+  queries that qualify output columns. Rename the `v_user_auth AS user` alias
+  in `domain/access/state/user.go` too.
+- Conflicts: 14 test files with juju/juju#24054 and one file with
+  juju/juju#23907. This change edits single lines in each, so whichever lands
+  second can keep both sides. There were none with juju/juju#24182.
+- In the affected packages, PostgreSQL failures fell from 590 to 207 with the
+  Go changes, and `user` caused none of the 207. SQLite passed with the
+  production queries changed. Still to run: SQLite with every change, and
+  dqlite.
+- Quoting the schema files fixes no tests, because `pgschemagen` already
+  quotes them. It is for consistency, and lets the generator drop that rule.
 
 ### Other schema candidates
 
@@ -89,7 +112,7 @@ results and NULL handling; don't change placeholder style in this work.
 | X5 scalar `MAX` | `SetLastLogTransferTime` in `domain/modelmigration/state/model/state.go`; use `CASE`, as in PoC `1e25d5bf39`. |
 | X2 empty `IN` | [Juju caller-level fix](upstream/sqlair-empty-in/status.md), as a separate PR (user, 2026-12-31). Inventory empty `IN` and `NOT IN` inputs and keep each operation's contract. Not a SQLAir change. |
 | Pending charm order | `GetLatestPendingCharmhubCharm` takes the first row by `create_time DESC`, but `setCharmState` omits `create_time`, so charms created at the same instant order arbitrarily. Bind the domain clock's time in UTC and add a tiebreak. Independent of the `STRFTIME` decision. |
-| X3/X4 other upserts | Sequence allocation landed in juju/juju#23731. Inventory what remains before scoping; keep unrelated conflict paths separate. |
+| X3/X4 other upserts | Sequence allocation landed in juju/juju#23731. Inventory what remains before scoping; keep unrelated conflict paths separate. Includes the ambiguous `disabled` in the `user_authentication` upsert in `domain/access/state/user.go`, which X8 hides and which stops 41 tests once X8 is fixed. |
 | X33 stored bytes | A stored-bytes metric such as `pg_column_size` needs backend-aware state code. juju/juju#23693 measures text size and does not provide it. |
 | Raw SQL to SQLAir | Translate suitable raw queries, including test helpers, instead of numbering their placeholders. Inventory exceptions and agree scope first. |
 | U11 watcher follow-up | Scoping the remote watcher to one offer connection is separate from juju/juju#24161. Agree the event and isolation contract first. |
